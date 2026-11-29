@@ -30,6 +30,8 @@ public class RedstoneControllerScreen extends SimplySpeakersUiScreen {
     private final Signal<String> search=Signals.of("");
     private final Computed<List<AudioFileMetadata>> filteredClips=Signals.computed(() -> clips.get().stream()
         .filter(a -> search.get().isBlank() || a.hasTag(search.get().trim().toLowerCase(java.util.Locale.ROOT))).toList());
+    private final Signal<Integer> signal = Signals.of(-1);
+    private final Signal<String> controllerStatus = Signals.of("missing_target");
     private boolean fetched;
     private Subscription ceilingUpdates;
     private final Signal<Boolean> invalidCoordinates=Signals.of(false);
@@ -51,6 +53,7 @@ public class RedstoneControllerScreen extends SimplySpeakersUiScreen {
             action.set(controller.getAction()); clip.set(controller.getAudioId()); restart.set(controller.isRestartAnnouncement());
             ceiling.set((double)controller.getVolumeCeiling()); fetched=true;
         }
+        readLiveStatus();
         super.init();
         if (ceilingUpdates == null) ceilingUpdates=ceiling.subscribe(value -> { if (fetched) saveConfiguration(); });
         if (Minecraft.getInstance().getConnection() != null) PacketRegistries.CHANNEL.sendToServer(new RequestAudioListPacketC2S(pos));
@@ -88,7 +91,8 @@ public class RedstoneControllerScreen extends SimplySpeakersUiScreen {
                 .when(ControllerAction.PREVIOUS,() -> Ui.text(Component.empty()))
                 .when(ControllerAction.ENABLED,() -> Ui.text(Component.empty()))
                 .when(ControllerAction.STOP,() -> Ui.text(Component.empty()))
-                .when(ControllerAction.RESTART,() -> Ui.text(Component.empty()))
+                .when(ControllerAction.RESTART,() -> Ui.text(Component.empty())),
+            statusPanel()
         ).gap(6);
         return buildWindow(Ui.column(
             Ui.row(Ui.heading(text("title")),buildThemeToggle()).align(com.nstut.openui.layout.Alignment.CENTER).justify(Justification.SPACE_BETWEEN),
@@ -96,7 +100,6 @@ public class RedstoneControllerScreen extends SimplySpeakersUiScreen {
                 SpeakerButtonWidget.button((Supplier<Component>)() -> Component.translatable("gui.simplyspeakers.controller.mode_selected", text("action."+action.get().id())),this::chooseAction)
                     .ghost().width(Math.max(96, Math.min(180, width-100))).key("controller.mode")).align(com.nstut.openui.layout.Alignment.CENTER).gap(6),
             Ui.scroll(form).flex(),
-            Ui.text((Supplier<Component>)() -> invalidCoordinates.get() ? text("invalid_coordinates") : liveStatus()).wrap(),
             Ui.row(SpeakerButtonWidget.button(Component.translatable("gui.simplyspeakers.save"),this::save).primary().tooltip(text("save_help")).key("controller.save"),
                 SpeakerButtonWidget.button(text("close"),this::onClose).ghost()).justify(Justification.CENTER).gap(6)
         ).gap(8),320);
@@ -178,10 +181,35 @@ public class RedstoneControllerScreen extends SimplySpeakersUiScreen {
     private UIComponent paragraph(Component text) {
         return Ui.text(text).wrap().fillWidth().key("controller.paragraph");
     }
-    private Component liveStatus() {
-        if (Minecraft.getInstance().level != null && Minecraft.getInstance().level.getBlockEntity(pos) instanceof RedstoneControllerBlockEntity c)
-            return Component.translatable("gui.simplyspeakers.controller.live",c.getLastSignal(),text("status."+c.getStatus()));
-        return text("status.missing_target");
+    @Override public boolean isPauseScreen() { return false; }
+    @Override public void tick() {
+        super.tick();
+        readLiveStatus();
+    }
+    private void readLiveStatus() {
+        int next=-1;
+        String status="missing_target";
+        if (Minecraft.getInstance().level != null && Minecraft.getInstance().level.getBlockEntity(pos) instanceof RedstoneControllerBlockEntity c) {
+            next=Math.max(0,Math.min(15,c.getLastSignal()));
+            status=c.getStatus();
+        }
+        if (next!=signal.get() || !status.equals(controllerStatus.get())) {
+            signal.set(next); controllerStatus.set(status);
+            if (uiRuntime()!=null) uiRuntime().requestLayout();
+        }
+    }
+    private UIComponent statusPanel() {
+        return Ui.card(Ui.column(
+            Ui.heading(text("status_label")),
+            Ui.text(() -> text("status."+controllerStatus.get())).wrap().fillWidth().key("controller.status_value"),
+            Ui.row(Ui.text(text("signal_label")).flex(),
+                Ui.text(() -> signal.get()<0 ? text("signal_unknown") :
+                    Component.translatable("gui.simplyspeakers.controller.signal_value",signal.get()))).gap(6),
+            Ui.progress(Signals.computed(() -> Math.max(0,signal.get())/15.0)).fillWidth().height(6).key("controller.signal_meter"),
+            Ui.text(() -> signal.get()<0 ? text("signal_unknown") : text(signal.get()==0?"unpowered":"powered")).wrap(),
+            Ui.switcher(invalidCoordinates).when(false,()->Ui.spacer().height(0))
+                .when(true,()->Ui.text(text("invalid_coordinates")).wrap())
+        ).gap(4)).padding(8).fillWidth().key("controller.status_panel");
     }
     private UIComponent announcementOptions() {
         return Ui.column(

@@ -280,5 +280,11 @@
   "gui.simplyspeakers.controller.mode_picker": "Choose redstone mode",
   "gui.simplyspeakers.controller.mode_search": "Search modes",
   "gui.simplyspeakers.controller.mode_empty": "No matching modes.",
-  "gui.simplyspeakers.controller.mode_selected": "%s ▼"
+  "gui.simplyspeakers.controller.mode_selected": "%s ▼",
+  "gui.simplyspeakers.controller.status_label": "Controller status",
+  "gui.simplyspeakers.controller.signal_label": "Redstone input",
+  "gui.simplyspeakers.controller.signal_value": "%s / 15",
+  "gui.simplyspeakers.controller.signal_unknown": "Unavailable",
+  "gui.simplyspeakers.controller.powered": "Powered",
+  "gui.simplyspeakers.controller.unpowered": "Unpowered"
 }
