@@ -28,7 +28,6 @@ public final class ZonePreviewRenderer {
     private GpuBuffer vertices, visibleUniforms, hiddenUniforms;
     private int count;
     private boolean failed;
-    private final boolean compatibilityFallback = hasShaderIntegration();
 
     private static RenderPipeline pipeline(String name, CompareOp depth) {
         return RenderPipeline.builder().withLocation(net.minecraft.resources.Identifier.fromNamespaceAndPath("simplyspeakers","pipeline/zone_preview_" + name))
@@ -40,18 +39,8 @@ public final class ZonePreviewRenderer {
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build();
     }
 
-    public boolean available() { return !failed && !compatibilityFallback && !Boolean.getBoolean("simplyspeakers.previewHudOnly"); }
+    public boolean available() { return !failed && !Boolean.getBoolean("simplyspeakers.previewHudOnly"); }
     public boolean hasResources() { return vertices!=null && available(); }
-
-    private static boolean hasShaderIntegration() {
-        for (String name : new String[]{"net.irisshaders.iris.Iris", "net.coderbot.iris.Iris",
-                "net.optifine.shaders.Shaders", "shadersmod.client.Shaders"}) {
-            try { Class.forName(name, false, ZonePreviewRenderer.class.getClassLoader()); return true; }
-            catch (ClassNotFoundException absent) { /* Try the next integration. */ }
-            catch (LinkageError incompatible) { return true; }
-        }
-        return false;
-    }
 
     public void upload(ZonePreviewMesh mesh) {
         close();

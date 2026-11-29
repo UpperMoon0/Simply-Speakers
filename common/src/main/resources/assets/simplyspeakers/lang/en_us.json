@@ -287,5 +287,7 @@
   "gui.simplyspeakers.controller.signal_unknown": "Unavailable",
   "gui.simplyspeakers.controller.powered": "Powered",
   "gui.simplyspeakers.controller.unpowered": "Unpowered",
-  "gui.simplyspeakers.preview.fallback": "HUD preview (shader unavailable)"
+  "gui.simplyspeakers.preview.fallback": "HUD preview (shader unavailable)",
+  "gui.simplyspeakers.controller.clips_empty": "No uploaded audio clips available.",
+  "gui.simplyspeakers.controller.clips_no_match": "No matching audio clips."
 }

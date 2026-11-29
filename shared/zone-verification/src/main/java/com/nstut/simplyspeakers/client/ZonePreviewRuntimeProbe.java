@@ -67,7 +67,7 @@ public final class ZonePreviewRuntimeProbe {
             camera.setInvisible(true); camera.setNoGravity(true);
             client.setCameraEntity(camera);
             System.out.println("ZONE_PREVIEW_RUNTIME_GPU backend="+backend+" hidden=true renderer="+GL11.glGetString(GL11.GL_RENDERER)+" version="+GL11.glGetString(GL11.GL_VERSION));
-            if(backend.equals("compatibility")) verifyShaderpack();
+            if(backend.startsWith("compatibility")) verifyShaderpack(!backend.equals("compatibility-off"));
             next(client); return;
         }
         if(awaitingCapture) {
@@ -77,7 +77,7 @@ public final class ZonePreviewRuntimeProbe {
         phaseTicks++;
         applyListener(client);
         if(phaseTicks==100) {
-            if(backend.equals("compatibility")) return;
+            if(backend.startsWith("compatibility")) return;
             cpuCount=0;gpuCount=0;lastFrame=0;timing=true;
             previewCpuCount=0;previewGpuCount=0;queryIndex=0;
             for(int i=0;i<queries.length;i++) {
@@ -90,7 +90,7 @@ public final class ZonePreviewRuntimeProbe {
     private void next(Minecraft client) {
         DirectionalPreview.clear();
         phase++;phaseTicks=0;timing=false;awaitingCapture=false;written=false;
-        if(backend.equals("compatibility") && phase==0) phase=6;
+        if(backend.startsWith("compatibility") && phase==0) phase=6;
         if(phase>=SCENES.length || (phase==6 && backend.equals("particles"))) {
             System.clearProperty("simplyspeakers.previewHudOnly");
             client.setCameraEntity(client.player);
@@ -100,7 +100,7 @@ public final class ZonePreviewRuntimeProbe {
         applyListener(client);
         if(phase==5) for(int y=0;y<=10;y++)for(int z=-12;z<=12;z++)
             client.level.setBlock(speaker.offset(5,y,z),Blocks.STONE.defaultBlockState(),3);
-        System.setProperty("simplyspeakers.previewHudOnly",Boolean.toString(phase==6 && !backend.equals("compatibility")));
+        System.setProperty("simplyspeakers.previewHudOnly",Boolean.toString(phase==6 && !backend.startsWith("compatibility")));
         int range=phase==2 || phase==3?512:16;
         double x=24,y=14,z=24,tx=0,tz=0;
         if(phase==1) { x=0;y=2;z=1;tz=-16; }
@@ -155,11 +155,11 @@ public final class ZonePreviewRuntimeProbe {
 
     private void end() {
         if(!timing) {
-            if(backend.equals("compatibility") && phase==6 && phaseTicks>=100 && !awaitingCapture) {
-                if(!DirectionalPreview.isActive() || DirectionalPreview.renderedHudFrames()==0 || DirectionalPreview.emittedSamples()!=0)
-                    throw new IllegalStateException("Automatic shaderpack fallback did not preserve HUD-only preview");
-                System.out.println("ZONE_PREVIEW_COMPATIBILITY_PASS automaticFallback=true forcedHudOnly="+Boolean.getBoolean("simplyspeakers.previewHudOnly"));
-                capture(Minecraft.getInstance(),"fallback");
+            if(backend.startsWith("compatibility") && phase==6 && phaseTicks>=100 && !awaitingCapture) {
+                if(!DirectionalPreview.isActive() || DirectionalPreview.renderedHudFrames()==0 || DirectionalPreview.emittedSamples()==0)
+                    throw new IllegalStateException("Shaderpack world preview or HUD was not rendered");
+                System.out.println("ZONE_PREVIEW_COMPATIBILITY_PASS worldGeometry=true forcedHudOnly="+Boolean.getBoolean("simplyspeakers.previewHudOnly"));
+                capture(Minecraft.getInstance(),"world");
             }
             return;
         }
@@ -210,15 +210,16 @@ public final class ZonePreviewRuntimeProbe {
             previewPending[queryIndex]=true;previewActive=false;
         }
     }
-    private static void verifyShaderpack() {
+    private static void verifyShaderpack(boolean enabled) {
         try {
             Class<?> iris=Class.forName("net.irisshaders.iris.Iris");
             Object pack=iris.getMethod("getCurrentPack").invoke(null);
             Object manager=iris.getMethod("getPipelineManager").invoke(null);
             Object pipeline=manager.getClass().getMethod("getPipelineNullable").invoke(manager);
-            if(!(pack instanceof java.util.Optional<?> active) || active.isEmpty() || pipeline==null || pipeline.getClass().getName().contains("Vanilla"))
-                throw new IllegalStateException("Iris shaderpack pipeline is not active");
-            System.out.println("ZONE_PREVIEW_SHADERPACK_ACTIVE pack="+iris.getMethod("getCurrentPackName").invoke(null)+" pipeline="+pipeline.getClass().getName());
+            boolean active=pack instanceof java.util.Optional<?> option && option.isPresent()
+                    && pipeline!=null && !pipeline.getClass().getName().contains("Vanilla");
+            if(active!=enabled) throw new IllegalStateException("Unexpected Iris shaderpack state: "+active);
+            System.out.println("ZONE_PREVIEW_SHADERPACK_STATE active="+active+" pack="+iris.getMethod("getCurrentPackName").invoke(null)+" pipeline="+(pipeline==null?"none":pipeline.getClass().getName()));
         } catch(ReflectiveOperationException error) { throw new IllegalStateException("Cannot verify active Iris shaderpack",error); }
     }
     private static long percentile(long[] values,double quantile) {

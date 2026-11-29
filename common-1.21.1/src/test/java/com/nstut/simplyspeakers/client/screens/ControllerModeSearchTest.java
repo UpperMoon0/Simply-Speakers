@@ -39,4 +39,12 @@ class ControllerModeSearchTest {
         assertTrue(volume.isVisible());
         assertFalse(empty.isVisible());
     }
+    @Test
+    void announcementListDoesNotReserveEmptyRowsAndCapsVisibleHeight() {
+        assertEquals(0,RedstoneControllerScreen.announcementListHeight(0));
+        assertEquals(24,RedstoneControllerScreen.announcementListHeight(1));
+        assertEquals(48,RedstoneControllerScreen.announcementListHeight(2));
+        assertEquals(72,RedstoneControllerScreen.announcementListHeight(3));
+        assertEquals(72,RedstoneControllerScreen.announcementListHeight(1000));
+    }
 }

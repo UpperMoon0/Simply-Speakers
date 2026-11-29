@@ -17,22 +17,14 @@ public final class ZonePreviewRenderer {
     private int program, vao, vbo, count;
     private int matrixLocation, originLocation, rotationLocation, viewportLocation, occludedLocation;
     private boolean failed;
-    private final boolean compatibilityFallback = hasShaderIntegration();
+    private boolean rasterVerified;
+    private static final boolean VERIFY_RASTER=Boolean.getBoolean("simplyspeakers.zoneShaderAcceptance")
+            && System.getProperty("simplyspeakers.zonePreviewBackend","").startsWith("compatibility");
     private final IntBuffer viewport = BufferUtils.createIntBuffer(4);
     private final FloatBuffer upload = BufferUtils.createFloatBuffer(ZonePreviewMesh.MAX_SEGMENTS * 6 * ZonePreviewMesh.FLOATS_PER_VERTEX);
 
-    public boolean available() { return !failed && !compatibilityFallback && !Boolean.getBoolean("simplyspeakers.previewHudOnly"); }
+    public boolean available() { return !failed && !Boolean.getBoolean("simplyspeakers.previewHudOnly"); }
     public boolean hasResources() { return program!=0 && vbo!=0 && available(); }
-
-    private static boolean hasShaderIntegration() {
-        for (String name : new String[]{"net.irisshaders.iris.Iris", "net.coderbot.iris.Iris",
-                "net.optifine.shaders.Shaders", "shadersmod.client.Shaders"}) {
-            try { Class.forName(name, false, ZonePreviewRenderer.class.getClassLoader()); return true; }
-            catch (ClassNotFoundException absent) { /* Try the next supported integration. */ }
-            catch (LinkageError incompatible) { return true; }
-        }
-        return false;
-    }
 
     public void upload(ZonePreviewMesh mesh) {
         close();
@@ -116,6 +108,7 @@ public final class ZonePreviewRenderer {
         int srcRgb = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB), dstRgb = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
         int srcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA), dstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
         int eqRgb = GL11.glGetInteger(GL20.GL_BLEND_EQUATION_RGB), eqAlpha = GL11.glGetInteger(GL20.GL_BLEND_EQUATION_ALPHA);
+        int query=0;
         try {
             viewport.clear(); GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
             if (viewport.get(2) <= 0 || viewport.get(3) <= 0) return;
@@ -128,11 +121,25 @@ public final class ZonePreviewRenderer {
             GL11.glDepthMask(false);
             GL20.glBlendEquationSeparate(GL14.GL_FUNC_ADD, GL14.GL_FUNC_ADD);
             GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            if (VERIFY_RASTER && !rasterVerified && GL15.glGetQueryi(GL15.GL_SAMPLES_PASSED, GL15.GL_CURRENT_QUERY)==0) {
+                query=GL15.glGenQueries();
+                GL15.glBeginQuery(GL15.GL_SAMPLES_PASSED,query);
+            }
             GL11.glDepthFunc(GL11.GL_GREATER); GL20.glUniform1f(occludedLocation, 1);
             GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, count);
             GL11.glDepthFunc(GL11.GL_LEQUAL); GL20.glUniform1f(occludedLocation, 0);
             GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, count);
         } finally {
+            if(query!=0) {
+                GL15.glEndQuery(GL15.GL_SAMPLES_PASSED);
+                int passed=GL15.glGetQueryObjecti(query,GL15.GL_QUERY_RESULT);
+                GL15.glDeleteQueries(query);
+                if(passed>0) {
+                    rasterVerified=true;
+                    System.out.println("ZONE_PREVIEW_WORLD_RASTERIZED samples="+passed+" drawFramebuffer="
+                        +GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING));
+                }
+            }
             GL20.glUseProgram(oldProgram); GL30.glBindVertexArray(oldVao);
             enabled(GL11.GL_DEPTH_TEST, depth); enabled(GL11.GL_BLEND, blend); enabled(GL11.GL_CULL_FACE, cull);
             GL11.glDepthMask(mask); GL11.glDepthFunc(func);
@@ -149,7 +156,7 @@ public final class ZonePreviewRenderer {
         if (vbo != 0) GL15.glDeleteBuffers(vbo);
         if (vao != 0) GL30.glDeleteVertexArrays(vao);
         if (program != 0) GL20.glDeleteProgram(program);
-        vbo = 0; vao = 0; program = 0; count = 0;
+        vbo = 0; vao = 0; program = 0; count = 0; rasterVerified=false;
     }
 
     public void fail(RuntimeException error) {

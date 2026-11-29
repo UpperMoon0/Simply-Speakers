@@ -187,7 +187,8 @@ def convert(text,name):
         text=text.replace('GL20.glUniformMatrix4fv(', 'GL20.glUniformMatrix4(')
     if name=='DirectionalPreview.java':
         text=text.replace('    private static final org.joml.Matrix4f viewProjection = new org.joml.Matrix4f();\n','')
-        begin=text.index('    public static void renderWorld(')
+        begin=text.rfind('    private static ',0,text.index('capturedView, capturedProjection;'))
+        text=text.replace('capturedCamera=null;capturedView=null;capturedProjection=null;','')
         end=text.index('    public static void reload()',begin)
         text=text[:begin]+'''    public static void renderWorld(java.nio.FloatBuffer matrixBuffer, double cameraX, double cameraY, double cameraZ, float partial) {
         var client=net.minecraft.client.Minecraft.getMinecraft();
@@ -222,7 +223,7 @@ def generate(output):
         source=ROOT/folder
         for path in source.rglob('*.java'):
             if folder=='shared/runtime-verification/src/main/java' and path.name not in ['LiveUploadServerProbe.java','LiveUploadClientProbe.java','LiveDownloadClientProbe.java']:continue
-            if path.name in ('ZonePreviewLevelMixin.java','ZonePreviewReloadMixin.java','ZonePreviewRuntimeProbe.java','ZonePreviewFrameProbeMixin.java','ZonePreviewOffscreenMixin.java'):continue
+            if path.name in ('ZonePreviewLevelMixin.java','ZonePreviewCompositeMixin.java','ZonePreviewReloadMixin.java','ZonePreviewRuntimeProbe.java','ZonePreviewFrameProbeMixin.java','ZonePreviewOffscreenMixin.java'):continue
             if folder=='common-1.20.1/src/main/java' and path.name in OVERRIDES:continue
             target=output/path.relative_to(source);target.parent.mkdir(parents=True,exist_ok=True)
             value=path.read_text(encoding='utf-8')

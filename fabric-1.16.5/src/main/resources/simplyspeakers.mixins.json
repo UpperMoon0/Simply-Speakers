@@ -6,6 +6,7 @@
   "client": [
     "SoundEngineMixin",
     "ZonePreviewLevelMixin",
+    "ZonePreviewCompositeMixin",
     "ZonePreviewReloadMixin"
   ],
   "mixins": [],

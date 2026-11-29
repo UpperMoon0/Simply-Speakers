@@ -211,6 +211,21 @@ public class RedstoneControllerScreen extends SimplySpeakersUiScreen {
                 .when(true,()->Ui.text(text("invalid_coordinates")).wrap())
         ).gap(4)).padding(8).fillWidth().key("controller.status_panel");
     }
+    static int announcementListHeight(int count) {
+        return Math.max(0,Math.min(3,count))*24;
+    }
+    private UIComponent announcementClipList() {
+        var empty=Signals.computed(() -> filteredClips.get().isEmpty());
+        return Ui.switcher(empty)
+            .when(true, () -> Ui.text(() -> text(clips.get().isEmpty()?"clips_empty":"clips_no_match"))
+                .wrap().fillWidth().key("controller.clips_empty"))
+            .when(false, () -> new com.nstut.openui.controls.VirtualList<AudioFileMetadata>(filteredClips,this::clipRow) {
+                @Override public int preferredHeight(net.minecraft.client.gui.Font font) {
+                    return announcementListHeight(filteredClips.get().size());
+                }
+            }.key(AudioFileMetadata::getUuid).itemHeight(24).fillWidth())
+            .fillWidth().key("controller.clips");
+    }
     private UIComponent announcementOptions() {
         return Ui.column(
             Ui.text(text("clip")).tooltip(text("clip_help")),
@@ -219,8 +234,7 @@ public class RedstoneControllerScreen extends SimplySpeakersUiScreen {
                 return text("choose_clip");
             }).wrap(),
             Ui.textField(search).placeholder(Component.translatable("gui.simplyspeakers.search.placeholder").getString()).tooltip(text("clip_search_help")).fillWidth(),
-            Ui.list(filteredClips,this::clipRow)
-                .key(AudioFileMetadata::getUuid).itemHeight(24).height(80),
+            announcementClipList(),
             SpeakerButtonWidget.button((Supplier<Component>)() -> text(restart.get()?"retrigger_restart":"retrigger_ignore"),() -> restart.set(!restart.get())).tooltip(text("retrigger_help")).key("controller.retrigger")
         ).gap(5);
     }

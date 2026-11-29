@@ -92,6 +92,25 @@ public final class DirectionalPreview {
         }
         return true;
     }
+    private static org.joml.Matrix4f capturedView, capturedProjection;
+    private static net.minecraft.world.phys.Vec3 capturedCamera;
+
+    public static void captureWorld(org.joml.Matrix4f view, org.joml.Matrix4f projection,
+                                    net.minecraft.world.phys.Vec3 camera) {
+        capturedCamera=null;
+        if (!isActive()) return;
+        // Copy before the render pipeline can mutate its matrix stack.
+        capturedView=new org.joml.Matrix4f(view);
+        capturedProjection=new org.joml.Matrix4f(projection);
+        capturedCamera=camera;
+    }
+
+    public static void renderCapturedWorld() {
+        var camera=capturedCamera;
+        capturedCamera=null;
+        if (camera!=null) renderWorld(capturedView,capturedProjection,camera);
+    }
+
     public static void renderWorld(org.joml.Matrix4f view, org.joml.Matrix4f projection,
                                    net.minecraft.world.phys.Vec3 camera) {
         var client=Minecraft.getInstance();
@@ -147,6 +166,7 @@ public final class DirectionalPreview {
         if(!renderer.available()) g.drawString(font,net.minecraft.network.chat.Component.translatable("gui.simplyspeakers.preview.fallback"),x+10,y+107,0xFFFFD166);
     }
     public static void clear() {
+        capturedCamera=null;capturedView=null;capturedProjection=null;
         remaining=0;origin=null;dimension=null;world=null;portableHolder=null;
         renderOrigin=null;renderPose.position.zero();renderPose.facing.zero();cone=null;
         rotation=0;mesh=null;samples=List.of();renderer.close();

@@ -54,7 +54,7 @@ def stop(process, graceful_server=False):
 
 def run(baseline: Path|None,java_home: Path,order: list[str],samples: int,output: Path,graphics: list[Path],shaderpack: Path|None):
     output=output.resolve();output.mkdir(parents=True,exist_ok=True)
-    if any(mode not in ('shader','particles','compatibility') for mode in order):raise ValueError('Unknown run backend')
+    if any(mode not in ('shader','particles','compatibility','compatibility-off') for mode in order):raise ValueError('Unknown run backend')
     if 'particles' in order and baseline is None:raise ValueError('Particle runs require an unchanged baseline')
     environment=dict(os.environ);environment['JAVA_HOME']=str(java_home)
     environment['PATH']=str(java_home/'bin')+os.pathsep+environment['PATH']
@@ -64,7 +64,7 @@ def run(baseline: Path|None,java_home: Path,order: list[str],samples: int,output
         wrapper=root/('gradlew.bat' if os.name=='nt' else 'gradlew')
         command=[str(wrapper),':fabric-1.20.1:'+task,'--no-daemon','--console=plain','--max-workers=2',
                  '-Dorg.gradle.jvmargs=-Xmx1024m','-PzonePreviewBackend='+backend,'-PzoneSamples='+str(samples)]
-        if graphics and backend=='compatibility':command.append('-PzoneGraphicsMods='+os.pathsep.join(str(p.resolve()) for p in graphics))
+        if graphics and backend.startswith('compatibility'):command.append('-PzoneGraphicsMods='+os.pathsep.join(str(p.resolve()) for p in graphics))
         process=start_process(command, root, environment)
         def collect():
             with process.stdout, (output/(name+'.log')).open('w',encoding='utf-8') as log:
@@ -96,10 +96,10 @@ def run(baseline: Path|None,java_home: Path,order: list[str],samples: int,output
                 for path in (directory/folder).glob(pattern):
                     if not path.resolve().is_relative_to(root.resolve()):raise RuntimeError('Evidence path escapes test checkout')
                     path.unlink()
-            if shaderpack is not None and backend=='compatibility':
+            if shaderpack is not None and backend.startswith('compatibility'):
                 packs=directory/'shaderpacks';packs.mkdir(exist_ok=True);shutil.copy2(shaderpack,packs/shaderpack.name)
                 config=directory/'config';config.mkdir(exist_ok=True)
-                (config/'iris.properties').write_text('enableShaders=true\nshaderPack='+shaderpack.name+'\nmaxShadowRenderDistance=8\n',encoding='utf-8')
+                (config/'iris.properties').write_text('enableShaders='+str(backend=='compatibility').lower()+'\nshaderPack='+shaderpack.name+'\nmaxShadowRenderDistance=8\n',encoding='utf-8')
             client,reader=start(root,'runZonePreviewClient',tag,backend)
             try:
                 client.wait(timeout=600)
@@ -107,12 +107,12 @@ def run(baseline: Path|None,java_home: Path,order: list[str],samples: int,output
                 log=(output/(tag+'.log')).read_text(encoding='utf-8')
                 if client.returncode!=0 or 'ZONE_PREVIEW_RUNTIME_PASS backend='+backend not in log:
                     raise RuntimeError(backend+' game acceptance failed; see '+str(output/(tag+'.log')))
-                expected=7 if backend=='shader' else 1 if backend=='compatibility' else 6
+                expected=7 if backend=='shader' else 1 if backend.startswith('compatibility') else 6
                 captures=list((directory/'screenshots').glob(backend+'-*.png'))
                 raw=list((directory/'zone-preview-evidence').glob(backend+'-*.csv'))
-                if len(captures)!=expected or len(raw)!=(0 if backend=='compatibility' else expected):raise RuntimeError(backend+' capture/sample count mismatch')
-                if backend=='compatibility' and ('ZONE_PREVIEW_SHADERPACK_ACTIVE' not in log or 'automaticFallback=true forcedHudOnly=false' not in log):
-                    raise RuntimeError('Shaderpack or automatic fallback was not verified')
+                if len(captures)!=expected or len(raw)!=(0 if backend.startswith('compatibility') else expected):raise RuntimeError(backend+' capture/sample count mismatch')
+                if backend.startswith('compatibility') and (('ZONE_PREVIEW_SHADERPACK_STATE active='+str(backend=='compatibility').lower()) not in log or 'worldGeometry=true forcedHudOnly=false' not in log or 'ZONE_PREVIEW_WORLD_RASTERIZED samples=' not in log):
+                    raise RuntimeError('Shaderpack world geometry was not verified')
                 destination=output/tag;destination.mkdir(exist_ok=True)
                 for path in captures+raw:shutil.copy2(path,destination/path.name)
                 for path in raw:
