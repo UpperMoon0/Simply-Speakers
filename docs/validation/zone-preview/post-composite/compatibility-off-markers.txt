@@ -1,0 +1,8 @@
+﻿[01:49:04] [Render thread/INFO] (Minecraft) [STDOUT]: ZONE_PREVIEW_RUNTIME_WINDOW hidden=true
+[01:49:28] [Render thread/INFO] (Minecraft) [STDOUT]: ZONE_PREVIEW_RUNTIME_GPU backend=compatibility-off hidden=true renderer=NVIDIA GeForce GTX 1050 Ti/PCIe/SSE2 version=3.2.0 NVIDIA 581.15
+[01:49:28] [Render thread/INFO] (Minecraft) [STDOUT]: ZONE_PREVIEW_SHADERPACK_STATE active=false pack=(off) pipeline=net.irisshaders.iris.pipeline.VanillaRenderingPipeline
+[01:49:28] [Render thread/INFO] (Minecraft) [STDOUT]: ZONE_PREVIEW_RUNTIME_SCENE backend=compatibility-off scene=fallback range=16 poseProtocol=settled-v1 portableSettleTick=20
+[01:49:28] [Render thread/INFO] (Minecraft) [STDOUT]: ZONE_PREVIEW_WORLD_RASTERIZED samples=9011 drawFramebuffer=1
+[01:49:33] [Render thread/INFO] (Minecraft) [STDOUT]: ZONE_PREVIEW_COMPATIBILITY_PASS worldGeometry=true forcedHudOnly=false
+[01:49:33] [IO-Worker-4/INFO] (Minecraft) [STDOUT]: ZONE_PREVIEW_RUNTIME_CAPTURE Saved screenshot as compatibility-off-world.png
+[01:49:33] [Render thread/INFO] (Minecraft) [STDOUT]: ZONE_PREVIEW_RUNTIME_PASS backend=compatibility-off scenes=1 cpuGpuSamples=300

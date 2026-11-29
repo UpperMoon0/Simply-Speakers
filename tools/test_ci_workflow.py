@@ -41,6 +41,12 @@ class CiWorkflowTest(unittest.TestCase):
         self.assertIn("Jenkinsfile", openui_cache.INPUTS)
         self.assertIn("tools/check_release_metadata.py", openui_cache.INPUTS)
         self.assertRegex(openui_cache.SOURCE_PIN, r"^[0-9a-f]{40}$")
+        self.assertIn("docs/ci-openui-dependency.json", openui_cache.INPUTS)
+        lock = json.loads((ROOT / "docs/ci-openui-dependency.json").read_text())
+        port_lock = json.loads((ROOT / "docs/requested-port-dependencies.json").read_text())["openui"]
+        self.assertEqual(lock, port_lock)
+        self.assertEqual(lock["commit"], openui_cache.SOURCE_PIN)
+        self.assertEqual(lock["version"], openui_cache.property_value(ROOT / "gradle.properties", "openui_version"))
 
 
 if __name__ == "__main__":

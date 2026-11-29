@@ -29,6 +29,6 @@
     "fabric": "*"
   },
   "suggests": {
-    "openui_mc": ">=0.0.15"
+    "openui_mc": ">=0.0.20"
   }
 }

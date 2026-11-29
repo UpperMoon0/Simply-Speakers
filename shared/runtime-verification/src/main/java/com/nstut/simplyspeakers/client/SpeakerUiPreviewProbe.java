@@ -155,15 +155,36 @@ final class SpeakerUiPreviewProbe {
                 var button=keyed(current.uiRuntime().root(),"controller.mode");
                 moveMouse(client,button.getX()+button.getWidth()/2.0,button.getY()+button.getHeight()/2.0);
             }
-            if(ticks==5 && c.name.endsWith("Picker")) click(keyed(current.uiRuntime().root(),"controller.mode"));
+            if(ticks==5 && c.name.endsWith("Picker")) {
+                var opener=keyed(current.uiRuntime().root(),"controller.mode");
+                if(opener.tooltip()!=null)throw new IllegalStateException("Mode opener must not duplicate inline help");
+                click(opener);
+            }
             if(c.name.endsWith("Picker")) {
                 String mode=c.name.startsWith("Proxy")?(c.name.startsWith("ProxyV")?"volume":"enabled"):c.name.substring(11).replace("Picker","");
-                if(ticks==7) {
+                if(ticks==6) {
                     var overlay=current.uiRuntime().overlays().topBlockingComponent();
                     if(overlay==null)throw new IllegalStateException("Controller mode picker did not open");
+                    var search=keyed(overlay,"controller.mode_search");
+                    if(search==null)throw new IllegalStateException("Missing mode search");
+                    click(search);
+                    for(char letter:"xyzmissing".toCharArray())current.uiRuntime().charTyped(letter,0);
+                }
+                if(ticks==7) {
+                    var overlay=current.uiRuntime().overlays().topBlockingComponent();
+                    if(!keyed(overlay,"controller.mode_empty").isVisible())throw new IllegalStateException("Missing empty search result");
+                    var search=(com.nstut.openui.controls.TextField)keyed(overlay,"controller.mode_search");
+                    search.getEditBox().setValue(mode.toUpperCase(java.util.Locale.ROOT));
+                }
+                if(ticks==9) {
+                    var overlay=current.uiRuntime().overlays().topBlockingComponent();
+                    if(overlay==null)throw new IllegalStateException("Controller mode picker did not open");
+                    if(keyed(overlay,"controller.mode_empty").isVisible())throw new IllegalStateException("Search failed to match mode");
+                    if(c.name.startsWith("Proxy") && keyed(overlay,"controller.mode.next")!=null)
+                        throw new IllegalStateException("Proxy picker offered incompatible pulse mode");
                     var selected=keyed(overlay,"controller.mode."+mode);
                     var scroll=keyed(overlay,"controller.choices");
-                    if(selected==null || selected.tooltip()==null || selected.tooltip().getString().isBlank())throw new IllegalStateException("Mode missing help: "+mode);
+                    if(selected==null || !selected.isVisible() || selected.tooltip()==null || selected.tooltip().getString().isBlank())throw new IllegalStateException("Mode missing help: "+mode);
                     double center=selected.getY()+selected.getHeight()/2.0;
                     if(selected.getY()<scroll.getY() || selected.getY()+selected.getHeight()>scroll.getY()+scroll.getHeight()) throw new IllegalStateException("Controller choice must be fully visible without scrolling: "+mode);
                     moveMouse(client,selected.getX()+selected.getWidth()/2.0,center);
@@ -478,6 +499,7 @@ final class SpeakerUiPreviewProbe {
     private static void verifyBounds(UIComponent component) { verifyBounds(component, false); }
 
     private static void verifyBounds(UIComponent component, boolean verticallyClipped) {
+        if(!component.isVisible())return;
         verticallyClipped |= component instanceof com.nstut.openui.controls.ScrollView
                 || component instanceof com.nstut.openui.controls.VirtualList<?>;
         if (component instanceof ButtonWidget && component.getWidth() > 0 && component.getHeight() > 0) {
