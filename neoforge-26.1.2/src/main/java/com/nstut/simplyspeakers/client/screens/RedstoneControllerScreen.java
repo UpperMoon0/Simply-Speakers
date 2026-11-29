@@ -2,6 +2,7 @@ package com.nstut.simplyspeakers.client.screens;
 import com.nstut.openui.api.*;
 import com.nstut.openui.controls.Card;
 import com.nstut.openui.controls.Dialog;
+import com.nstut.openui.controls.ScrollView;
 import com.nstut.openui.overlay.OverlayHandle;
 import com.nstut.openui.state.*;
 import com.nstut.openui.layout.Justification;
@@ -56,6 +57,16 @@ public class RedstoneControllerScreen extends SimplySpeakersUiScreen {
     }
     @Override protected UIComponent buildUI() {
         var form=Ui.column(
+            Ui.switcher(action)
+                .when(ControllerAction.TOGGLE, () -> paragraph(text("help.toggle")))
+                .when(ControllerAction.TRACK, () -> paragraph(text("help.track")))
+                .when(ControllerAction.NEXT, () -> paragraph(text("help.next")))
+                .when(ControllerAction.PREVIOUS, () -> paragraph(text("help.previous")))
+                .when(ControllerAction.ANNOUNCEMENT, () -> paragraph(text("help.announcement")))
+                .when(ControllerAction.ENABLED, () -> paragraph(text("help.enabled")))
+                .when(ControllerAction.VOLUME, () -> paragraph(text("help.volume")))
+                .when(ControllerAction.STOP, () -> paragraph(text("help.stop")))
+                .when(ControllerAction.RESTART, () -> paragraph(text("help.restart"))),
             Ui.text(text("target")),
             Ui.textField(network).placeholder(text("target_placeholder").getString()).fillWidth().tooltip(text("network_help")),
             SpeakerButtonWidget.button((Supplier<Component>)() -> text(proxy.get()?"proxy":"network"), () -> {
@@ -67,20 +78,10 @@ public class RedstoneControllerScreen extends SimplySpeakersUiScreen {
                     Ui.textField(proxyCoordinates).placeholder("X Y Z").fillWidth().tooltip(text("proxy_help"))).gap(4)),
             Ui.divider(),
             Ui.switcher(action)
-                .when(ControllerAction.TOGGLE, () -> paragraph(text("help.toggle")))
-                .when(ControllerAction.TRACK, () -> paragraph(text("help.track")))
-                .when(ControllerAction.NEXT, () -> paragraph(text("help.next")))
-                .when(ControllerAction.PREVIOUS, () -> paragraph(text("help.previous")))
-                .when(ControllerAction.ANNOUNCEMENT, () -> paragraph(text("help.announcement")))
-                .when(ControllerAction.ENABLED, () -> paragraph(text("help.enabled")))
-                .when(ControllerAction.VOLUME, () -> paragraph(text("help.volume")))
-                .when(ControllerAction.STOP, () -> paragraph(text("help.stop")))
-                .when(ControllerAction.RESTART, () -> paragraph(text("help.restart"))),
-            Ui.switcher(action)
                 .when(ControllerAction.ANNOUNCEMENT,this::announcementOptions)
                 .when(ControllerAction.VOLUME,() -> Ui.column(
                     Ui.text((Supplier<Component>)() -> Component.translatable("gui.simplyspeakers.controller.ceiling", Math.round(ceiling.get()*100))),
-                    Ui.slider(ceiling,0,1).fillWidth().tooltip(text("help.volume"))).gap(4))
+                    Ui.slider(ceiling,0,1).fillWidth()).gap(4))
                 .when(ControllerAction.TOGGLE,() -> Ui.text(Component.empty()))
                 .when(ControllerAction.TRACK,() -> Ui.text(Component.empty()))
                 .when(ControllerAction.NEXT,() -> Ui.text(Component.empty()))
@@ -92,34 +93,88 @@ public class RedstoneControllerScreen extends SimplySpeakersUiScreen {
         return buildWindow(Ui.column(
             Ui.row(Ui.heading(text("title")),buildThemeToggle()).align(com.nstut.openui.layout.Alignment.CENTER).justify(Justification.SPACE_BETWEEN),
             Ui.row(Ui.text(text("action")).flex(),
-                SpeakerButtonWidget.button((Supplier<Component>)() -> text("action."+action.get().id()),this::chooseAction)
-                    .width(170).height(24).tooltip(text("action_help")).key("controller.mode")).align(com.nstut.openui.layout.Alignment.CENTER).gap(8),
+                SpeakerButtonWidget.button((Supplier<Component>)() -> Component.translatable("gui.simplyspeakers.controller.mode_selected", text("action."+action.get().id())),this::chooseAction)
+                    .ghost().width(Math.max(96, Math.min(180, width-100))).key("controller.mode")).align(com.nstut.openui.layout.Alignment.CENTER).gap(6),
             Ui.scroll(form).flex(),
             Ui.text((Supplier<Component>)() -> invalidCoordinates.get() ? text("invalid_coordinates") : liveStatus()).wrap(),
             Ui.row(SpeakerButtonWidget.button(Component.translatable("gui.simplyspeakers.save"),this::save).primary().tooltip(text("save_help")).key("controller.save"),
                 SpeakerButtonWidget.button(text("close"),this::onClose).ghost()).justify(Justification.CENTER).gap(6)
         ).gap(8),320);
     }
+    // The filter owns no subscription beyond the lifetime of this picker.
     private void chooseAction() {
-        OverlayHandle[] handle={null};
-        var options=new java.util.ArrayList<UIComponent>();
-        for (ControllerAction job : ControllerAction.values()) {
-            if (proxy.get() && !job.supportsProxy()) continue;
-            var option=SpeakerButtonWidget.button(text("action."+job.id()),() -> {
-                action.set(job); handle[0].close();
-            }).width((Math.min(280,width-40)-28)/2).height(24).tooltip(text("help."+job.id())).key("controller.mode."+job.id());
-            ((com.nstut.openui.api.ButtonWidget)option).setActive(job==action.get());options.add(option);
+        OverlayHandle[] handle = {null};
+        Signal<String> query = Signals.of("");
+        VStack choices = new VStack() {
+            private Subscription searchSubscription = Subscription.EMPTY;
+            @Override protected void onMount() {
+                super.onMount();
+                searchSubscription = query.subscribe(term -> {
+                    filterModeChoices(this, term);
+                    if (parent() instanceof ScrollView) ((ScrollView) parent()).scrollTo(0);
+                });
+                filterModeChoices(this, query.get());
+            }
+            @Override protected void onUnmount() {
+                searchSubscription.close();
+                searchSubscription = Subscription.EMPTY;
+                super.onUnmount();
+            }
+        };
+        choices.gap(4).fillWidth();
+        ButtonWidget selectedOption = null;
+        for (var mode : ControllerAction.values()) {
+            if (proxy.get() && !mode.supportsProxy()) continue;
+            String id = mode.id();
+            ButtonWidget option = SpeakerButtonWidget.button(text("action."+id), () -> {
+                action.set(mode);
+                handle[0].close();
+            });
+            option.ghost();
+            option.alignLeft().activeIndicator();
+            option.setActive(mode == action.get());
+            option.fillWidth().tooltip(text("help."+id)).key("controller.mode."+id);
+            choices.addChild(option);
+            if (mode == action.get()) selectedOption = option;
         }
-        var rows=new java.util.ArrayList<UIComponent>();
-        for(int i=0;i<options.size();i+=2) {
-            var left=options.get(i);
-            rows.add(i+1<options.size()?Ui.row(left,options.get(i+1)).gap(4):Ui.row(left));
-        }
-        var choices=Ui.column(rows.toArray(UIComponent[]::new)).gap(4);
-        Card dialog=Ui.card(Ui.column(Ui.heading(text("action")),Ui.scroll(choices).key("controller.choices").height(((options.size()+1)/2)*28-4),
-            SpeakerButtonWidget.button(text("close"),() -> handle[0].close()).ghost()).gap(8)).padding(12);
-        dialog.width(Math.min(280,width-40));handle[0]=Dialog.show(uiRuntime().overlays(),dialog);
+        var empty = Ui.text(text("mode_empty")).wrap().key("controller.mode_empty");
+        empty.setVisible(false);
+        choices.addChild(empty);
+        ScrollView scroll = Ui.scroll(choices);
+        scroll.height(Math.max(24, Math.min(260, height-126))).fillWidth().key("controller.choices");
+        if (selectedOption != null) scroll.reveal(selectedOption);
+        var card = Ui.card(Ui.column(
+                Ui.heading(text("mode_picker")),
+                Ui.textField(query).maxLength(96).placeholder(text("mode_search").getString()).fillWidth().key("controller.mode_search"),
+                scroll,
+                SpeakerButtonWidget.button(text("close"), () -> handle[0].close()).ghost().fillWidth()
+        ).gap(6)).padding(12);
+        card.width(Math.max(100, Math.min(300, width-24)));
+        handle[0] = Dialog.show(uiRuntime().overlays(), card);
     }
+
+    static void filterModeChoices(VStack choices, String query) {
+        String term = query.trim().toLowerCase(java.util.Locale.ROOT);
+        UIComponent empty = null;
+        boolean found = false;
+        for (UIComponent child : choices.children()) {
+            if ("controller.mode_empty".equals(child.key())) {
+                empty = child;
+                continue;
+            }
+            if (!(child instanceof ButtonWidget)) continue;
+            ButtonWidget option = (ButtonWidget) child;
+            String searchable = (option.getLabel().getString() + " " + option.tooltip().getString()
+                    + " " + option.key().substring("controller.mode.".length())).toLowerCase(java.util.Locale.ROOT);
+            boolean match = true;
+            for (String word : term.split("\\s+"))
+                if (!searchable.contains(word)) { match = false; break; }
+            option.setVisible(match);
+            found |= match;
+        }
+        if (empty != null) empty.setVisible(!found);
+    }
+
     private UIComponent paragraph(Component text) {
         int available=Math.max(64,Math.min(320,width-40));
         return new TextWidget(text) {

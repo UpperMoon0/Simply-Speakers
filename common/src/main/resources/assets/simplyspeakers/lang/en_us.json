@@ -92,7 +92,7 @@
   "gui.simplyspeakers.controller.proxy": "Target: one proxy",
   "gui.simplyspeakers.controller.proxy_position": "Proxy position (X Y Z)",
   "gui.simplyspeakers.controller.proxy_help": "Targets only this proxy. Its chunk must be loaded.",
-  "gui.simplyspeakers.controller.action": "Action",
+  "gui.simplyspeakers.controller.action": "Redstone mode",
   "gui.simplyspeakers.controller.clip": "Announcement clip",
   "gui.simplyspeakers.controller.choose_clip": "Choose an uploaded clip below",
   "gui.simplyspeakers.controller.retrigger_restart": "When triggered again: restart clip",
@@ -241,7 +241,6 @@
   "gui.simplyspeakers.access.remove_trusted_help": "Remove this player from the trusted list. Their access through Trusted players mode is revoked; Public access is unaffected.",
   "gui.simplyspeakers.controller.network_help": "Speaker ID of the target network in this dimension. You need control access to configure this controller for it.",
   "gui.simplyspeakers.controller.target_type_help": "Switch between controlling the whole speaker network and one proxy at the specified coordinates. Proxy targets support volume and play-while-powered jobs.",
-  "gui.simplyspeakers.controller.action_help": "Choose the job this controller performs when it receives redstone. Each controller has one job; hover a choice for its behavior.",
   "gui.simplyspeakers.controller.clip_help": "Choose the uploaded audio clip this controller plays once when triggered. It temporarily replaces the current playback.",
   "gui.simplyspeakers.controller.clip_search_help": "Filter uploaded announcement clips by their displayed name.",
   "gui.simplyspeakers.controller.clip_row_help": "Use %s as this controller's one-shot announcement clip.",
@@ -277,5 +276,9 @@
   "gui.simplyspeakers.library.add_to_library": "Add to Library",
   "gui.simplyspeakers.library.add_failed": "Could not add audio. Check the URL, server policy, and the 256-link library limit.",
   "gui.simplyspeakers.library.remove": "Remove from Library",
-  "gui.simplyspeakers.library.remove_confirm": "Remove %s from your Library? Saved playlists and running playback are kept."
+  "gui.simplyspeakers.library.remove_confirm": "Remove %s from your Library? Saved playlists and running playback are kept.",
+  "gui.simplyspeakers.controller.mode_picker": "Choose redstone mode",
+  "gui.simplyspeakers.controller.mode_search": "Search modes",
+  "gui.simplyspeakers.controller.mode_empty": "No matching modes.",
+  "gui.simplyspeakers.controller.mode_selected": "%s ▼"
 }
