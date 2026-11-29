@@ -1,8 +1,8 @@
 {
   "openui": {
     "repository": "UpperMoon0/OpenUI-MC",
-    "commit": "672b5b2b7169bef30f5f10b34f296812abe31460",
-    "version": "0.0.15"
+    "commit": "cc95b2422e4170fe2fcdff332b5884c0698048a5",
+    "version": "0.0.19"
   },
   "packetweave": {
     "repository": "UpperMoon0/PacketWeave",

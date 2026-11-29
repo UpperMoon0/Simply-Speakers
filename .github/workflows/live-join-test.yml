@@ -60,7 +60,7 @@ jobs:
         with:
           submodules: recursive
           repository: UpperMoon0/OpenUI-MC
-          ref: cb4610a1598d476123b731f5eef4d8e569057ffa
+          ref: cc95b2422e4170fe2fcdff332b5884c0698048a5
           path: .openui-mc
       - name: Validate OpenUI dependency version
         if: steps.cache-openui.outputs.cache-hit != 'true'
