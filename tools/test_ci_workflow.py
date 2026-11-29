@@ -71,7 +71,8 @@ class CiWorkflowTest(unittest.TestCase):
         self.assertIn("java-version: 21", setup)
         self.assertIn("check-latest: true", setup)
         self.assertIn("distribution: temurin", setup)
-        self.assertIn("java-version: ${{ steps.openui-java.outputs.version }}", producer)
+        self.assertIn("java-version: ${{ steps.openui-key.outputs.java-version }}", producer)
+        self.assertIn("openui_cache.py java-selector", producer)
         for name in ("test-shared", "live-join"):
             consumer = job(name)
             self.assertIn("java-version: ${{ needs.prepare-openui.outputs.java-version }}", consumer)
