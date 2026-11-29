@@ -38,6 +38,7 @@ public final class DirectionalPreview {
     static boolean isActive() { return remaining > 0; }
     static int renderedHudFrames() { return hudFrames; }
     static int emittedSamples() { return emitted; }
+    static boolean rasterizedOn(int framebuffer) { return renderer.rasterizedOn(framebuffer); }
     private static List<DirectionalPreviewGeometry.Point> samples=List.of();
     private DirectionalPreview() {}
     public static void show(BlockPos pos,double range,double dropoff,double strength,double angle,double rear) {

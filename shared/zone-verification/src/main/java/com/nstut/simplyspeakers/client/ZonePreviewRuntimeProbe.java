@@ -156,8 +156,9 @@ public final class ZonePreviewRuntimeProbe {
     private void end() {
         if(!timing) {
             if(backend.startsWith("compatibility") && phase==6 && phaseTicks>=100 && !awaitingCapture) {
-                if(!DirectionalPreview.isActive() || DirectionalPreview.renderedHudFrames()==0 || DirectionalPreview.emittedSamples()==0)
-                    throw new IllegalStateException("Shaderpack world preview or HUD was not rendered");
+                if(!DirectionalPreview.isActive() || DirectionalPreview.renderedHudFrames()==0 || DirectionalPreview.emittedSamples()==0
+                    || !DirectionalPreview.rasterizedOn(Minecraft.getInstance().getMainRenderTarget().frameBufferId))
+                    throw new IllegalStateException("World preview did not rasterize into the final framebuffer, or HUD was absent");
                 System.out.println("ZONE_PREVIEW_COMPATIBILITY_PASS worldGeometry=true forcedHudOnly="+Boolean.getBoolean("simplyspeakers.previewHudOnly"));
                 capture(Minecraft.getInstance(),"world");
             }

@@ -18,6 +18,8 @@ public final class ZonePreviewRenderer {
     private int matrixLocation, originLocation, rotationLocation, viewportLocation, occludedLocation;
     private boolean failed;
     private boolean rasterVerified;
+    private int rasterFramebuffer=-1;
+    public boolean rasterizedOn(int framebuffer) { return rasterVerified && rasterFramebuffer==framebuffer; }
     private static final boolean VERIFY_RASTER=Boolean.getBoolean("simplyspeakers.zoneShaderAcceptance")
             && System.getProperty("simplyspeakers.zonePreviewBackend","").startsWith("compatibility");
     private final IntBuffer viewport = BufferUtils.createIntBuffer(4);
@@ -136,8 +138,8 @@ public final class ZonePreviewRenderer {
                 GL15.glDeleteQueries(query);
                 if(passed>0) {
                     rasterVerified=true;
-                    System.out.println("ZONE_PREVIEW_WORLD_RASTERIZED samples="+passed+" drawFramebuffer="
-                        +GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING));
+                    rasterFramebuffer=GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+                    System.out.println("ZONE_PREVIEW_WORLD_RASTERIZED samples="+passed+" drawFramebuffer="+rasterFramebuffer);
                 }
             }
             GL20.glUseProgram(oldProgram); GL30.glBindVertexArray(oldVao);

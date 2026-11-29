@@ -21,7 +21,12 @@ loom {
             property "simplyspeakers.zoneShaderAcceptance", "true"
             property "simplyspeakers.zonePreviewBackend", project.findProperty('zonePreviewBackend') ?: 'shader'
             property "simplyspeakers.zoneSamples", project.findProperty('zoneSamples') ?: '300'
-            programArgs "--username", "SSZoneProbe", "--quickPlayMultiplayer", "127.0.0.1:25586", "--width", "960", "--height", "540"
+            programArgs "--username", "SSZoneProbe", "--width", "960", "--height", "540"
+            if (project.hasProperty('zonePreviewSingleplayer')) {
+                programArgs "--quickPlaySingleplayer", project.property('zonePreviewSingleplayer').toString()
+            } else {
+                programArgs "--quickPlayMultiplayer", "127.0.0.1:25586"
+            }
         }
         zonePreviewServer {
             server()
