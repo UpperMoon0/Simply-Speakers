@@ -1,4 +1,4 @@
-"""Check required publication relations and the workflow OpenUI dependency contract."""
+"""Check required publication relations and the pinned OpenUI dependency contract."""
 from pathlib import Path
 import argparse
 import json
@@ -31,9 +31,6 @@ def required_mods(path):
     return required
 
 def validate(root=ROOT):
-    release = (root / ".github/workflows/release.yml").read_text()
-    if 'tools/release_artifacts.py relations "$PLATFORM-$MINECRAFT_VERSION"' not in release:
-        raise ValueError("Release must use target-aware publication relations")
     for target, path in TARGETS.items():
         relations = release_artifacts.relations(target, root)["projects"]
         published = {item["slug"] for item in relations if item["type"] == "requiredDependency"}
@@ -53,15 +50,23 @@ def validate(root=ROOT):
         if unknown: raise ValueError(f"Unmapped required mods on {target}: {sorted(unknown)}")
         missing = {SLUGS[mod] for mod in required} - published
         if missing: raise ValueError(f"Missing required publication dependencies on {target}: {sorted(missing)}")
-    # Release caches stay unchanged. CI has a separate, integrity-checked namespace.
-    live = (root / ".github/workflows/live-join-test.yml").read_text()
-    pins = re.findall(r"ref: ([0-9a-f]{40})\n\s+path: \.openui-mc", release + live)
-    caches = re.findall(r"key: openui-maven-([0-9a-f]{40})", release)
     helper = (root / "tools/openui_cache.py").read_text()
-    helper_pins = re.findall(r'SOURCE_PIN = "([0-9a-f]{40})"', helper)
-    if (len(pins) != 2 or len(set(pins)) != 1 or not caches
-            or set(caches) != set(pins) or helper_pins != pins[:1]):
-        raise ValueError("OpenUI checkout pins and all workflow cache keys must match")
+    pins = re.findall(r'SOURCE_PIN = "([0-9a-f]{40})"', helper)
+    lock = json.loads((root / "docs/ci-openui-dependency.json").read_text())
+    properties = dict(
+        line.split("=", 1)
+        for line in (root / "gradle.properties").read_text().splitlines()
+        if "=" in line and not line.lstrip().startswith("#")
+    )
+    if (
+        lock.get("repository") != "UpperMoon0/OpenUI-MC"
+        or len(pins) != 1
+        or pins[0] != lock.get("commit")
+        or lock.get("version") not in [v.strip() for k, v in properties.items() if "openui" in k.lower()]
+    ):
+        raise ValueError("OpenUI pin/cache keys or version differ from dependency lock")
+    if (root / "Jenkinsfile").read_text().splitlines() != ["@Library('nstut-ci') _", "nstutSimplySpeakers()"]:
+        raise ValueError("CI must delegate to the reviewed central Jenkins library")
 
 def validate_openui(checkout, root=ROOT):
     required = property_value(root / "gradle.properties", "openui_version")

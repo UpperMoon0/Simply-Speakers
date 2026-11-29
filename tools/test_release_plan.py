@@ -36,21 +36,7 @@ class ReleasePlanTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan('mod_version = bad/version', None, [])
 
-    def test_verification_pins_own_checkouts_to_exact_head(self):
-        text = (Path(__file__).resolve().parents[1] / '.github/workflows/live-join-test.yml').read_text()
-        count = text.count('      - uses: actions/checkout@v4')
-        self.assertEqual(count, text.count('ref: ${{ github.event.pull_request.head.sha || github.sha }}'))
-        self.assertIn('ref: cb4610a1598d476123b731f5eef4d8e569057ffa', text)
 
-    def test_release_checkout_initializes_dependencies(self):
-        text = (Path(__file__).resolve().parents[1] / '.github/workflows/release.yml').read_text()
-        build = text.split('\n  build:', 1)[1].split('\n  publish-curseforge:', 1)[0]
-        self.assertIn('submodules: recursive', build)
-        self.assertIn('tools/prepare_packetweave.py --target', build)
-        self.assertIn('overwrite_files: false', text)
-        self.assertIn('target_commitish: ${{ github.sha }}', text)
-        self.assertIn('needs: [plan, bundle, publish-curseforge]', text)
-        self.assertIn('needs: [plan, test-shared, build, build-requested]', text)
 
 
 if __name__ == '__main__':

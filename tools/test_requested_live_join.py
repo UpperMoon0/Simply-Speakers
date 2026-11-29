@@ -84,10 +84,6 @@ class RequestedLiveJoinTest(unittest.TestCase):
         self.assertIn("receipt.update(result='blocked-native-multiplayer'",source)
         self.assertIn("return 0",source)
         self.assertIn("raise",source)
-        workflow=(port.ROOT/'.github/workflows/requested-generations.yml').read_text()
-        self.assertIn('--require-ci-coverage',workflow)
-        self.assertIn('--accept-unqualified-legacy',workflow)
-        self.assertNotIn('continue-on-error',workflow)
 
     def test_native_tasks_use_own_wrapper_and_bounded_jvm(self):
         root=Path('/fixture')

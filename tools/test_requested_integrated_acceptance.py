@@ -147,9 +147,6 @@ class IntegratedAcceptanceTest(unittest.TestCase):
         self.assertNotIn('--server',build);self.assertNotIn('--port',build)
         script=(root/'tools/prepare_integrated_acceptance.gradle').read_text()
         self.assertIn('tasks.configureEach',script);self.assertNotIn('tasks.all',script)
-        workflow=(root/'.github/workflows/requested-generations.yml').read_text()
-        self.assertIn("steps.integrated-boundary.outputs.accepted == 'true'",workflow)
         self.assertIn('dedicated-qualification.json',(root/'tools/requested_live_join.py').read_text())
-        self.assertNotIn('continue-on-error',workflow)
 
 if __name__=='__main__':unittest.main()

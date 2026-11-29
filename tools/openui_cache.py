@@ -21,7 +21,7 @@ SOURCE_PIN = "cb4610a1598d476123b731f5eef4d8e569057ffa"
 TARGETS = ("fabric-1.20.1", "forge-1.20.1", "fabric-1.21.1", "neoforge-1.21.1", "neoforge-26.1.2")
 MANIFEST = "openui-ci-provenance.json"
 INPUTS = ("tools/openui_cache.py", "tools/check_release_metadata.py",
-          ".github/actions/restore-openui/action.yml", ".github/workflows/live-join-test.yml")
+          "Jenkinsfile", "tools/ci_coverage_manifest.json", "docs/ci-openui-dependency.json")
 
 
 def sha256(path):

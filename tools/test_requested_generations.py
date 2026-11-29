@@ -131,33 +131,22 @@ class RequestedGenerationTest(unittest.TestCase):
             recipe=json.loads((target/'data/simplyspeakers/recipe/guide_book.json').read_text())
             self.assertNotIn('neoforge:conditions',recipe)
             self.assertEqual(recipe['fabric:load_conditions'][0]['values'],['patchouli'])
-    def test_dependency_workflow_pins_match_the_lockfile(self):
+    def test_dependency_lockfile_contains_canonical_source_pins(self):
         pins=json.loads((ROOT/'docs/requested-port-dependencies.json').read_text())
-        workflow=(ROOT/'.github/workflows/requested-generations.yml').read_text()
-        for name in ['openui','packetweave']:
-            self.assertIn('ref: '+pins[name]['commit'],workflow)
-        self.assertNotIn('publishToMavenLocal',workflow)
-        self.assertNotIn('contents: write',workflow)
+        for key, repo in (('openui','OpenUI-MC'),('packetweave','PacketWeave')):
+            self.assertEqual(pins[key]['repository'],'UpperMoon0/'+repo)
+            self.assertRegex(pins[key]['commit'],r'^[0-9a-f]{40}$')
     def test_native_file_dialogs_share_client_executor_callback_boundary(self):
         for module in ['fabric-1.16.5','forge-1.16.5','fabric-26.2','shared/loader-neoforge']:
             helper=next((ROOT/module/'src/main/java').rglob('*ClientHelper.java')).read_text()
             self.assertIn('ClientFileSelection.open(',helper)
             self.assertIn('Minecraft.getInstance()::execute',helper)
             self.assertNotIn('callback.accept',helper)
-    def test_forge112_game_acceptance_requires_explicit_scope_guard(self):
-        workflow=(ROOT/'.github/workflows/requested-generations.yml').read_text()
-        self.assertIn('minecraft_eula_accepted:',workflow)
-        self.assertIn('https://www.minecraft.net/en-us/eula',workflow)
-        self.assertIn('default: false',workflow)
-        step=workflow.split('- name: Opt-in native Forge 1.12 client and server acceptance',1)[1].split('- name:',1)[0]
-        self.assertIn("matrix.target == 'forge-1.12.2' && steps.legacy-consent.outputs.accepted == 'true'",step)
-        self.assertIn('tools/requested_1122_ci_gate.py --event-name "$GITHUB_EVENT_NAME"',workflow)
-        self.assertIn('JAVA_HOME="$JAVA_HOME_8_X64"',step)
-        self.assertIn('tools/requested_1122_runtime.py',step)
-        self.assertIn('sudo apt-get install -y --no-install-recommends x11-xserver-utils',step)
-        self.assertLess(step.index('command -v xrandr'),step.index("printf 'eula=true"))
-        self.assertLess(step.index('command -v xrandr'),step.index('tools/requested_1122_runtime.py'))
-        self.assertIn('run/legacy-runtime/receipts/',workflow)
+    def test_forge112_legacy_acceptance_has_restricted_source_boundary(self):
+        import requested_1122_ci_gate as gate
+        self.assertEqual(gate.REPOSITORY, 'UpperMoon0/Simply-Speakers')
+        self.assertEqual(gate.BRANCH, 'port/requested-generations-20261021')
+        self.assertFalse(gate.allowed('workflow_dispatch', {}, gate.REPOSITORY, 'refs/heads/main'))
     def test_fabric116_keeps_java8_classpath_and_external_display_owner(self):
         build=(ROOT/'fabric-1.16.5/build.gradle').read_text()
         self.assertIn('tasks.withType(net.fabricmc.loom.task.AbstractRunTask).configureEach { useXvfb.set(false) }',build)
