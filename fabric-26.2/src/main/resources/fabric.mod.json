@@ -32,7 +32,7 @@
     "packetweave": ">=0.1.5"
   },
   "suggests": {
-    "openui_mc": ">=0.0.19",
+    "openui_mc": ">=0.0.20",
     "patchouli": "*"
   }
 }

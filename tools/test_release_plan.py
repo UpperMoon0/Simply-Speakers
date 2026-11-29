@@ -40,7 +40,7 @@ class ReleasePlanTest(unittest.TestCase):
         text = (Path(__file__).resolve().parents[1] / '.github/workflows/live-join-test.yml').read_text()
         count = text.count('      - uses: actions/checkout@v4')
         self.assertEqual(count, text.count('ref: ${{ github.event.pull_request.head.sha || github.sha }}'))
-        self.assertIn('ref: cc95b2422e4170fe2fcdff332b5884c0698048a5', text)
+        self.assertIn('ref: c1953105e62ce0f7afd3b809cb6db9fa4cb9bfb6', text)
 
     def test_release_checkout_initializes_dependencies(self):
         text = (Path(__file__).resolve().parents[1] / '.github/workflows/release.yml').read_text()

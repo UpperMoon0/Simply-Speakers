@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: UpperMoon0/OpenUI-MC
-          ref: cc95b2422e4170fe2fcdff332b5884c0698048a5
+          ref: c1953105e62ce0f7afd3b809cb6db9fa4cb9bfb6
           path: .port-deps/OpenUI-MC
       - uses: actions/checkout@v4
         with:
@@ -95,7 +95,7 @@ jobs:
           mkdir -p forge-1.12.2/run/legacy-runtime/server forge-1.12.2/build/runtime-evidence
           printf 'eula=true\n' > forge-1.12.2/run/legacy-runtime/server/eula.txt
           python3 tools/requested_1122_runtime.py \
-            --openui-jar "$PWD/.port-deps/OpenUI-MC/forge-1.12.2/build/libs/openui-mc-forge-1.12.2-0.0.19.jar" \
+            --openui-jar "$PWD/.port-deps/OpenUI-MC/forge-1.12.2/build/libs/openui-mc-forge-1.12.2-0.0.20.jar" \
             --packetweave-jar "$PWD/.port-deps/PacketWeave/targets/forge-1.12.2/build/libs/packetweave-forge-1.12.2-0.1.5.jar" \
             --timeout 600 2>&1 | tee forge-1.12.2/build/runtime-evidence/native-runtime.log
       - name: Real native server and two-client audio acceptance

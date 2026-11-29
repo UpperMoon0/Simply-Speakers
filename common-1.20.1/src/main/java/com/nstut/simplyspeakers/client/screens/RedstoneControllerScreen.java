@@ -176,12 +176,7 @@ public class RedstoneControllerScreen extends SimplySpeakersUiScreen {
     }
 
     private UIComponent paragraph(Component text) {
-        int available=Math.max(64,Math.min(320,width-40));
-        return new TextWidget(text) {
-            @Override public int preferredHeight(net.minecraft.client.gui.Font font) {
-                return font.split(getText(),available).size()*font.lineHeight+2;
-            }
-        }.wrap().key("controller.paragraph");
+        return Ui.text(text).wrap().fillWidth().key("controller.paragraph");
     }
     private Component liveStatus() {
         if (Minecraft.getInstance().level != null && Minecraft.getInstance().level.getBlockEntity(pos) instanceof RedstoneControllerBlockEntity c)

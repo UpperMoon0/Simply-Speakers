@@ -17,7 +17,7 @@ import zipfile
 from check_release_metadata import property_value, validate_openui
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_PIN = "cc95b2422e4170fe2fcdff332b5884c0698048a5"
+SOURCE_PIN = "c1953105e62ce0f7afd3b809cb6db9fa4cb9bfb6"
 TARGETS = ("fabric-1.20.1", "forge-1.20.1", "fabric-1.21.1", "neoforge-1.21.1", "neoforge-26.1.2")
 MANIFEST = "openui-ci-provenance.json"
 INPUTS = ("tools/openui_cache.py", "tools/check_release_metadata.py",
