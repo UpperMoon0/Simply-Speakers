@@ -286,5 +286,6 @@
   "gui.simplyspeakers.controller.signal_value": "%s / 15",
   "gui.simplyspeakers.controller.signal_unknown": "Unavailable",
   "gui.simplyspeakers.controller.powered": "Powered",
-  "gui.simplyspeakers.controller.unpowered": "Unpowered"
+  "gui.simplyspeakers.controller.unpowered": "Unpowered",
+  "gui.simplyspeakers.preview.fallback": "HUD preview (shader unavailable)"
 }
