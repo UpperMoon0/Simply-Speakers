@@ -217,7 +217,84 @@ def convert(text,name):
         text=text.replace('boolean migratedInternalId = !tag.hasKey(NBT_INTERNAL_ID);', 'boolean migratedInternalId = !tag.hasUniqueId(NBT_INTERNAL_ID) && !tag.hasKey(NBT_INTERNAL_ID);')
     return isolate_client_packet_handlers(text,name,'!{context}.get().isClient()')
 
+def dependency_properties(root=ROOT):
+    properties=(root/'gradle.properties').read_text(encoding='utf-8')
+    result={}
+    for key in ('mod_version','openui_version','packetweave_version'):
+        matches=re.findall(r'^\s*'+key+r'\s*=\s*([0-9]+(?:\.[0-9]+)+)\s*
+    generated=set()
+    for folder in ['shared/client-preview/src/main/java','common/src/main/java','common-1.20.1/src/main/java','shared/runtime-verification/src/main/java','common-legacy/src/main/java','forge-1.12.2/src/main/java']:
+        source=ROOT/folder
+        for path in source.rglob('*.java'):
+            if folder=='shared/runtime-verification/src/main/java' and path.name not in ['LiveUploadServerProbe.java','LiveUploadClientProbe.java','LiveDownloadClientProbe.java']:continue
+            if path.name in ('ZonePreviewLevelMixin.java','ZonePreviewCompositeMixin.java','ZonePreviewReloadMixin.java','ZonePreviewRuntimeProbe.java','ZonePreviewFrameProbeMixin.java','ZonePreviewOffscreenMixin.java'):continue
+            if folder=='common-1.20.1/src/main/java' and path.name in OVERRIDES:continue
+            target=output/path.relative_to(source);target.parent.mkdir(parents=True,exist_ok=True)
+            value=path.read_text(encoding='utf-8')
+            if folder=='common/src/main/java':value=java8(value)
+            elif not folder.startswith(('forge-1.12.2','common-legacy')):value=convert(value,path.name)
+            if folder=='shared/runtime-verification/src/main/java':
+                value=value.replace('LivePlaybackServerProbe.enabled()', 'Boolean.getBoolean("simplyspeakers.livePlaybackTest")').replace('import com.nstut.simplyspeakers.testing.LivePlaybackServerProbe;', '')
+                value=value.replace('.blockPosition()', '.getPosition()').replace('.offset(2, 1, 0)', '.add(2, 1, 0)')
+            value=value.replace('@VERSION@',properties['mod_version']).replace('@OPENUI_MIN@',properties['openui_version']).replace('@PACKETWEAVE_MIN@',properties['packetweave_version'])
+            target.write_text(value,encoding='utf-8');generated.add(target)
+    for path in output.rglob('*.java'):
+        if path not in generated:path.unlink()
+def generate_tests(output):
+    generated=set()
+    folders=['common/src/test/java','common-legacy/src/test/java','common-1.16.5/src/test/java','forge-1.12.2/src/test/java']
+    for folder in folders:
+        source=ROOT/folder
+        for path in source.rglob('*.java'):
+            if folder=='common-1.16.5/src/test/java' and path.name!='LegacyPacketCodecTest.java':continue
+            target=output/path.relative_to(source);target.parent.mkdir(parents=True,exist_ok=True)
+            value=path.read_text(encoding='utf-8')
+            value=convert(value,path.name) if folder=='common-1.16.5/src/test/java' else java8(value)
+            target.write_text(value,encoding='utf-8');generated.add(target)
+    for name in ['PortablePacketDedicatedSideLoadingTest.java','PlaybackWireContractTest.java']:
+        source=ROOT/'shared/integration-tests/src/test/java/com/nstut/simplyspeakers/network'/name
+        target=output/'com/nstut/simplyspeakers/network'/name;target.parent.mkdir(parents=True,exist_ok=True)
+        target.write_text(convert(source.read_text(encoding='utf-8'),name),encoding='utf-8');generated.add(target)
+    for path in output.rglob('*.java'):
+        if path not in generated:path.unlink()
+
+def resources(output):
+    import json,port_resources
+    port_resources.generate('1.12.2','forge',output)
+    assets=output/'assets/simplyspeakers'
+    for path in (assets/'recipes').glob('*.json'):
+        value=json.loads(path.read_text())
+        for ingredient in value.get('key',{}).values():
+            if ingredient.get('item')=='minecraft:copper_ingot':ingredient['item']='minecraft:gold_ingot'
+            if ingredient.get('item')=='minecraft:amethyst_shard':ingredient['item']='minecraft:quartz'
+            if ingredient.get('tag')=='minecraft:planks':ingredient.clear();ingredient.update(item='minecraft:planks',data=32767)
+        path.write_text(json.dumps(value,indent=2)+'\n')
+    for path in (assets/'blockstates').glob('*.json'):
+        value=json.loads(path.read_text())
+        variants=value.get('variants',{})
+        value['variants']={key+',powered='+powered:port_resources.legacy_variant_model(variant) for key,variant in variants.items() for powered in ['false','true']}
+        path.write_text(json.dumps(value,indent=2)+'\n')
+    for path in (assets/'lang').glob('*.lang'):
+        lines=path.read_text().splitlines()
+        for line in list(lines):
+            if line.startswith('block.simplyspeakers.'):
+                key,value=line.split('=',1);lines.append('tile.'+key[len('block.'):] + '.name='+value)
+            elif line.startswith('item.simplyspeakers.'):
+                key,value=line.split('=',1);lines.append(key+'.name='+value)
+        path.write_text('\n'.join(lines)+'\n')
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path);parser.add_argument('--resources',type=Path);parser.add_argument('--tests',action='store_true');args=parser.parse_args()
+    if args.output:(generate_tests if args.tests else generate)(args.output)
+    elif args.resources:resources(args.resources)
+    else:parser.error('--output or --resources is required')
+,properties,re.M)
+        if len(matches)!=1:raise ValueError(f'Missing, duplicate or invalid {key}')
+        result[key]=matches[0]
+    return result
+
 def generate(output):
+    properties=dependency_properties()
     generated=set()
     for folder in ['shared/client-preview/src/main/java','common/src/main/java','common-1.20.1/src/main/java','shared/runtime-verification/src/main/java','common-legacy/src/main/java','forge-1.12.2/src/main/java']:
         source=ROOT/folder
