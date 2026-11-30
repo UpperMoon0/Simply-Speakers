@@ -10,7 +10,9 @@ Simply Speakers adds configurable speaker blocks that play your own MP3 and WAV 
 - **Proxy speakers:** Link multiple locations with the same Speaker ID and keep playback synchronized.
 - **MP3 and WAV support:** Upload local audio files directly through the speaker interface or install them manually in the world save.
 - **Per-speaker controls:** Configure volume, audible range, distance dropoff, and looping.
-- **Redstone control:** Power speakers to play and remove power to stop.
+- **Redstone controllers:** Link a dedicated Speaker Controller by Speaker ID, then choose one job such as pulse playback, lever playback, announcement, or analog volume. Speakers and proxies ignore direct redstone input.
+- **Zone preview:** Inspect world-space range and attenuation guides alongside the HUD. Shader and moving-body support depends on the target and shader pack; see the [validation record](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/zone-preview-validation.md).
+- **Optional CC:Tweaked:** Use compatible main speakers as permission-checked peripherals; see the [Lua API](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/cc_api.md).
 - **Multiplayer synchronization:** Nearby players hear the same playback position while the server remains authoritative.
 - **Moving-body audio (compatible builds):** When Sable is installed, speakers mounted on physics bodies follow their actual moving and rotating positions.
 - **Internet streams:** When the server enables `allowRemoteStreams`, direct `http(s)` MP3/WAV URLs can be selected as tracks and are streamed live by clients without caching. Private/internal network addresses are always rejected.
@@ -22,7 +24,7 @@ Simply Speakers adds configurable speaker blocks that play your own MP3 and WAV 
 3. Upload or select an audio file.
 4. Configure its volume, range, dropoff, looping, and Speaker ID.
 5. Add **Proxy Speakers** with the same Speaker ID wherever you want synchronized playback.
-6. Use the interface or redstone to control playback.
+6. Use the interface, or link a dedicated Speaker Controller and configure its redstone mode, to control playback.
 
 ## Optional In-Game Guide
 
