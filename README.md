@@ -37,9 +37,9 @@ compatible builds, not on every loader.
 
 ## Zone preview and integration compatibility
 
-The 0.10.4 candidate replaces particle range previews with world-space GPU guides and retains the HUD. The world guide is drawn after world composition; shader installation alone does not disable it. Historical real-game evidence covers Fabric 1.20.1 with Iris 1.7.6, both shaders off and Complementary Reimagined r5.9.3 active. Other loader/backend and shader combinations, actual terrain occlusion and moving Sable poses still require exact-head native acceptance. See [validation record](docs/zone-preview-validation.md).
+The shader-based range preview uses world-space GPU guides and retains the HUD. The world guide is drawn after world composition; shader installation alone does not disable it. Shader, loader and backend qualification is recorded in the [validation record](docs/zone-preview-validation.md) and the selected release's changelog. Historical captures do not qualify every target, shader pack, terrain occlusion or moving Sable pose.
 
-Sable is optional on Fabric and NeoForge 1.21.1; accepting a newer version in loader metadata does not guarantee compatibility with its runtime API. Install matching native OpenUI MC and PacketWeave dependencies as specified by the selected release.
+Sable is optional on the compatible Fabric and NeoForge targets; accepting a newer version in loader metadata does not guarantee compatibility with its runtime API. Install matching native OpenUI MC and PacketWeave dependencies as specified by the selected release.
 
 ## How it works
 
