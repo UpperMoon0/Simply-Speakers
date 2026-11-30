@@ -48,6 +48,23 @@ class ReleaseArtifactsTest(unittest.TestCase):
                 if target in ('forge-1.12.2', 'forge-1.16.5', 'fabric-1.16.5'):
                     self.assertNotIn('patchouli', deps)
 
+    def test_legacy_relations_require_versioned_dependency_templates(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            path = root / 'forge-1.12.2/src/main/resources/mcmod.info'
+            path.parent.mkdir(parents=True)
+            good = ['openui_mc@[${openuiMin},)', 'packetweave@[${packetweaveMin},)']
+            for deps in (good, ['openui_mc', good[1]], [good[0], 'packetweave@[${packetweaveMin},9.0.0)'],
+                         [good[0], good[0]], [*good, 'unknown']):
+                with self.subTest(deps=deps):
+                    path.write_text(json.dumps([{'dependencies': deps}]))
+                    if deps == good:
+                        self.assertEqual({'openui-mc', 'packetweave'},
+                                         {item['slug'] for item in release.relations('forge-1.12.2', root)['projects']})
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'dependency floor templates'):
+                            release.relations('forge-1.12.2', root)
+
     def test_complete_bundle_with_checksums(self):
         with tempfile.TemporaryDirectory() as raw:
             directory = Path(raw)
