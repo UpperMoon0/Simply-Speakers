@@ -35,6 +35,12 @@ file matching your Minecraft version and loader from the [release files](https:/
 distribution's file filters. Optional integrations are available only on
 compatible builds, not on every loader.
 
+## Zone preview and integration compatibility
+
+The 0.10.4 candidate replaces particle range previews with world-space GPU guides and retains the HUD. The world guide is drawn after world composition; shader installation alone does not disable it. Historical real-game evidence covers Fabric 1.20.1 with Iris 1.7.6, both shaders off and Complementary Reimagined r5.9.3 active. Other loader/backend and shader combinations, actual terrain occlusion and moving Sable poses still require exact-head native acceptance. See [validation record](docs/zone-preview-validation.md).
+
+Sable is optional on Fabric and NeoForge 1.21.1; accepting a newer version in loader metadata does not guarantee compatibility with its runtime API. Install matching native OpenUI MC and PacketWeave dependencies as specified by the selected release.
+
 ## How it works
 
 1. **Main Speaker**: Controls audio playback state (play, pause, stop) and stores the selected audio file and settings.

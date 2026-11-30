@@ -32,7 +32,7 @@ retained. The 1.21.1 Sable resolver remains the source of transformed speaker po
 - Fabric 1.20.1 and 1.21.1, Forge 1.20.1 and NeoForge 26.1.2 built locally.
 - Actual hidden Minecraft captures and paired particle/shader timings: collected
   on Fabric 1.20.1. See the measured results below.
-- Shaderpack and mod compatibility: not verified in a game runtime.
+- Later historical [post-composite runtime captures](validation/zone-preview/post-composite/README.md) verify Fabric 1.20.1 / Iris 1.7.6 with shaders off and Complementary Reimagined r5.9.3 active at code head `adbb916e`. These do not qualify the consolidated head or other shaders. Exact-head acceptance must include active shaders, shaders off, absent Iris, terrain depth occlusion and moving Sable poses on applicable targets.
 
 No synthetic image or source-only timing is presented as Minecraft acceptance.
 

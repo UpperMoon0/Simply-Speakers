@@ -18,7 +18,7 @@ from urllib.request import Request, urlopen
 from check_release_metadata import property_value, validate_openui
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_PIN = "6694006bad0a48633bd7391a13dca645421fe232"
+SOURCE_PIN = "703a863c70c2515518aabb12db36bac9d80fa6d3"
 TARGETS = ("fabric-1.20.1", "forge-1.20.1", "fabric-1.21.1", "neoforge-1.21.1", "neoforge-26.1.2")
 MANIFEST = "openui-ci-provenance.json"
 INPUTS = ("tools/openui_cache.py", "tools/check_release_metadata.py",
