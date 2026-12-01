@@ -149,19 +149,21 @@ class LiveHarnessTest(unittest.TestCase):
             self.assertIn(":forge-1.20.1:runLiveJoinTestObserver",
                           live.client_command(Path("fixture"), "forge-1.20.1", observer=True))
 
-    def test_both_client_runtime_dependency_graphs_are_prepared_serially(self):
+    def test_both_client_runtime_graphs_share_one_gradle_invocation(self):
         from pathlib import Path
         for module in live.TARGETS:
+            root = Path("fixture")
             with patch.object(live.subprocess, "run") as run:
-                live.prepare_client_runtimes(Path("fixture"), module, 30)
-            self.assertEqual(2, run.call_count)
-            for call, task in zip(run.call_args_list, ("runLiveJoinTestClient", "runLiveJoinTestObserver")):
-                cmd = call.args[0]
-                self.assertIn(f":{module}:{task}", cmd)
-                self.assertEqual(["--init-script", str(Path("fixture/tools/prepare_live_clients.gradle"))], cmd[-2:])
-                self.assertNotIn("--dry-run", cmd)
-                self.assertNotIn("-x", cmd)
-                self.assertEqual({"cwd": Path("fixture"), "check": True, "timeout": 30}, call.kwargs)
+                live.prepare_client_runtimes(root, module, 30)
+            run.assert_called_once()
+            cmd = run.call_args.args[0]
+            self.assertEqual([f":{module}:runLiveJoinTestClient",
+                              f":{module}:runLiveJoinTestObserver"], cmd[1:3])
+            self.assertEqual(["--init-script", str(root / "tools/prepare_live_clients.gradle"),
+                              "--no-parallel"], cmd[-3:])
+            self.assertNotIn("--dry-run", cmd)
+            self.assertNotIn("-x", cmd)
+            self.assertEqual({"cwd": root, "check": True, "timeout": 30}, run.call_args.kwargs)
 
     def test_preflight_disables_only_launch_actions_not_dependency_tasks(self):
         from pathlib import Path
@@ -176,19 +178,20 @@ class LiveHarnessTest(unittest.TestCase):
 
     def test_preflight_failure_or_timeout_prevents_any_game_launch(self):
         from pathlib import Path
-        for failed_step in (1, 2):
-            for error in (live.subprocess.CalledProcessError(1, "preflight"),
-                          live.subprocess.TimeoutExpired("preflight", 30)):
-                outcomes = [None] * failed_step + [error]
-                with patch.object(live, "prepare_server"), patch.object(live, "prepare_client"), \
-                     patch.object(live.subprocess, "run", side_effect=outcomes) as run, \
-                     patch.object(live, "popen") as launch:
-                    with self.assertRaises(type(error)):
-                        live.run_target(Path("fixture"), "forge-1.20.1", 30)
-                    self.assertEqual(failed_step + 1, run.call_count)
-                    launch.assert_not_called()
+        for error in (live.subprocess.CalledProcessError(1, "preflight"),
+                      live.subprocess.TimeoutExpired("preflight", 30)):
+            with (
+                patch.object(live, "prepare_server"),
+                patch.object(live, "prepare_client"),
+                patch.object(live.subprocess, "run", side_effect=error) as run,
+                patch.object(live, "popen") as launch,
+            ):
+                with self.assertRaises(type(error)):
+                    live.run_target(Path("fixture"), "forge-1.20.1", 30)
+                run.assert_called_once()
+                launch.assert_not_called()
 
-    def test_both_preflights_finish_before_server_and_two_real_clients_launch(self):
+    def test_preflight_finishes_before_server_and_two_real_clients_launch(self):
         from pathlib import Path
         events = []
         processes = [Mock(), Mock(), Mock()]
@@ -200,7 +203,7 @@ class LiveHarnessTest(unittest.TestCase):
                 events.append(("carrier_join", live.PASS_MARKER))
         outputs[1].wait_for_all.side_effect = carrier_evidence
         def prepare(cmd, **kwargs):
-            events.append(("prepare", cmd[1]))
+            events.append(("prepare", tuple(cmd[1:3])))
         def launch(cmd, root):
             events.append(("launch", cmd[1]))
             return processes[len([event for event in events if event[0] == "launch"]) - 1]
@@ -211,9 +214,7 @@ class LiveHarnessTest(unittest.TestCase):
              patch.object(live, "OutputPump", side_effect=outputs), patch.object(live, "stop_tree"):
             live.run_target(Path("fixture"), "forge-1.20.1", 30)
         self.assertEqual([
-            ("prepare", ":forge-1.20.1:classes"),
-            ("prepare", ":forge-1.20.1:runLiveJoinTestClient"),
-            ("prepare", ":forge-1.20.1:runLiveJoinTestObserver"),
+            ("prepare", (":forge-1.20.1:runLiveJoinTestClient", ":forge-1.20.1:runLiveJoinTestObserver")),
             ("launch", ":forge-1.20.1:runLiveJoinTestServer"),
             ("launch", ":forge-1.20.1:runLiveJoinTestClient"),
             ("carrier_join", live.PASS_MARKER),
