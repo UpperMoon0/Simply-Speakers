@@ -3,6 +3,32 @@
 import json,struct,sys,zipfile,re
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
+def verify_1122_dependencies(archive, properties):
+    expected='required-after:openui_mc@['+properties['openui_version']+',);required-after:packetweave@['+properties['packetweave_version']+',)'
+    # Forge's annotation is visible at runtime. Read the actual compiled
+    # annotation with the JDK 17+ javap used by the backport compiler.
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    java_home=os.environ.get('JAVA17_HOME') or os.environ.get('JAVA_HOME_17_X64')
+    javap=str(Path(java_home)/'bin'/('javap.exe' if os.name=='nt' else 'javap')) if java_home else shutil.which('javap')
+    if not javap:raise ValueError('JDK 17+ javap is required to verify Forge 1.12.2 metadata')
+    name='com/nstut/simplyspeakers/forge/SimplySpeakersForge.class'
+    with tempfile.TemporaryDirectory() as tmp:
+        path=Path(tmp)/'SimplySpeakersForge.class'
+        path.write_bytes(archive.read(name))
+        output=subprocess.check_output([javap,'-v',str(path)],text=True)
+    annotation=output.rsplit('RuntimeVisibleAnnotations:',1)[-1]
+    if not re.search(r'(?m)^\s*dependencies="'+re.escape(expected)+r'"\s*$',annotation):
+        raise ValueError('Incorrect Forge 1.12.2 @Mod dependency ranges')
+    metadata=json.loads(archive.read('mcmod.info'))
+    entry=next(item for item in metadata if item['modid']=='simplyspeakers')
+    if entry.get('useDependencyInformation',False) or entry.get('dependencies')!=[
+        'openui_mc@['+properties['openui_version']+',)',
+        'packetweave@['+properties['packetweave_version']+',)']:
+        raise ValueError('Forge 1.12.2 metadata disagrees with annotation dependency floors')
+
 def verify(target):
     pins=json.loads((ROOT/'docs/requested-port-dependencies.json').read_text())
     if target not in pins['targets']:raise ValueError(target)
@@ -18,6 +44,9 @@ def verify(target):
             if name.endswith('.class') and not name.startswith('META-INF/'):
                 major=struct.unpack('>H',archive.read(name)[6:8])[0]
                 if major>maximum:raise ValueError(f'{name} requires class version {major}, expected <= {maximum}')
+        if target=='forge-1.12.2':
+            from forge_1122_sources import dependency_properties
+            verify_1122_dependencies(archive, dependency_properties())
         if target=='forge-1.16.5' and 'simplyspeakers.refmap.json' not in names:raise ValueError('Missing production audio lifecycle mixin refmap')
         if target in ('forge-1.12.2','forge-1.16.5'):
             expected=3 if target.endswith('1.12.2') else 6

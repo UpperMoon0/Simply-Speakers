@@ -6,6 +6,19 @@ from unittest.mock import patch
 import forge_1122_sources as port
 
 class Forge1122GenerationTests(unittest.TestCase):
+    def test_generated_dependency_floors_follow_root_properties(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output=Path(tmp)
+            port.generate(output)
+            generated=(output/'com/nstut/simplyspeakers/forge/SimplySpeakersForge.java').read_text(encoding='utf-8')
+            properties=port.dependency_properties()
+            self.assertIn('dependencies="required-after:openui_mc@['+properties['openui_version']+',);required-after:packetweave@['+properties['packetweave_version']+',)"',generated)
+            self.assertNotIn('@OPENUI_MIN@',generated)
+            self.assertNotIn('@PACKETWEAVE_MIN@',generated)
+            with patch.object(port,'dependency_properties',return_value={**properties,'openui_version':'9.8.7','packetweave_version':'6.5.4'}):
+                port.generate(output)
+            generated=(output/'com/nstut/simplyspeakers/forge/SimplySpeakersForge.java').read_text(encoding='utf-8')
+            self.assertIn('required-after:openui_mc@[9.8.7,);required-after:packetweave@[6.5.4,)',generated)
     def test_download_readiness_report_uses_native_chat_packet(self):
         source=port.ROOT/'shared/runtime-verification/src/main/java/com/nstut/simplyspeakers/client/LiveDownloadClientProbe.java'
         generated=port.convert(source.read_text(encoding='utf-8'),source.name)

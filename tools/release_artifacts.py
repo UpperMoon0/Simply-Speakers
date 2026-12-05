@@ -45,7 +45,17 @@ def relations(target, root=ROOT):
     text = path.read_text()
     optional = set()
     if path.name == 'mcmod.info':
-        required = set(json.loads(text)[0]['dependencies'])
+        # Publication relations carry mod IDs, not FML's versioned references.
+        # Require the canonical templates as well, so versionless/closed ranges
+        # cannot silently re-enter the release contract.
+        dependencies = json.loads(text)[0]['dependencies']
+        expected = {
+            'openui_mc@[${openuiMin},)': 'openui_mc',
+            'packetweave@[${packetweaveMin},)': 'packetweave',
+        }
+        if len(dependencies) != len(expected) or set(dependencies) != set(expected):
+            raise ValueError('Invalid Forge 1.12.2 dependency floor templates')
+        required = {expected[reference] for reference in dependencies}
     elif path.suffix == '.json':
         data = json.loads(text)
         required = set(data.get('depends', {})) - BUILTINS

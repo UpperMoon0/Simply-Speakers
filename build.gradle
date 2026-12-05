@@ -18,6 +18,11 @@ allprojects {
     repositories {
         mavenCentral()
         mavenLocal()
+        maven {
+            name = 'OpenUIPublicMaven'
+            url = 'https://nstut.cloud/maven'
+            content { includeModuleByRegex 'com\\.nstut', 'openui-mc-.+' }
+        }
         maven { url 'https://jitpack.io' }
         maven { url 'https://maven.blamejared.com' }
         // CC:Tweaked API (optional integration; compile-only)

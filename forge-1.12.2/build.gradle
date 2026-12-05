@@ -71,7 +71,7 @@ dependencies {
 configurations.implementation.extendsFrom configurations.shade
 sourceSets.each { def directory=file("$buildDir/sourceSets/$it.name");it.output.resourcesDir=directory;it.java.outputDir=directory }
 task generateLegacySources(type:Exec) {
-    ['../common/src/main/java','../common-1.20.1/src/main/java','../common-legacy/src/main/java','../shared/runtime-verification/src/main/java','src/main/java'].each { inputs.dir it }
+    ['../shared/client-preview/src/main/java','../common/src/main/java','../common-1.20.1/src/main/java','../common-legacy/src/main/java','../shared/runtime-verification/src/main/java','src/main/java'].each { inputs.dir it }
     inputs.files '../tools/forge_1122_sources.py','../tools/legacy_speaker_sources.py','../tools/java8_records.py','../gradle.properties'
     outputs.dir "$buildDir/generated/simplyspeakers"
     commandLine 'python3','../tools/forge_1122_sources.py','--output',"$buildDir/generated/simplyspeakers"
@@ -135,7 +135,7 @@ task generateLegacyResources(type:Exec) {
     outputs.dir "$buildDir/generated/resources"
     commandLine 'python3','../tools/forge_1122_sources.py','--resources',"$buildDir/generated/resources"
 }
-processResources { dependsOn generateLegacyResources;from "$buildDir/generated/resources";inputs.property 'version',project.version;filesMatching('mcmod.info') { expand version:project.version } }
+processResources { dependsOn generateLegacyResources;from "$buildDir/generated/resources";inputs.property 'version',project.version;inputs.property 'openuiMin',rootProperties.getProperty('openui_version');inputs.property 'packetweaveMin',rootProperties.getProperty('packetweave_version');filesMatching('mcmod.info') { expand version:project.version,openuiMin:rootProperties.getProperty('openui_version'),packetweaveMin:rootProperties.getProperty('packetweave_version') } }
 jar {
     from { configurations.shade.collect { zipTree(it) } }
     exclude 'META-INF/*.SF','META-INF/*.RSA','META-INF/*.DSA'

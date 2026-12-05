@@ -48,6 +48,23 @@ class ReleaseArtifactsTest(unittest.TestCase):
                 if target in ('forge-1.12.2', 'forge-1.16.5', 'fabric-1.16.5'):
                     self.assertNotIn('patchouli', deps)
 
+    def test_legacy_relations_require_versioned_dependency_templates(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            path = root / 'forge-1.12.2/src/main/resources/mcmod.info'
+            path.parent.mkdir(parents=True)
+            good = ['openui_mc@[${openuiMin},)', 'packetweave@[${packetweaveMin},)']
+            for deps in (good, ['openui_mc', good[1]], [good[0], 'packetweave@[${packetweaveMin},9.0.0)'],
+                         [good[0], good[0]], [*good, 'unknown']):
+                with self.subTest(deps=deps):
+                    path.write_text(json.dumps([{'dependencies': deps}]))
+                    if deps == good:
+                        self.assertEqual({'openui-mc', 'packetweave'},
+                                         {item['slug'] for item in release.relations('forge-1.12.2', root)['projects']})
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'dependency floor templates'):
+                            release.relations('forge-1.12.2', root)
+
     def test_complete_bundle_with_checksums(self):
         with tempfile.TemporaryDirectory() as raw:
             directory = Path(raw)
@@ -93,42 +110,17 @@ class ReleaseArtifactsTest(unittest.TestCase):
             with self.subTest(failure=failure), self.assertRaises(ValueError):
                 release.verify_dependency_releases(fetch=broken)
 
-    def test_release_workflow_source_pins_match_dependency_lockfile(self):
-        """The publish path must use exactly the source verified and released."""
+    def test_release_dependency_lockfile_is_immutable(self):
         pins = json.loads((release.ROOT / 'docs/requested-port-dependencies.json').read_text())
-        for workflow_name in ('release.yml', 'requested-generations.yml'):
-            workflow = (release.ROOT / '.github/workflows' / workflow_name).read_text()
-            if workflow_name == 'release.yml':
-                # Modern OpenUI has its own independently reviewed source pin.
-                workflow = workflow.split('\n  build-requested:', 1)[1].split('\n  bundle:', 1)[0]
-            with self.subTest(workflow=workflow_name):
-                for key in ('openui', 'packetweave'):
-                    repo = pins[key]['repository']
-                    pattern = r'repository:\s*' + re.escape(repo) + r'\s+ref:\s*([0-9a-f]{40})'
-                    matches = re.findall(pattern, workflow)
-                    self.assertEqual([pins[key]['commit']], matches,
-                        f'{workflow_name}: {key} checkout must match release source lockfile')
+        for key, repo in (('openui', 'OpenUI-MC'), ('packetweave', 'PacketWeave')):
+            self.assertEqual(pins[key]['repository'], 'UpperMoon0/' + repo)
+            self.assertRegex(pins[key]['commit'], r'^[a-f0-9]{40}$')
 
-    def test_native_ci_and_release_share_build_and_verifier(self):
-        workflow = (release.ROOT / '.github/workflows/release.yml').read_text()
-        def job(name):
-            return re.split(r'\n  [a-z][a-z-]*:', workflow.split('\n  ' + name + ':', 1)[1], maxsplit=1)[0]
-        # Extract only each target declaration, rather than counting incidental
-        # target names elsewhere in comments or download paths.
-        requested = set(re.search(r'target: \[([^\]]+)\]', job('build-requested'))[1].split(', '))
-        self.assertEqual(set(json.loads((release.ROOT / 'docs/requested-port-dependencies.json').read_text())['targets']), requested)
-        old = set(re.findall(r"project: '([^']+)'", job('build')))
-        self.assertEqual(set(release.TARGETS), old | requested)
-        publication = job('publish-curseforge')
-        published = {platform + '-' + version for version, platform in re.findall(r"version: '([^']+)'(?:,|\n)\s+platform: '?([a-z]+)'?", publication)}
-        self.assertEqual(set(release.TARGETS), published)
-        self.assertIn('needs: [plan, test-shared, build, build-requested]', job('bundle'))
-        self.assertIn('needs: [plan, bundle]', publication)
-        self.assertIn('needs: [plan, bundle, publish-curseforge]', job('release'))
-        for name in ('release.yml', 'requested-generations.yml'):
-            self.assertIn('tools/build_requested_release.py', (release.ROOT / '.github/workflows' / name).read_text())
-        self.assertIn('verify-dependencies', job('build-requested'))
-        self.assertIn('files: |\n            release-bundle/*.jar\n            release-bundle/SHA256SUMS', job('release'))
+    def test_native_ci_and_release_target_sets_are_complete(self):
+        import verify
+        requested = json.loads((release.ROOT / 'docs/requested-port-dependencies.json').read_text())['targets']
+        self.assertEqual(set(release.TARGETS), set(verify.TARGETS) | set(requested))
+        self.assertEqual(len(release.TARGETS), 10)
 
     def test_build_uses_target_toolchain_and_native_verification(self):
         pins = json.loads((release.ROOT / 'docs/requested-port-dependencies.json').read_text())

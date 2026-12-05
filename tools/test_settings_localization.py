@@ -25,6 +25,16 @@ class SettingsLocalizationTest(unittest.TestCase):
                 labels.append(label)
         self.assertEqual(len(labels), len(set(labels)))
 
+    def test_controller_picker_search_and_inline_help_contract(self):
+        for module in ("common-1.20.1", "common-1.21.1", "neoforge-26.1.2"):
+            ui = (ROOT / module / "src/main/java/com/nstut/simplyspeakers/client/screens/RedstoneControllerScreen.java").read_text()
+            for token in ('"controller.mode_search"', '"controller.mode_empty"', 'query.subscribe', 'searchSubscription.close()', 'filterModeChoices', 'option.fillWidth().tooltip', 'proxy.get() && !mode.supportsProxy()'):
+                self.assertIn(token, ui, module)
+            self.assertNotIn('tooltip(text("action_help"))', ui)
+            self.assertNotIn('tooltip(text("help.volume"))', ui)
+        for key in ('mode_picker', 'mode_search', 'mode_empty', 'mode_selected'):
+            self.assertIn('gui.simplyspeakers.controller.' + key, LANG)
+
     def test_nonobvious_speaker_and_proxy_settings_have_explanatory_text(self):
         settings = ("speaker_id", "proxy_speaker_id", "network_name",
                     "max_volume", "max_range", "proxy_max_volume", "proxy_max_range", "audio_dropoff",

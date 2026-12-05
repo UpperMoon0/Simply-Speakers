@@ -122,7 +122,7 @@ class OutputPump:
             time.sleep(0.05)
 
 
-def command(root: Path, task: str) -> list[str]:
+def command(root: Path, task: str, *additional_tasks: str) -> list[str]:
     wrapper = root / ("gradlew.bat" if os.name == "nt" else "gradlew")
     # Compile once at the original budget. Runtime supervisors still configure
     # loaders, but use a smaller independent budget while three game JVMs run.
@@ -131,6 +131,7 @@ def command(root: Path, task: str) -> list[str]:
     return [
         str(wrapper),
         task,
+        *additional_tasks,
         "--no-daemon",
         "--console=plain",
         "--max-workers=2" if running_game else "--max-workers=4",
@@ -276,15 +277,13 @@ def client_command(root: Path, module: str, observer: bool = False) -> list[str]
 
 
 def prepare_client_runtimes(root: Path, module: str, timeout: int) -> None:
-    # The two real launches use separate Gradle processes but share loader asset
-    # caches. Prepare BOTH exact run-task dependency graphs serially first: the
-    # observer can have its own run-directory/configuration prerequisites.
-    # A classes build alone does not fetch assets or prepare the game runtimes.
+    # Both clients use the same loader and share prerequisites. One task graph
+    # prepares both run directories without launching either client.
     init_script = root / "tools" / "prepare_live_clients.gradle"
-    for task in ("runLiveJoinTestClient", "runLiveJoinTestObserver"):
-        print(f"Preparing {module}:{task} runtime dependencies", flush=True)
-        cmd = command(root, f":{module}:{task}") + ["--init-script", str(init_script)]
-        subprocess.run(cmd, cwd=root, check=True, timeout=timeout)
+    print(f"Preparing {module} carrier and observer runtime dependencies", flush=True)
+    cmd = command(root, f":{module}:runLiveJoinTestClient", f":{module}:runLiveJoinTestObserver")
+    subprocess.run(cmd + ["--init-script", str(init_script), "--no-parallel"],
+                   cwd=root, check=True, timeout=timeout)
 
 
 def run_target(root: Path, target: str, timeout: int) -> None:
@@ -294,8 +293,6 @@ def run_target(root: Path, target: str, timeout: int) -> None:
     prepare_client(root / module)
     prepare_client(root / module, "observer")
 
-    compile_cmd = command(root, f":{module}:classes")
-    subprocess.run(compile_cmd, cwd=root, check=True, timeout=timeout)
     prepare_client_runtimes(root, module, timeout)
 
     server = popen(command(root, f":{module}:runLiveJoinTestServer"), root)

@@ -35,6 +35,12 @@ file matching your Minecraft version and loader from the [release files](https:/
 distribution's file filters. Optional integrations are available only on
 compatible builds, not on every loader.
 
+## Zone preview and integration compatibility
+
+The shader-based range preview uses world-space GPU guides and retains the HUD. The world guide is drawn after world composition; shader installation alone does not disable it. Shader, loader and backend qualification is recorded in the [validation record](docs/zone-preview-validation.md) and the selected release's changelog. Historical captures do not qualify every target, shader pack, terrain occlusion or moving Sable pose.
+
+Sable is optional on the compatible Fabric and NeoForge targets; accepting a newer version in loader metadata does not guarantee compatibility with its runtime API. Install matching native OpenUI MC and PacketWeave dependencies as specified by the selected release.
+
 ## How it works
 
 1. **Main Speaker**: Controls audio playback state (play, pause, stop) and stores the selected audio file and settings.
@@ -243,3 +249,8 @@ OpenUI MC is a separate client mod. Fabric server metadata may also require
 OpenUI where a client-only dependency cannot be expressed. Forge and
 NeoForge normally declare it client-only; the selected loader metadata is
 authoritative.
+
+
+### Sable compatibility policy
+
+Sable is an **optional** integration. Loader metadata declares a minimum required Sable version, not a major-version ceiling. The adapter uses the pinned Sable Companion API; loader acceptance alone does not certify future Sable API or gameplay behavior. Test plot/sublevel transforms against newer Sable releases before claiming runtime support.

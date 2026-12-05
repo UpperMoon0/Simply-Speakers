@@ -33,9 +33,11 @@ class ReleaseMetadataTest(unittest.TestCase):
         original = Path.read_text
         def read(path, *args, **kwargs):
             text = original(path, *args, **kwargs)
-            if path.name == "release.yml":
-                import re
-                text = re.sub(r"key: openui-maven-[0-9a-f]{40}", "key: openui-maven-" + "a" * 40, text, count=1)
+            if path.name == "ci-openui-dependency.json":
+                import json
+                lock = json.loads(text)
+                lock["commit"] = "a" * 40
+                return json.dumps(lock)
             return text
         with patch.object(Path, "read_text", read):
             with self.assertRaisesRegex(ValueError, "cache keys"):
