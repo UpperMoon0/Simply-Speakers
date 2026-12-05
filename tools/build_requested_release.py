@@ -13,11 +13,16 @@ from verify_requested_port_jar import verify as verify_jar
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def build(target, root=ROOT, openui_sha256=None):
+def build(target, root=ROOT, openui_sha256=None, openui_receipt=None):
     pins = json.loads((root / 'docs/requested-port-dependencies.json').read_text())
     if target not in pins['targets']:
         raise ValueError(f'Unknown requested port: {target}')
-    verify(root)
+    if openui_receipt is not None:
+        if openui_sha256 is None:
+            raise ValueError('Public receipt requires the verified JAR digest')
+        verify(root, target=target, openui_receipt=openui_receipt)
+    else:
+        verify(root)
     java = '8' if target == 'forge-1.12.2' else '17' if target == 'forge-1.16.5' else '25'
     env = dict(os.environ)
     env['JAVA_HOME'] = os.environ[f'JAVA_HOME_{java}_X64']
@@ -49,5 +54,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('target')
     parser.add_argument('--openui-sha256', help='SHA-256 of exact prebuilt dependency verified by central CI')
+    parser.add_argument('--openui-receipt', type=Path, help='Protected public Maven receipt')
     args = parser.parse_args()
-    build(args.target, openui_sha256=args.openui_sha256)
+    build(args.target, openui_sha256=args.openui_sha256, openui_receipt=args.openui_receipt)
