@@ -10,6 +10,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -139,7 +140,7 @@ def command(root: Path, task: str, *additional_tasks: str) -> list[str]:
     ]
 
 
-def popen(cmd: list[str], root: Path) -> subprocess.Popen[str]:
+def popen(cmd: list[str], root: Path, *, mod_classes: str = "") -> subprocess.Popen[str]:
     kwargs: dict[str, object] = {
         "cwd": root,
         "stdin": subprocess.PIPE,
@@ -147,7 +148,8 @@ def popen(cmd: list[str], root: Path) -> subprocess.Popen[str]:
         "stderr": subprocess.STDOUT,
         "text": True,
         "bufsize": 1,
-        "env": {**os.environ, "ALSOFT_DRIVERS": "null"},
+        "env": {**os.environ, "ALSOFT_DRIVERS": "null",
+                **({"MOD_CLASSES": mod_classes} if mod_classes else {})},
     }
     if os.name == "nt":
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
@@ -267,7 +269,10 @@ def prepare_client(module_dir: Path, role: str = "client") -> None:
 
 def client_command(root: Path, module: str, observer: bool = False) -> list[str]:
     task = "runLiveJoinTestObserver" if observer else "runLiveJoinTestClient"
-    cmd = command(root, f":{module}:{task}")
+    return with_display(command(root, f":{module}:{task}"))
+
+
+def with_display(cmd: list[str]) -> list[str]:
     if os.name != "nt" and not os.environ.get("DISPLAY"):
         xvfb = shutil.which("xvfb-run")
         if xvfb is None:
@@ -276,14 +281,43 @@ def client_command(root: Path, module: str, observer: bool = False) -> list[str]
     return cmd
 
 
-def prepare_client_runtimes(root: Path, module: str, timeout: int) -> None:
+def read_client_plan(path: Path, expected: Path) -> tuple[list[str], str]:
+    # Null-delimited argv avoids shell parsing, even for paths containing spaces.
+    fields = path.read_bytes().decode("utf-8").split("\0")
+    if len(fields) < 7 or fields[-1] != "" or Path(fields[0]) != expected.resolve():
+        raise RuntimeError("Invalid native launch plan for " + str(expected))
+    argv = fields[2:-1]
+    if not Path(argv[0]).is_absolute() or not os.access(argv[0], os.X_OK) or "-cp" not in argv:
+        raise RuntimeError("Missing native Java launcher or classpath")
+    cp = argv.index("-cp")
+    if len(argv) <= cp + 2 or not argv[cp + 1] or argv[cp + 2] in ("", "LiveClientPlan"):
+        raise RuntimeError("Missing game classpath or main class")
+    return argv, fields[1]
+
+
+def prepare_client_runtimes(root: Path, module: str, timeout: int) -> dict[str, tuple[list[str], str]] | None:
     # Both clients use the same loader and share prerequisites. One task graph
     # prepares both run directories without launching either client.
     init_script = root / "tools" / "prepare_live_clients.gradle"
     print(f"Preparing {module} carrier and observer runtime dependencies", flush=True)
     cmd = command(root, f":{module}:runLiveJoinTestClient", f":{module}:runLiveJoinTestObserver")
-    subprocess.run(cmd + ["--init-script", str(init_script), "--no-parallel"],
-                   cwd=root, check=True, timeout=timeout)
+    cmd += ["--init-script", str(init_script)]
+    if "--no-parallel" not in cmd:
+        cmd.append("--no-parallel")
+    if sys.platform != "linux" or os.environ.get("SPEAKER_ROLE") not in ("modern", "requested"):
+        subprocess.run(cmd, cwd=root, check=True, timeout=timeout)
+        return None
+    # Two idle Gradle launchers and their daemons would exhaust the 512 PID
+    # worker while the server, carrier and observer overlap. Resolve both game
+    # JVMs here, then start them directly under the usual process supervision.
+    with tempfile.TemporaryDirectory(prefix="speakers-clients-") as directory:
+        javac = Path(os.environ["JAVA_HOME"]) / "bin" / "javac"
+        subprocess.run([str(javac), "--release", "8", "-d", directory,
+                        str(root / "tools/LiveClientPlan.java")], cwd=root, check=True, timeout=timeout)
+        subprocess.run(cmd + ["-PspeakersClientPlans=" + directory], cwd=root, check=True, timeout=timeout)
+        return {role: read_client_plan(Path(directory) / ("runLiveJoinTest" + role.title()),
+                                       root / module / "run/live-join" / role)
+                for role in ("client", "observer")}
 
 
 def run_target(root: Path, target: str, timeout: int) -> None:
@@ -293,7 +327,13 @@ def run_target(root: Path, target: str, timeout: int) -> None:
     prepare_client(root / module)
     prepare_client(root / module, "observer")
 
-    prepare_client_runtimes(root, module, timeout)
+    plans = prepare_client_runtimes(root, module, timeout)
+
+    def start_client(role: str):
+        if plans is None:
+            return popen(client_command(root, module, observer=role == "observer"), root)
+        argv, mods = plans[role]
+        return popen(with_display(argv), root / module / "run/live-join" / role, mod_classes=mods)
 
     server = popen(command(root, f":{module}:runLiveJoinTestServer"), root)
     server_output = OutputPump(server, f"{target}/server")
@@ -302,14 +342,14 @@ def run_target(root: Path, target: str, timeout: int) -> None:
         if server_output.wait_for(SERVER_READY_MARKERS, timeout) is None:
             raise RuntimeError(f"{target}: server did not become ready")
 
-        carrier = popen(client_command(root, module), root)
+        carrier = start_client("client")
         clients.append(carrier)
         carrier_output = OutputPump(carrier, f"{target}/carrier")
         # Loom rewrites shared generated mapping POMs during configuration even
         # after preflight. Wait for the carrier's real join before configuring
         # the observer, so the two Gradle processes cannot race those writes.
         carrier_output.wait_for_all((PASS_MARKER,), timeout, peers=(server_output,))
-        observer = popen(client_command(root, module, observer=True), root)
+        observer = start_client("observer")
         clients.append(observer)
         observer_output = OutputPump(observer, f"{target}/observer")
         client_markers, server_markers = required_markers(target)

@@ -65,7 +65,7 @@ def checkout_lock(root: Path = ROOT, filename: str = "verification.lock"):
 
 def gradle_command(tasks: list[str], root: Path = ROOT) -> list[str]:
     return [str(root / ("gradlew.bat" if os.name == "nt" else "gradlew")),
-            *tasks, "--console=plain", "--max-workers=4"]
+            *tasks, "--console=plain", "--max-workers=4", "--no-daemon"]
 
 
 def write_receipt(path: Path, data: dict) -> None:

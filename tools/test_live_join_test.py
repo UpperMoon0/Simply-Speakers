@@ -176,6 +176,61 @@ class LiveHarnessTest(unittest.TestCase):
             for observer in (False, True):
                 self.assertNotIn("--init-script", live.client_command(root, "forge-1.20.1", observer))
 
+    def test_linux_worker_resolves_two_launches_then_releases_gradle_before_joining(self):
+        from pathlib import Path
+        import tempfile
+        module = "forge-1.20.1"
+        for kind in ("modern", "requested"):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp).resolve()
+                base = root / module / "run/live-join"
+                def prepare(cmd, **kwargs):
+                    if cmd[-1].endswith("LiveClientPlan.java"):
+                        return
+                    self.assertEqual([f":{module}:runLiveJoinTestClient",
+                                      f":{module}:runLiveJoinTestObserver"], cmd[1:3])
+                    directory = Path(cmd[-1].split("=", 1)[1])
+                    for role in ("client", "observer"):
+                        plan = directory / ("runLiveJoinTest" + role.title())
+                        fields = [str(base / role), "mods " + role, live.sys.executable,
+                                  "-Drole=" + role, "-cp", "path with spaces", "Main", "two words", ""]
+                        plan.write_bytes("\0".join(fields).encode())
+                processes = [Mock(), Mock(), Mock()]
+                for process in processes: process.poll.return_value = None
+                outputs = [Mock(), Mock(), Mock()]
+                with (
+                    patch.object(live.sys, "platform", "linux"),
+                    patch.dict(live.os.environ, {"DISPLAY": ":test", "SPEAKER_ROLE": kind, "JAVA_HOME": tmp}),
+                    patch.object(live, "prepare_server"), patch.object(live, "prepare_client"),
+                    patch.object(live.subprocess, "run", side_effect=prepare) as preflight,
+                    patch.object(live, "popen", side_effect=processes) as launch,
+                    patch.object(live, "OutputPump", side_effect=outputs), patch.object(live, "stop_tree"),
+                ):
+                    live.run_target(root, module, 30)
+                self.assertEqual(2, preflight.call_count)
+                self.assertFalse(Path(preflight.call_args.args[0][-1].split("=", 1)[1]).exists())
+                self.assertEqual(3, launch.call_count)
+                for index, role in enumerate(("client", "observer"), 1):
+                    call = launch.call_args_list[index]
+                    self.assertEqual(([live.sys.executable, "-Drole=" + role, "-cp",
+                                       "path with spaces", "Main", "two words"], base / role), call.args)
+                    self.assertEqual("mods " + role, call.kwargs["mod_classes"])
+                self.assertEqual((live.PASS_MARKER,), outputs[1].wait_for_all.call_args_list[0].args[0])
+                self.assertEqual(live.required_observer_markers(), outputs[2].wait_for_all.call_args.args[0])
+
+    def test_native_launch_plan_rejects_swapped_roles_and_missing_game_entrypoint(self):
+        from pathlib import Path
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            plan = root / "plan"
+            for role, tail in (("observer", ["path", "Main", ""]), ("client", ["path", "Main"]),
+                               ("client", ["path", ""]), ("client", ["path", "LiveClientPlan", ""])):
+                fields = [str(root / role), "", live.sys.executable, "-cp", *tail]
+                plan.write_bytes("\0".join(fields).encode())
+                with self.assertRaises(RuntimeError):
+                    live.read_client_plan(plan, root / "client")
+
     def test_preflight_failure_or_timeout_prevents_any_game_launch(self):
         from pathlib import Path
         for error in (live.subprocess.CalledProcessError(1, "preflight"),

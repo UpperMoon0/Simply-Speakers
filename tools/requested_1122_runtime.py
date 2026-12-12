@@ -17,6 +17,7 @@ import subprocess
 import sys
 import time
 import live_join_test as live
+import prefetch_legacy_asset_aliases as assets
 from verify import checkout_lock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -138,6 +139,10 @@ def run(args) -> None:
     verified = False
     try:
         run_preparation(command(ROOT, 'classes', args.openui_jar, args.packetweave_jar), ROOT, args.timeout, 'prepare-classes')
+        # FG3 downloads icons/minecraft.icns and minecraft/icons/minecraft.icns
+        # concurrently to the same hash. Prime aliases, then run its full validation.
+        gradle_home = Path(os.environ.get('GRADLE_USER_HOME', Path.home() / '.gradle'))
+        assets.run(gradle_home / 'caches/forge_gradle/assets')
         # Resolve both task graphs serially; no concurrent compilation/remapping.
         for task in ('runLegacyRuntimeServer', 'runLegacyRuntimeClient'):
             run_preparation(command(ROOT, task, args.openui_jar, args.packetweave_jar) +

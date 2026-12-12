@@ -1,11 +1,23 @@
 // Execute each client's complete prerequisite graph without starting Minecraft.
-// Disabling a task preserves its dependencies; excluding it with -x does not.
-// This script is used only by the combined live-harness preflight. Real launches
-// omit it and must still provide all carrier and observer runtime evidence.
-gradle.beforeProject { project ->
-    project.tasks.configureEach { task ->
+// On PID-limited workers use the loader's native JavaExec to resolve each launch
+// once. Only the preflight entry point changes. Actual game JVMs retain their
+// own launcher, classpath, run directory, arguments and role-specific settings.
+def plans = gradle.startParameter.projectProperties['speakersClientPlans']
+// Gradle 8.8 finalizes mainClass before doFirst. Wait until all loaders have
+// configured their run tasks but before task input snapshots are taken.
+gradle.taskGraph.whenReady { graph ->
+    graph.allTasks.each { task ->
         if (task.name in ['runLiveJoinTestClient', 'runLiveJoinTestObserver']) {
-            task.enabled = false
+            if (plans == null) {
+                task.enabled = false
+            } else {
+                if (!(task instanceof JavaExec)) throw new GradleException("Expected a native JavaExec: " + task.path)
+                task.environment('SS_PLAN_DIRECTORY', plans)
+                task.environment('SS_PLAN_NAME', task.name)
+                task.environment('SS_PLAN_MAIN', task.mainClass.get())
+                task.jvmArgs('-Xbootclasspath/a:' + plans)
+                task.mainClass.set('LiveClientPlan')
+            }
         }
     }
 }

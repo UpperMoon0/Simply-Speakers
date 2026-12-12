@@ -15,6 +15,7 @@ class VerificationPolicyTest(unittest.TestCase):
         self.assertNotIn("live_join_test.py", str(plan))
 
     def test_full_runs_core_once_then_adapters_and_one_live_boot_per_target(self):
+        self.assertIn("--no-daemon", verify.layer_plan("build", ["fabric-1.20.1"])[0][1])
         names = [name for name, _ in verify.layer_plan("full", list(verify.TARGETS))]
         self.assertEqual(names[:4], ["harness", "core", "adapters", "build"])
         self.assertEqual(names[4:], [f"live-{t}" for t in verify.TARGETS] + [f"cc-{t}" for t in verify.TARGETS if t!="neoforge-26.1.2"])

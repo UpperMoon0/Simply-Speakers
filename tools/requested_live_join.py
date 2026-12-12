@@ -53,11 +53,17 @@ def dependency_arguments(root,target):
     return [f'-PopenuiJar={openui/target/"build/libs"/f"openui-mc-{target}-0.0.20.jar"}']
 
 
-def command(root,task):
-    parts=task.strip(':').split(':')
-    if len(parts)!=2 or parts[0] not in TARGETS:raise ValueError(f'Not a standalone port task: {task}')
-    target,name=parts;module=root/target
-    return ['bash',str(module/'gradlew'),'--project-dir',str(module),name,
+def command(root,task,*additional_tasks):
+    target=task.strip(':').split(':')[0]
+    names=[]
+    for path in (task,*additional_tasks):
+        parts=path.strip(':').split(':')
+        if (len(parts)!=2 or target not in TARGETS or parts[0]!=target
+                or parts[1] not in ('runLiveJoinTestServer','runLiveJoinTestClient','runLiveJoinTestObserver','downloadAssets')):
+            raise ValueError(f'Not a standalone port task: {path}')
+        names.append(parts[1])
+    module=root/target
+    return ['bash',str(module/'gradlew'),'--project-dir',str(module),*names,
             '--no-daemon','--no-parallel','--console=plain','--max-workers=2',
             '-Dorg.gradle.jvmargs=-Xmx768m -XX:ActiveProcessorCount=2',*dependency_arguments(root,target)]
 
@@ -91,7 +97,7 @@ def prepare_client_runtimes(root, target, timeout):
             if attempt == 3:
                 raise subprocess.CalledProcessError(outcome.returncode, cmd, output=output)
             time.sleep(attempt * 5)
-    ORIGINAL_PREPARE_CLIENT_RUNTIMES(root, target, timeout)
+    return ORIGINAL_PREPARE_CLIENT_RUNTIMES(root, target, timeout)
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)

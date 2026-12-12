@@ -97,4 +97,13 @@ class RequestedLiveJoinTest(unittest.TestCase):
     def test_existing_supported_targets_are_not_reconfigured_on_import(self):
         self.assertIn('fabric-1.20.1',live.TARGETS)
         self.assertNotIn('fabric-26.2',live.TARGETS)
+
+    def test_standalone_preflight_preserves_both_tasks_in_one_project(self):
+        for target in port.TARGETS:
+            paths = [f':{target}:runLiveJoinTest{role}' for role in ('Client', 'Observer')]
+            cmd = port.command(Path('/fixture'), *paths)
+            self.assertEqual(cmd[4:6], ['runLiveJoinTestClient', 'runLiveJoinTestObserver'])
+            self.assertEqual(1, sum(a.startswith('-PopenuiJar=') for a in cmd))
+            with self.assertRaises(ValueError):
+                port.command(Path('/fixture'), paths[0], ':another:runLiveJoinTestObserver')
 if __name__=='__main__':unittest.main()

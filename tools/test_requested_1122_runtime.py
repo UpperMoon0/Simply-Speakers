@@ -68,14 +68,16 @@ class Requested1122RuntimeTest(unittest.TestCase):
                 if late_fatal and process is client.process:client.history.append('SIMPLYSPEAKERS_VERIFY_FAIL late native error\n')
             args=SimpleNamespace(openui_jar=Path('/openui.jar'),packetweave_jar=Path('/pw.jar'),timeout=1)
             with patch.object(native,'ROOT',root),patch.object(native,'artifact',return_value={}), \
-                 patch.dict(os.environ,{'JAVA_HOME':'/jdk8'}),patch.object(native.subprocess,'check_output',side_effect=['version "1.8.fixture"','fixture-head','']), \
+                 patch.dict(os.environ,{'JAVA_HOME':'/jdk8','GRADLE_USER_HOME':str(root / '.gradle')}), \
+                 patch.object(native.subprocess,'check_output',side_effect=['version "1.8.fixture"','fixture-head','']), \
                  patch.object(native,'client_command',return_value=['client']),patch.object(native,'prepare'), \
-                 patch.object(native,'run_preparation'),patch.object(native.live,'popen'), \
+                 patch.object(native,'run_preparation'),patch.object(native.assets,'run') as prime,patch.object(native.live,'popen'), \
                  patch.object(native.live,'OutputPump',side_effect=[server,client]),patch.object(native.live,'stop_tree',side_effect=stop), \
                  contextlib.redirect_stdout(io.StringIO()):
                 if client_exit or undrained or cleanup_error or server_exit or late_fatal:
                     with self.assertRaises(RuntimeError):native.run(args)
                 else:native.run(args)
+                prime.assert_called_once_with(root / '.gradle/caches/forge_gradle/assets')
             receipt=json.loads((root/'forge-1.12.2/run/legacy-runtime/receipts/receipt.json').read_text())
             self.assertEqual('not-completed' if client_exit or undrained or cleanup_error or server_exit or late_fatal else 'passed',receipt['result'])
             self.assertEqual(2,len(calls));self.assertEqual((server.process,True),calls[-1])
