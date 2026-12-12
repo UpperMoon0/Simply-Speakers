@@ -78,6 +78,14 @@ class IntegratedAudioProbeContractTest(unittest.TestCase):
                          "paused playback resurrected", "audibleOutputVerified=false"):
             self.assertIn(required, CLIENT)
 
+    def test_resize_waits_for_window_and_screen_before_interacting(self):
+        for step, size in ((1, "854, 640"), (5, "640, 480")):
+            guard = f"if (uiStep == {step} && !viewportReady(client, {size})) return false;"
+            self.assertLess(CLIENT.index(guard), CLIENT.index("if (++uiTicks < 5)"))
+        self.assertIn("actualWidth == width && actualHeight == height", CLIENT)
+        self.assertIn("screen.width == width && screen.height == height", CLIENT)
+        self.assertIn("System.nanoTime() - resizeStarted < TimeUnit.SECONDS.toNanos(10)", CLIENT)
+
     def test_ui_uses_native_inputs_without_seeding_preview_state(self):
         for required in ("new SpeakerScreen(position)", "screen.mouseClicked(", "screen.mouseReleased(",
                          "screen.charTyped(", "screen.keyPressed(GLFW.GLFW_KEY_ESCAPE", "GLFW.glfwSetWindowSize",

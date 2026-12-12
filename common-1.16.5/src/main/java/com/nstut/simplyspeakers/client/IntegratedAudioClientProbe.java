@@ -51,6 +51,7 @@ public final class IntegratedAudioClientProbe {
     private static boolean sent, reloadStarted, reloadPassed, finished;
     private static java.util.concurrent.CompletableFuture<Void> reloadFuture;
     private static SpeakerScreen screen;
+    private static long resizeStarted;
     private static int uiStep, uiTicks, originalWidth, originalHeight, originalScale, wideWidth;
     private static boolean viewportChanged;
 
@@ -261,6 +262,10 @@ public final class IntegratedAudioClientProbe {
             uiStep++; uiTicks = 0; return false;
         }
         require(client.screen == screen, "OpenUI screen unexpectedly closed or replaced");
+        // A slow frame can deliver several client ticks before GLFW polls the
+        // next framebuffer event. Require both the real window and OpenUI.
+        if (uiStep == 1 && !viewportReady(client, 854, 640)) return false;
+        if (uiStep == 5 && !viewportReady(client, 640, 480)) return false;
         screen.uiRuntime().flushFrameTasks();
         screen.uiRuntime().mouseScrolled(0, 0, 0);
         if (++uiTicks < 5) return false;
@@ -375,7 +380,19 @@ public final class IntegratedAudioClientProbe {
         return method.invoke(null, arguments);
     }
 
+    private static boolean viewportReady(Minecraft client, int width, int height) {
+        int actualWidth = client.getWindow().getScreenWidth();
+        int actualHeight = client.getWindow().getScreenHeight();
+        if (actualWidth == width && actualHeight == height && screen.width == width && screen.height == height)
+            return true;
+        require(System.nanoTime() - resizeStarted < TimeUnit.SECONDS.toNanos(10),
+                "OpenUI resize timed out: requested=" + width + "x" + height
+                + " window=" + actualWidth + "x" + actualHeight + " screen=" + screen.width + "x" + screen.height);
+        return false;
+    }
+
     private static void resize(Minecraft client, int width, int height) throws Exception {
+        resizeStarted = System.nanoTime();
         long handle = ((Number) helper("windowHandle", new Class<?>[]{Minecraft.class}, client)).longValue();
         GLFW.glfwSetWindowSize(handle, width, height);
         helper("resizeGui", new Class<?>[]{Minecraft.class}, client);
