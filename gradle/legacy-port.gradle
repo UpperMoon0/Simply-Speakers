@@ -38,7 +38,9 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
-tasks.withType(JavaCompile).configureEach {
+// ForgeGradle compiles injected Minecraft sources with javac 8 on a cold cache.
+// Keep Jabel's --release flag on the project's JDK 17 compilations only.
+tasks.withType(JavaCompile).matching { it.name in ['compileJava', 'compileTestJava'] }.configureEach {
     sourceCompatibility=JavaVersion.VERSION_17
     options.release=8
     options.encoding='UTF-8'
