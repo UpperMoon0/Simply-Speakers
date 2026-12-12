@@ -1,6 +1,26 @@
 buildscript {
-    repositories { maven { url='https://maven.minecraftforge.net/' }; mavenCentral() }
+    repositories {
+        mavenCentral()
+        maven {
+            url = 'https://repo.spongepowered.org/repository/maven-public/'
+            content {
+                includeGroupByRegex 'net[.]minecraftforge([.].+)?'
+                includeGroup 'de.oceanlabs.mcp'
+                includeGroup 'cpw.mods'
+            }
+        }
+    }
     dependencies { classpath 'net.minecraftforge.gradle:ForgeGradle:3.0.197' }
+}
+repositories {
+    maven {
+        url = 'https://repo.spongepowered.org/repository/maven-public/'
+        content {
+            includeGroupByRegex 'net[.]minecraftforge([.].+)?'
+            includeGroup 'de.oceanlabs.mcp'
+            includeGroup 'cpw.mods'
+        }
+    }
 }
 apply plugin:'net.minecraftforge.gradle'
 apply plugin:'java-library'

@@ -1,2 +1,16 @@
-pluginManagement { repositories { maven { url='https://maven.minecraftforge.net/' }; gradlePluginPortal(); mavenCentral() } }
+pluginManagement {
+    repositories {
+        mavenCentral()
+        maven {
+            url = 'https://repo.spongepowered.org/repository/maven-public/'
+            content {
+                includeGroupByRegex 'net[.]minecraftforge([.].+)?'
+                includeGroup 'de.oceanlabs.mcp'
+                includeGroup 'cpw.mods'
+                includeGroupByRegex 'org[.]spongepowered([.].+)?'
+            }
+        }
+        gradlePluginPortal()
+    }
+}
 rootProject.name='simplyspeakers-forge-1.12.2'

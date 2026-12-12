@@ -1,4 +1,14 @@
 plugins { id 'java-library'; id 'net.minecraftforge.gradle' version '6.0.54'; id 'com.gradleup.shadow' version '8.3.6'; id 'org.spongepowered.mixin' version '0.7.38' }
+repositories {
+    maven {
+        url = 'https://repo.spongepowered.org/repository/maven-public/'
+        content {
+            includeGroupByRegex 'net[.]minecraftforge([.].+)?'
+            includeGroup 'de.oceanlabs.mcp'
+            includeGroup 'cpw.mods'
+        }
+    }
+}
 apply from:'../gradle/legacy-port.gradle'
 configurations { shade }
 apply from:'../gradle/port-local-dependencies.gradle'

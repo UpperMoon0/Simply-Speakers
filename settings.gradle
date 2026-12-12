@@ -1,8 +1,31 @@
 pluginManagement {
     repositories {
-        maven { url "https://maven.fabricmc.net/" }
-        maven { url "https://maven.architectury.dev/" }
-        maven { url "https://files.minecraftforge.net/maven/" }
+        // Keep ordinary plugin dependencies off loader Maven proxies.
+        mavenCentral()
+        maven {
+            url "https://maven.fabricmc.net/"
+            content { includeGroupAndSubgroups 'net.fabricmc' }
+        }
+        maven {
+            url "https://maven.architectury.dev/"
+            content {
+                includeGroup 'architectury-plugin'
+                includeGroupAndSubgroups 'dev.architectury'
+            }
+        }
+        maven {
+            url "https://libraries.minecraft.net/"
+            content { includeGroup 'com.mojang' }
+        }
+        // Architectury Loom uses the Forge tooling published here.
+        maven {
+            url "https://maven.neoforged.net/releases/"
+            content {
+                includeGroupAndSubgroups 'net.neoforged'
+                includeGroupAndSubgroups 'net.minecraftforge'
+                includeGroup 'de.oceanlabs.mcp'
+            }
+        }
         gradlePluginPortal()
     }
 }

@@ -1,4 +1,4 @@
 pluginManagement {
-    repositories { maven { url='https://maven.fabricmc.net/' }; gradlePluginPortal(); mavenCentral() }
+    repositories { mavenCentral(); maven { url='https://maven.fabricmc.net/' }; gradlePluginPortal() }
 }
 rootProject.name='fabric-26.2'
