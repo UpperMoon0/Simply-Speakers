@@ -164,9 +164,9 @@ def main() -> int:
     directory = ROOT / "build" / "verification"
     with checkout_lock():
         if args.mode in ("adapters", "build", "live", "cc", "full"):
-            from prepare_packetweave import prepare
+            from packetweave_binary import packetweave_binary
             for target in (("neoforge-26.1.2",) if args.mode == "adapters" else targets):
-                prepare(target)
+                packetweave_binary(target)
         identity = checkout_identity()
         if args.mode == "gate":
             if args.core_only and args.release: raise RuntimeError("Release verification cannot skip runtime layers")

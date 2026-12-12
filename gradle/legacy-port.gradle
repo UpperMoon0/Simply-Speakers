@@ -2,14 +2,12 @@
 def shared=new Properties(); file('../gradle.properties').withInputStream { shared.load(it) }
 group=shared.getProperty('maven_group'); version=shared.getProperty('mod_version')
 base { archivesName="simplyspeakers-${project.name}" }
-ext.openuiPortVersion='0.0.20'; ext.packetweavePortVersion='0.1.5'
+ext.openuiPortVersion='0.0.20'
+apply from: file('../gradle/packetweave.gradle')
 ext.portOpenuiJar=file(providers.gradleProperty('openuiJar').getOrElse("../../OpenUI-MC/${project.name}/build/libs/openui-mc-${project.name}-${openuiPortVersion}.jar"))
-ext.portPacketweaveJar=file(providers.gradleProperty('packetweaveJar').getOrElse("../../PacketWeave/targets/${project.name}/build/libs/packetweave-${project.name}-${packetweavePortVersion}.jar"))
+ext.portPacketweaveJar = packetweaveNative(project.name)
 repositories { mavenCentral(); maven { url='https://maven.architectury.dev/' } }
 java { toolchain.languageVersion=JavaLanguageVersion.of(17); withSourcesJar() }
-sourceSets {
-    packetweaveApi { java.srcDir providers.gradleProperty('packetweaveSource').getOrElse('../../PacketWeave/core/src/main/java') }
-}
 def generator=project.name.startsWith('forge')?'forge_1165_sources.py':'legacy_speaker_sources.py'
 def generateLegacySources=tasks.register('generateLegacySources', Exec) {
     ['../shared/client-preview/src/main/java','../common/src/main/java','../common-1.20.1/src/main/java','../common-legacy/src/main/java','../common-1.16.5/src/main/java','../shared/runtime-verification/src/main/java','src/main/java'].each { inputs.dir it }
@@ -29,8 +27,6 @@ def generatePortResources=tasks.register('generatePortResources', Exec) {
 sourceSets.main.resources.setSrcDirs([generatePortResources])
 configurations { jabelAgent }
 dependencies {
-    compileOnly sourceSets.packetweaveApi.output
-    testImplementation sourceSets.packetweaveApi.output
     implementation 'javazoom:jlayer:1.0.1'
     compileOnly 'org.jetbrains:annotations:26.0.2'
     compileOnly 'org.projectlombok:lombok:1.18.42'
@@ -52,12 +48,11 @@ compileJava {
     options.fork=true
     doFirst { options.forkOptions.jvmArgs += "-javaagent:${configurations.jabelAgent.singleFile}".toString() }
 }
-compilePacketweaveApiJava { sourceCompatibility=JavaVersion.VERSION_1_8 }
 sourcesJar { dependsOn generateLegacySources }
 test { useJUnitPlatform(); javaLauncher=javaToolchains.launcherFor { languageVersion=JavaLanguageVersion.of(8) } }
 processResources { duplicatesStrategy=DuplicatesStrategy.EXCLUDE; filesMatching(['fabric.mod.json','META-INF/mods.toml']) { expand version:project.version } }
 tasks.register('verifyPortDependencies') {
-    doLast { [portOpenuiJar,portPacketweaveJar].each { if(!it.isFile())throw new GradleException("Missing pinned standalone dependency: ${it}. See docs/requested-generations.md or pass -PopenuiJar/-PpacketweaveJar.") } }
+    doLast { [portOpenuiJar,portPacketweaveJar].each { if(!it.isFile())throw new GradleException("Missing pinned standalone dependency: ${it}. See docs/requested-generations.md.") } }
 }
 compileJava { dependsOn 'verifyPortDependencies' }
 

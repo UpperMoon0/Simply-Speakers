@@ -10,19 +10,26 @@ import build_requested_release as release
 
 
 class RequestedBuildRepositoryTest(unittest.TestCase):
-    def test_forge_fallback_reaches_dependencies_and_consumer_only_on_1165(self):
+    def test_only_consumer_builds_and_only_forge_1165_uses_init_script(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / 'docs').mkdir()
             pins = {'targets': ['forge-1.16.5', 'fabric-1.16.5'],
-                    'openui': {'version': '0.0.15'}, 'packetweave': {'version': '0.1.4'}}
+                    'openui': {'version': '0.0.20'}, 'packetweave': {'version': '0.1.7'}}
             (root / 'docs/requested-port-dependencies.json').write_text(json.dumps(pins))
             with patch.dict(os.environ, {'JAVA_HOME_17_X64': '/jdk17', 'JAVA_HOME_25_X64': '/jdk25'}):
                 for target in pins['targets']:
                     with self.subTest(target=target), patch.object(release, 'verify'), \
                             patch.object(release, 'verify_jar'), patch.object(release.subprocess, 'run') as run:
-                        release.build(target, root)
-                        self.assertEqual(run.call_count, 3)
+                        with self.assertRaisesRegex(ValueError, "receipt"):
+                            release.build(target, root)
+                        run.assert_not_called()
+                        jar = root / '.port-deps/OpenUI-MC' / target / 'build/libs' / f'openui-mc-{target}-0.0.20.jar'
+                        jar.parent.mkdir(parents=True)
+                        jar.write_bytes(b'jar')
+                        release.build(target, root, hashlib.sha256(b'jar').hexdigest(), 'receipt')
+                        self.assertEqual(run.call_count, 1)
+                        self.assertEqual(run.call_args.kwargs['cwd'], root / target)
                         for call in run.call_args_list:
                             command = call.args[0]
                             self.assertEqual('--init-script' in command, target == 'forge-1.16.5')
@@ -41,12 +48,9 @@ class RequestedBuildRepositoryTest(unittest.TestCase):
             version = '0.0.20'
             pins = {'targets': [target], 'openui': {'repository': 'UpperMoon0/OpenUI-MC',
                     'version': version, 'commit': pin},
-                    'packetweave': {'version': '0.1.5', 'commit': pin}}
+                    'packetweave': {'version': '0.1.7', 'commit': pin}}
             (root / 'docs').mkdir()
             (root / 'docs/requested-port-dependencies.json').write_text(json.dumps(pins))
-            packet = root / '.port-deps/PacketWeave'
-            packet.mkdir(parents=True)
-            (packet / 'gradle.properties').write_text('mod_version=0.1.5\n')
             artifact = f'openui-mc-{target}'
             name = f'{artifact}-{version}.jar'
             jar = root / '.port-deps/OpenUI-MC' / target / 'build/libs' / name
@@ -58,10 +62,10 @@ class RequestedBuildRepositoryTest(unittest.TestCase):
                     'targets': [target], 'openui_compile_seconds': 0,
                     'files': {f'{artifact}/{version}/{name}': digest}}
             receipt.write_text(json.dumps(data))
-            with patch('verify_port_dependencies.subprocess.check_output', return_value=pin) as git:
+            with patch('verify_port_dependencies.packetweave_binary') as binary:
                 verify(root, target=target, openui_receipt=receipt)
-                self.assertEqual(git.call_count, 1)
-                self.assertEqual(git.call_args.kwargs['cwd'], packet)
+                binary.assert_any_call('core')
+                binary.assert_any_call(target)
                 for changed in ({'source_sha': 'b' * 40}, {'targets': ['fabric-26.2']},
                                 {'origin': 'exact-source'}, {'openui_compile_seconds': 1}):
                     receipt.write_text(json.dumps({**data, **changed}))

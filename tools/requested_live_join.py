@@ -50,10 +50,8 @@ def reject_failure(prefix, line):
 def dependency_arguments(root,target):
     checkout=root/'.port-deps'
     openui=checkout/'OpenUI-MC' if checkout.is_dir() else root.parent/'OpenUI-MC'
-    packetweave=checkout/'PacketWeave' if checkout.is_dir() else root.parent/'PacketWeave'
-    return [f'-PopenuiJar={openui/target/"build/libs"/f"openui-mc-{target}-0.0.20.jar"}',
-            f'-PpacketweaveJar={packetweave/"targets"/target/"build/libs"/f"packetweave-{target}-0.1.5.jar"}',
-            f'-PpacketweaveSource={packetweave/"core/src/main/java"}']
+    return [f'-PopenuiJar={openui/target/"build/libs"/f"openui-mc-{target}-0.0.20.jar"}']
+
 
 def command(root,task):
     parts=task.strip(':').split(':')

@@ -4,13 +4,11 @@ This standalone Gradle 5.6.4 / ForgeGradle 3 build targets Forge 14.23.5.2864 an
 stable-39 MCP names. Run Gradle with Java 8 and set `JAVA17_HOME` to a JDK 17.
 Jabel compiles all owned sources using `--release 8`; newer JVM APIs are rejected.
 
-Pass exact OpenUI and PacketWeave branch artifacts while their port PRs remain
-unmerged. No dependency release or Maven publication is assumed:
+Stage the immutable Maven binaries as described in [the native port guide](../docs/requested-generations.md).
 
 ```sh
 JAVA_HOME=/path/to/jdk8 JAVA17_HOME=/path/to/jdk17 ./gradlew build \
-  -PopenuiJar=/path/to/openui-mc-forge-1.12.2.jar \
-  -PpacketweaveJar=/path/to/packetweave-forge-1.12.2.jar
+  -PopenuiJar=/path/to/openui-mc-forge-1.12.2.jar
 ```
 
 Shared server/audio/security/playlist/portable/UI implementations are generated

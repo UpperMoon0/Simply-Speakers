@@ -9,6 +9,18 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class SpeakerSpatialResolverTest {
+    @Test void bundledCompanionKeepsServerAndClientAlignedWithoutSableInstalled() {
+        var pos = new BlockPos(-33, 75, 81);
+        var point = Vec3.atCenterOf(pos);
+        assertEquals(point, SpeakerSpatialResolver.resolveLogical(null, pos));
+        assertArrayEquals(new double[]{0, -1}, SpeakerSpatialResolver.resolveLogicalFacing(null, pos, 2), 1e-6);
+        var pose = new com.nstut.simplyspeakers.client.compat.sable.ClientSpeakerSpatialResolver.RenderPose();
+        assertTrue(com.nstut.simplyspeakers.client.compat.sable.ClientSpeakerSpatialResolver.resolveRenderPose(
+                null, pos, 0, -1, pose));
+        assertEquals(point, new Vec3(pose.position.x, pose.position.y, pose.position.z));
+        assertEquals(-1.0, pose.facing.z, 1e-6);
+    }
+
     @Test void actualPoseTransformsTranslationRotationAndDirectionalFacing() {
         var sable = mock(SableCompanion.class); var body = mock(SubLevelAccess.class);
         var pose = new Pose3d(); pose.position().set(10, 20, 30); pose.orientation().rotateY(Math.PI / 2);

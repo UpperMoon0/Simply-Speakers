@@ -127,9 +127,18 @@ class ReleaseArtifactsTest(unittest.TestCase):
         java = {'JAVA_HOME_8_X64': '/jdk8', 'JAVA_HOME_17_X64': '/jdk17', 'JAVA_HOME_25_X64': '/jdk25', 'PATH': '/bin'}
         for target in pins['targets']:
             with self.subTest(target=target), patch.dict(os.environ, java), patch.object(build, 'verify') as verify, patch.object(build, 'verify_jar') as jar, patch.object(build.subprocess, 'run') as run:
-                build.build(target)
-                self.assertEqual(3, run.call_count)
-                verify.assert_called_once_with(build.ROOT)
+                import hashlib
+                with tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    (root / "docs").mkdir()
+                    (root / "docs/requested-port-dependencies.json").write_text(json.dumps(pins))
+                    native = root / ".port-deps/OpenUI-MC" / target / "build/libs"
+                    native.mkdir(parents=True)
+                    (native / f'openui-mc-{target}-{pins["openui"]["version"]}.jar').write_bytes(b"openui")
+                    build.build(target, root, hashlib.sha256(b"openui").hexdigest(), "receipt")
+                self.assertEqual(1, run.call_count)
+                self.assertEqual(root / target, run.call_args.kwargs["cwd"])
+                verify.assert_called_once_with(root, target=target, openui_receipt="receipt")
                 jar.assert_called_once_with(target)
                 expected = '/jdk8' if target == 'forge-1.12.2' else '/jdk17' if target == 'forge-1.16.5' else '/jdk25'
                 for call in run.call_args_list:
@@ -137,6 +146,6 @@ class ReleaseArtifactsTest(unittest.TestCase):
                     self.assertEqual('/jdk17', call.kwargs['env']['JAVA17_HOME'])
                     self.assertTrue(call.kwargs['check'])
                     self.assertIn('build', call.args[0])
-                self.assertIn('-PpacketweaveSource=', ' '.join(run.call_args.args[0]))
+                self.assertNotIn('-PpacketweaveSource=', ' '.join(run.call_args.args[0]))
 
 if __name__ == '__main__': unittest.main()

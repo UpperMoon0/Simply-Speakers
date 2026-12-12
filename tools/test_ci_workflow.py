@@ -30,12 +30,18 @@ class CiWorkflowTest(unittest.TestCase):
                 plan = verify.layer_plan("full", [target])
                 self.assertEqual([name for name, _ in plan], COVERAGE["common_layers"] + ["build", f"live-{target}"] + ([f"cc-{target}"] if target in cc.TARGETS else []))
 
-    def test_ci_entrypoint_delegates_to_central_library(self):
-        self.assertEqual((ROOT / "Jenkinsfile").read_text().splitlines(),
-                         ["@Library('nstut-ci') _", "nstutSimplySpeakers()"])
+    def test_ci_entrypoint_delegates_to_pinned_central_matrix(self):
+        from check_release_metadata import validate_jenkins
+        source = (ROOT / "Jenkinsfile").read_text()
+        validate_jenkins(source)
+        self.assertIn("load 'control/jenkins/migration/simply-speakers/matrix.groovy'", source)
+        self.assertIn("git merge-base --is-ancestor HEAD refs/remotes/origin/main", source)
+        for changed in (re.sub(r"[a-f0-9]{40}", "main", source),
+                        source.replace("control/jenkins", "candidate/jenkins"),
+                        source.replace("readonly-central-ci-library", "other-credentials")):
+            with self.assertRaisesRegex(ValueError, "central Jenkins"):
+                validate_jenkins(changed)
         self.assertFalse((ROOT / ".github/workflows").exists())
-
-
 
     def test_cache_contract_tracks_central_entrypoint_and_source_tools(self):
         self.assertIn("Jenkinsfile", openui_cache.INPUTS)

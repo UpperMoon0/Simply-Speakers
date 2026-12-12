@@ -1,0 +1,43 @@
+import java.security.MessageDigest
+
+// A protected fetch verifies the published Maven checksums, POMs and release manifest.
+// Use only this repository, including when mavenLocal() contains older developer builds.
+def manifest = new groovy.json.JsonSlurper().parse(file('../gradle/packetweave.lock.json'))
+ext.packetweavePortVersion = manifest.version
+def staged = new File(System.getProperty('user.home'), '.packetweave-maven')
+ext.packetweaveNative = { String target ->
+    // Standalone Gradle roots can prefix their target with the mod name.
+    def entry = manifest.assets.find { it.target == target || target.endsWith('-' + it.target) }
+    if (!entry) throw new GradleException("No reviewed PacketWeave binary for ${target}")
+    target = entry.target
+    def jar = new File(staged, "com/nstut/packetweave-${target}/${manifest.version}/${entry.file}")
+    if (!jar.isFile() || MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString() != entry.sha256) {
+        throw new GradleException("Missing or corrupt PacketWeave binary: ${jar}. See docs/requested-generations.md.")
+    }
+    if (target != 'core' && project.hasProperty('packetweaveJar') &&
+            project.file(project.property('packetweaveJar')).canonicalFile != jar.canonicalFile) {
+        throw new GradleException("Expected the verified PacketWeave binary at ${jar}")
+    }
+    jar
+}
+def api = packetweaveNative('core')
+if (project.name.endsWith('forge-1.12.2')) {
+    // Gradle 5 has no exclusiveContent. Use the exact verified Maven file.
+    dependencies { compileOnly files(api); testCompileOnly files(api) }
+} else {
+    repositories.exclusiveContent {
+        forRepository {
+            project.repositories.maven {
+                url = staged.toURI()
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeModule('com.nstut', 'packetweave-core') }
+    }
+    def coordinate = "com.nstut:packetweave-core:${manifest.version}@jar"
+    dependencies {
+        compileOnly coordinate
+        testCompileOnly coordinate
+        if (project.name.startsWith('common')) testRuntimeOnly coordinate
+    }
+}

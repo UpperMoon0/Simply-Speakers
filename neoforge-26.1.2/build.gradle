@@ -317,10 +317,5 @@ idea {
     }
 }
 
-dependencies {
-    compileOnly project(':packetweave-api')
-    testCompileOnly project(':packetweave-api')
-}
-
-// Prepared by tools/prepare_packetweave.py; standalone mod, never shaded.
-dependencies { localRuntime files("../vendor/packetweave/targets/neoforge-26.1.2/build/libs/packetweave-neoforge-26.1.2-${rootProject.packetweave_version}.jar") }
+apply from: file('../gradle/packetweave.gradle')
+dependencies { localRuntime files(packetweaveNative(project.name)) }

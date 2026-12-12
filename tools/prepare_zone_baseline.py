@@ -1,7 +1,7 @@
 """Prepare an isolated original-particle worktree with identical opt-in test hooks.
 
 Never replaces DirectionalPreview or its geometry. Requires the pinned Fabric
-PacketWeave jar to have been built in the source checkout first.
+PacketWeave jar from the staged public Maven repository.
 """
 import argparse,json,shutil,subprocess
 from pathlib import Path
@@ -12,9 +12,8 @@ def git(root,*args):return subprocess.check_output(['git',*args],cwd=root,text=T
 def prepare(output: Path,ref: str,refresh: bool):
     output=output.resolve()
     if output==ROOT.resolve():raise ValueError('Baseline must be a separate worktree')
-    vendor=ROOT/'vendor/packetweave'
-    jar=Path('targets/fabric-1.20.1/build/libs/packetweave-fabric-1.20.1-0.1.2.jar')
-    if not (vendor/jar).is_file():raise RuntimeError('Run tools/prepare_packetweave.py --target fabric-1.20.1 first')
+    from packetweave_binary import packetweave_binary
+    packetweave_binary('fabric-1.20.1')
     commit=git(ROOT,'rev-parse','--verify',ref+'^{commit}')
     if output.exists():
         if not refresh:raise RuntimeError('Existing output requires explicit --refresh-fixture')
@@ -47,12 +46,15 @@ def prepare(output: Path,ref: str,refresh: bool):
     data['plugin']='com.nstut.mixin.ZonePreviewMixinPlugin'
     path.write_text(json.dumps(data,indent=2)+'\n',encoding='utf-8')
     shutil.copy2(ROOT/'fabric-1.20.1/build.gradle',output/'fabric-1.20.1/build.gradle')
-    for name in git(vendor,'ls-files','-z').split('\0'):
-        if not name:continue
-        target=output/'vendor/packetweave'/name
-        if not target.resolve().is_relative_to(output):raise RuntimeError('Dependency path escapes baseline')
-        target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(vendor/name,target)
-    target=output/'vendor/packetweave'/jar;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(vendor/jar,target)
+    for name in ['gradle/packetweave.gradle','gradle/packetweave.lock.json']:
+        (output/name).parent.mkdir(parents=True,exist_ok=True)
+        shutil.copy2(ROOT/name,output/name)
+    # Historical fixture projects depend on :packetweave-api. Expose the
+    # reviewed binary through that empty Java library without compiling sources.
+    path=output/'packetweave-api/build.gradle'
+    if path.is_file():
+        path.write_text("plugins { id 'java-library' }\napply from: file('../gradle/packetweave.gradle')\n"
+                        "dependencies { api files(packetweaveNative('core')) }\n", encoding='utf8')
     for name in ['common-1.20.1/src/main/java/com/nstut/simplyspeakers/client/DirectionalPreview.java',
                  'common/src/main/java/com/nstut/simplyspeakers/audio/DirectionalPreviewGeometry.java']:
         expected=subprocess.check_output(['git','show',commit+':'+name],cwd=ROOT).replace(b'\r\n',b'\n')

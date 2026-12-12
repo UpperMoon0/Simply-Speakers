@@ -14,8 +14,9 @@ sourceCompatibility=targetCompatibility='1.8'
 repositories { mavenCentral();maven { url='https://libraries.minecraft.net/' } }
 configurations { shade }
 def openuiJar=findProperty('openuiJar') ?: System.getenv('OPENUI_JAR')
-def packetweaveJar=findProperty('packetweaveJar') ?: System.getenv('PACKETWEAVE_JAR')
-if(!openuiJar || !packetweaveJar)throw new GradleException('Supply exact branch artifacts with -PopenuiJar and -PpacketweaveJar. This port never assumes an unreleased dependency is on Maven.')
+apply from: file('../gradle/packetweave.gradle')
+def packetweaveJar=packetweaveNative(project.name)
+if(!openuiJar)throw new GradleException('Supply the verified OpenUI binary with -PopenuiJar.')
 apply from:'../gradle/port-local-dependencies.gradle'
 def openuiModule=portModule(openuiJar,'local.port.openui')
 def packetweaveModule=portModule(packetweaveJar,'local.port.packetweave')
@@ -55,7 +56,7 @@ minecraft {
 dependencies {
     minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2864'
     implementation fg.deobf(openuiModule)
-    implementation fg.deobf(packetweaveModule)
+    runtimeOnly fg.deobf(packetweaveModule)
     implementation 'org.jetbrains:annotations:26.0.2'
     compileOnly 'org.projectlombok:lombok:1.18.42'
     annotationProcessor 'org.projectlombok:lombok:1.18.42'

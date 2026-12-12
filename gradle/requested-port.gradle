@@ -4,7 +4,7 @@ file('../gradle.properties').withInputStream { shared.load(it) }
 group = shared.getProperty('maven_group')
 version = shared.getProperty('mod_version')
 ext.openuiPortVersion = '0.0.20'
-ext.packetweavePortVersion = '0.1.5'
+apply from: file('../gradle/packetweave.gradle')
 base { archivesName = "simplyspeakers-${project.name}" }
 repositories {
     mavenCentral()
@@ -13,8 +13,6 @@ repositories {
 java { toolchain.languageVersion=JavaLanguageVersion.of(25); withSourcesJar() }
 sourceSets {
     main { java.srcDir '../common/src/main/java' }
-    // Compile-only external API: never packaged into the mod jar.
-    packetweaveApi { java.srcDir providers.gradleProperty('packetweaveSource').getOrElse('../../PacketWeave/core/src/main/java') }
     test { java.srcDirs '../common/src/test/java', '../common-26.2/src/test/java', '../shared/integration-tests/src/test/java' }
 }
 def generateModernSources=tasks.register('generateModernSources',Exec) {
@@ -29,20 +27,18 @@ sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
 sourceSets.test.runtimeClasspath += sourceSets.main.runtimeClasspath
 
 def openuiJar = file(providers.gradleProperty('openuiJar').getOrElse("../../OpenUI-MC/${project.name}/build/libs/openui-mc-${project.name}-${openuiPortVersion}.jar"))
-def packetweaveJar = file(providers.gradleProperty('packetweaveJar').getOrElse("../../PacketWeave/targets/${project.name}/build/libs/packetweave-${project.name}-${packetweavePortVersion}.jar"))
+def packetweaveJar = packetweaveNative(project.name)
 ext.portOpenuiJar = openuiJar
 ext.portPacketweaveJar = packetweaveJar
 tasks.register('verifyPortDependencies') {
     inputs.files openuiJar, packetweaveJar
     doLast {
         [openuiJar,packetweaveJar].each {
-            if (!it.isFile()) throw new GradleException("Missing standalone port dependency: ${it}. Build the pinned sibling checkout first, or pass -PopenuiJar/-PpacketweaveJar. See docs/requested-generations.md.")
+            if (!it.isFile()) throw new GradleException("Missing standalone port dependency: ${it}. Stage the verified Maven binaries. See docs/requested-generations.md.")
         }
     }
 }
 dependencies {
-    compileOnly sourceSets.packetweaveApi.output
-    testImplementation sourceSets.packetweaveApi.output
     implementation 'javazoom:jlayer:1.0.1'
     compileOnly 'org.projectlombok:lombok:1.18.42'
     annotationProcessor 'org.projectlombok:lombok:1.18.42'
@@ -54,7 +50,6 @@ dependencies {
     testRuntimeOnly 'org.slf4j:slf4j-simple:2.0.16'
 }
 tasks.withType(JavaCompile).configureEach { options.release=25; options.encoding='UTF-8' }
-compilePacketweaveApiJava { options.release=8 }
 compileJava { dependsOn 'verifyPortDependencies' }
 test {
     useJUnitPlatform()

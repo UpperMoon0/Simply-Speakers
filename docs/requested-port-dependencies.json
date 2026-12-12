@@ -6,8 +6,8 @@
   },
   "packetweave": {
     "repository": "UpperMoon0/PacketWeave",
-    "commit": "25be4e44b3718812e369519989762e5d1bccda25",
-    "version": "0.1.5"
+    "commit": "9fe65bf45cc91679c2dfb5ef4dda8c67768805df",
+    "version": "0.1.7"
   },
   "targets": [
     "forge-1.12.2",

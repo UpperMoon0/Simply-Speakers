@@ -1,6 +1,7 @@
 """Check required publication relations and the pinned OpenUI dependency contract."""
 from pathlib import Path
 import argparse
+import hashlib
 import json
 import re
 import release_artifacts
@@ -65,8 +66,17 @@ def validate(root=ROOT):
         or lock.get("version") not in [v.strip() for k, v in properties.items() if "openui" in k.lower()]
     ):
         raise ValueError("OpenUI pin/cache keys or version differ from dependency lock")
-    if (root / "Jenkinsfile").read_text().splitlines() != ["@Library('nstut-ci') _", "nstutSimplySpeakers()"]:
-        raise ValueError("CI must delegate to the reviewed central Jenkins library")
+    validate_jenkins((root / "Jenkinsfile").read_text())
+
+
+def validate_jenkins(source):
+    # Updates may pin another reviewed central main commit without changing
+    # the canonical job guard, read-only checkout or matrix entry point.
+    template, pins = re.subn(r"(?m)^                    String revision = '[0-9a-f]{40}'$",
+                             "                    String revision = 'CONTROL_PIN'", source)
+    if pins != 1 or hashlib.sha256(template.encode()).hexdigest() != "dff7ef69d16f84fbd8838ad63b2a3826c3b9500d3fd5f19f3a909d5a6fc28dd0":
+        raise ValueError("CI must delegate to the pinned central Jenkins matrix")
+
 
 def validate_openui(checkout, root=ROOT):
     required = property_value(root / "gradle.properties", "openui_version")

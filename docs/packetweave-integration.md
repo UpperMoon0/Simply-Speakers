@@ -8,13 +8,9 @@ Exact version requirements and release ordering belong in loader metadata
 and the versioned changelog.
 
 ## Development
-Initialize the pinned dependency with `git submodule update --init --recursive`.
-Run `python3 tools/prepare_packetweave.py --target <loader-target>`
-before direct Gradle game launches. Omit the target to prepare all
-configured dependencies before `testAllVersions`. Use the JDK/toolchain
-required by the selected build. The verification harness
-prepares these dependencies automatically. The API project is compile-only:
-do not add it to production shadow configurations.
+[Stage the verified Maven binaries](requested-generations.md#verified-maven-dependencies)
+before invoking Gradle. The core API is compile-only in the production
+modules. Game launches use the matching standalone native mod.
 
 ## Upload contract
 The authenticated owner and transaction identify an upload. The server admits

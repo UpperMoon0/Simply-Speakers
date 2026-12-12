@@ -151,3 +151,5 @@ test { classpath += files(sourceSets.main.compileClasspath.filter { it.name.cont
 
 sourceSets.main.java.srcDir('../shared/client-preview/src/main/java')
 sourceSets.main.java.srcDir('../shared/zone-verification/src/main/java')
+
+apply from: file('../gradle/packetweave.gradle')

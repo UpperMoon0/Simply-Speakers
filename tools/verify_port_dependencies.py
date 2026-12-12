@@ -4,7 +4,7 @@ import argparse
 import hashlib
 import json
 import re
-import subprocess
+from packetweave_binary import packetweave_binary
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,19 +37,11 @@ def verify_openui_receipt(root, pins, target, receipt):
 
 def verify(root=ROOT, *, target=None, openui_receipt=None):
     pins = json.loads((root / 'docs/requested-port-dependencies.json').read_text())
-    if openui_receipt is not None:
-        verify_openui_receipt(root, pins, target, openui_receipt)
-    for key, folder in [('openui', 'OpenUI-MC'), ('packetweave', 'PacketWeave')]:
-        if key == 'openui' and openui_receipt is not None:
-            continue
-        pin = pins[key]
-        checkout = root / '.port-deps' / folder
-        actual = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=checkout, text=True).strip()
-        if actual != pin['commit']:
-            raise ValueError(f'{folder} commit differs from the reviewed pin')
-        version = re.search(r'^mod_version\s*=\s*(\S+)', (checkout / 'gradle.properties').read_text(), re.M)[1]
-        if version != pin['version']:
-            raise ValueError(f'{folder} version differs from the dependency contract')
+    if not openui_receipt:
+        raise ValueError('Missing OpenUI receipt')
+    verify_openui_receipt(root, pins, target, openui_receipt)
+    packetweave_binary('core')
+    packetweave_binary(target)
     print('Pinned requested-generation dependency identities verified')
 
 
