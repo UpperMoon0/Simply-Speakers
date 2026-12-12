@@ -140,7 +140,7 @@ def command(root: Path, task: str, *additional_tasks: str) -> list[str]:
     ]
 
 
-def popen(cmd: list[str], root: Path, *, mod_classes: str = "") -> subprocess.Popen[str]:
+def popen(cmd: list[str], root: Path, *, client_env: dict[str, str] | None = None) -> subprocess.Popen[str]:
     kwargs: dict[str, object] = {
         "cwd": root,
         "stdin": subprocess.PIPE,
@@ -148,8 +148,7 @@ def popen(cmd: list[str], root: Path, *, mod_classes: str = "") -> subprocess.Po
         "stderr": subprocess.STDOUT,
         "text": True,
         "bufsize": 1,
-        "env": {**os.environ, "ALSOFT_DRIVERS": "null",
-                **({"MOD_CLASSES": mod_classes} if mod_classes else {})},
+        "env": {**os.environ, "ALSOFT_DRIVERS": "null", **(client_env or {})},
     }
     if os.name == "nt":
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
@@ -259,7 +258,7 @@ def prepare_client(module_dir: Path, role: str = "client") -> None:
         "skipMultiplayerWarning:true\n"
         "pauseOnLostFocus:false\n"
         "renderDistance:4\n"
-        "simulationDistance:4\n"
+        "simulationDistance:5\n"
         "maxFps:30\n"
         "soundCategory_master:1.0\n"
         "soundCategory_record:1.0\n",
@@ -272,30 +271,50 @@ def client_command(root: Path, module: str, observer: bool = False) -> list[str]
     return with_display(command(root, f":{module}:{task}"))
 
 
-def with_display(cmd: list[str]) -> list[str]:
+def with_display(cmd: list[str], *, observer: bool = False) -> list[str]:
     if os.name != "nt" and not os.environ.get("DISPLAY"):
         xvfb = shutil.which("xvfb-run")
         if xvfb is None:
             raise RuntimeError("DISPLAY is unset and xvfb-run is not installed")
-        cmd = [xvfb, "-a", *cmd]
+        # Give simultaneous client boots distinct starting display numbers.
+        cmd = [xvfb, "-a", "-n", "199" if observer else "99", *cmd]
     return cmd
 
 
-def read_client_plan(path: Path, expected: Path) -> tuple[list[str], str]:
+FORGE_USERDEV_ENV = {"MOD_CLASSES", "target", "MC_VERSION", "MCP_VERSION", "MCP_MAPPINGS",
+                     "FORGE_GROUP", "FORGE_VERSION", "assetIndex", "assetDirectory", "nativesDirectory"}
+
+
+def read_client_plan(path: Path, expected: Path) -> tuple[list[str], dict[str, str]]:
     # Null-delimited argv avoids shell parsing, even for paths containing spaces.
     fields = path.read_bytes().decode("utf-8").split("\0")
     if len(fields) < 7 or fields[-1] != "" or Path(fields[0]) != expected.resolve():
         raise RuntimeError("Invalid native launch plan for " + str(expected))
-    argv = fields[2:-1]
+    # The empty field separates loader environment entries from the Java argv.
+    separator = fields.index("", 1)
+    client_env = {}
+    for entry in fields[1:separator]:
+        key, _, value = entry.partition("=")
+        if not value or key in client_env or key not in FORGE_USERDEV_ENV:
+            raise RuntimeError("Invalid loader environment in native launch plan")
+        client_env[key] = value
+    argv = fields[separator + 1:-1]
+    if not argv:
+        raise RuntimeError("Missing native Java launcher")
     if not Path(argv[0]).is_absolute() or not os.access(argv[0], os.X_OK) or "-cp" not in argv:
         raise RuntimeError("Missing native Java launcher or classpath")
     cp = argv.index("-cp")
     if len(argv) <= cp + 2 or not argv[cp + 1] or argv[cp + 2] in ("", "LiveClientPlan"):
         raise RuntimeError("Missing game classpath or main class")
-    return argv, fields[1]
+    if argv[cp + 2] == "net.minecraftforge.userdev.LaunchTesting":
+        if client_env.keys() != FORGE_USERDEV_ENV or client_env["target"] != "fmluserdevclient":
+            raise RuntimeError("Invalid Forge userdev client environment")
+    elif client_env.keys() - {"MOD_CLASSES"}:
+        raise RuntimeError("Unexpected Forge userdev environment for another launcher")
+    return argv, client_env
 
 
-def prepare_client_runtimes(root: Path, module: str, timeout: int) -> dict[str, tuple[list[str], str]] | None:
+def prepare_client_runtimes(root: Path, module: str, timeout: int) -> dict[str, tuple[list[str], dict[str, str]]] | None:
     # Both clients use the same loader and share prerequisites. One task graph
     # prepares both run directories without launching either client.
     init_script = root / "tools" / "prepare_live_clients.gradle"
@@ -332,8 +351,8 @@ def run_target(root: Path, target: str, timeout: int) -> None:
     def start_client(role: str):
         if plans is None:
             return popen(client_command(root, module, observer=role == "observer"), root)
-        argv, mods = plans[role]
-        return popen(with_display(argv), root / module / "run/live-join" / role, mod_classes=mods)
+        argv, client_env = plans[role]
+        return popen(with_display(argv, observer=role == "observer"), root / module / "run/live-join" / role, client_env=client_env)
 
     server = popen(command(root, f":{module}:runLiveJoinTestServer"), root)
     server_output = OutputPump(server, f"{target}/server")
@@ -345,10 +364,10 @@ def run_target(root: Path, target: str, timeout: int) -> None:
         carrier = start_client("client")
         clients.append(carrier)
         carrier_output = OutputPump(carrier, f"{target}/carrier")
-        # Loom rewrites shared generated mapping POMs during configuration even
-        # after preflight. Wait for the carrier's real join before configuring
-        # the observer, so the two Gradle processes cannot race those writes.
-        carrier_output.wait_for_all((PASS_MARKER,), timeout, peers=(server_output,))
+        # Gradle launches must serialize Loom's writes to shared mapping POMs.
+        # Pre-resolved JVMs have independent run directories and can boot together.
+        if plans is None:
+            carrier_output.wait_for_all((PASS_MARKER,), timeout, peers=(server_output,))
         observer = start_client("observer")
         clients.append(observer)
         observer_output = OutputPump(observer, f"{target}/observer")

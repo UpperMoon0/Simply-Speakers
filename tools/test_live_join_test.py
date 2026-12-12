@@ -143,6 +143,16 @@ class LiveHarnessTest(unittest.TestCase):
             self.assertFalse(any("SharedLibraryExtractPath" in argument or "java.io.tmpdir" in argument
                                  for argument in supervisor))
 
+    def test_parallel_clients_start_display_search_at_different_numbers(self):
+        with patch.object(live.os, "name", "posix"), patch.dict(live.os.environ, {"DISPLAY": ""}), \
+             patch.object(live.shutil, "which", return_value="xvfb-run"):
+            carrier = live.with_display(["java"])
+            observer = live.with_display(["java"], observer=True)
+        for cmd in (carrier, observer):
+            self.assertIn("-a", cmd)
+            self.assertEqual("java", cmd[-1])
+        self.assertNotEqual(carrier[carrier.index("-n")+1], observer[observer.index("-n")+1])
+
     def test_observer_launch_uses_its_distinct_task(self):
         from pathlib import Path
         with patch.dict(live.os.environ, {"DISPLAY": ":test"}):
@@ -192,7 +202,7 @@ class LiveHarnessTest(unittest.TestCase):
                     directory = Path(cmd[-1].split("=", 1)[1])
                     for role in ("client", "observer"):
                         plan = directory / ("runLiveJoinTest" + role.title())
-                        fields = [str(base / role), "mods " + role, live.sys.executable,
+                        fields = [str(base / role), "MOD_CLASSES=mods " + role, "", live.sys.executable,
                                   "-Drole=" + role, "-cp", "path with spaces", "Main", "two words", ""]
                         plan.write_bytes("\0".join(fields).encode())
                 processes = [Mock(), Mock(), Mock()]
@@ -214,9 +224,45 @@ class LiveHarnessTest(unittest.TestCase):
                     call = launch.call_args_list[index]
                     self.assertEqual(([live.sys.executable, "-Drole=" + role, "-cp",
                                        "path with spaces", "Main", "two words"], base / role), call.args)
-                    self.assertEqual("mods " + role, call.kwargs["mod_classes"])
-                self.assertEqual((live.PASS_MARKER,), outputs[1].wait_for_all.call_args_list[0].args[0])
+                    self.assertEqual({"MOD_CLASSES": "mods " + role}, call.kwargs["client_env"])
+                # The pre-resolved observer starts before waiting for carrier
+                # evidence. Both joins remain mandatory in the final marker sets.
+                outputs[1].wait_for_all.assert_called_once()
+                self.assertEqual(live.required_markers(module)[0], outputs[1].wait_for_all.call_args.args[0])
+                self.assertEqual((outputs[0], outputs[2]), outputs[1].wait_for_all.call_args.kwargs["peers"])
                 self.assertEqual(live.required_observer_markers(), outputs[2].wait_for_all.call_args.args[0])
+
+    def test_forge_userdev_client_and_observer_retain_only_resolved_loader_settings(self):
+        from pathlib import Path
+        import tempfile
+        main = "net.minecraftforge.userdev.LaunchTesting"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            plan = root / "plan"
+            for role in ("client", "observer"):
+                env = dict(MOD_CLASSES="mod%%classes " + role, target="fmluserdevclient",
+                           MC_VERSION="1.16.5", MCP_VERSION="20210115.111550", MCP_MAPPINGS="official",
+                           FORGE_GROUP="net.minecraftforge", FORGE_VERSION="36.2.42", assetIndex="1.16",
+                           assetDirectory="/cache/shared assets", nativesDirectory="/tmp/libs=" + role)
+                def read(values, entrypoint=main, extra=()):
+                    fields = [str(root / role), *(k + "=" + v for k, v in values.items()), *extra, "",
+                              live.sys.executable, "-cp", "classes", entrypoint, "--username", role, ""]
+                    plan.write_bytes("\0".join(fields).encode())
+                    return live.read_client_plan(plan, root / role)
+                argv, launch_env = read(env)
+                self.assertEqual(env, launch_env)
+                with patch.object(live.subprocess, "Popen") as process, patch.dict(live.os.environ, {"target": "wrong"}):
+                    live.popen(argv, root / role, client_env=launch_env)
+                    actual = process.call_args.kwargs["env"]
+                    self.assertEqual(env, {key: actual[key] for key in env})
+                    self.assertEqual(actual["ALSOFT_DRIVERS"], "null")
+                for key in env:
+                    with self.assertRaises(RuntimeError):
+                        read({k: v for k, v in env.items() if k != key})
+                with self.assertRaises(RuntimeError): read(dict(env, target="fmluserdevserver"))
+                with self.assertRaises(RuntimeError): read(env, entrypoint="OtherMain")
+                with self.assertRaises(RuntimeError): read(env, extra=["JAVA_TOOL_OPTIONS=-Dother"])
+                with self.assertRaises(RuntimeError): read(env, extra=["MC_VERSION=1.16.5"])
 
     def test_native_launch_plan_rejects_swapped_roles_and_missing_game_entrypoint(self):
         from pathlib import Path
@@ -396,6 +442,13 @@ class PacedFixtureContractTest(unittest.TestCase):
         playback = (probes/'testing/LivePlaybackServerProbe.java').read_text(encoding='utf-8')
         upload = (probes/'client/LiveUploadClientProbe.java').read_text(encoding='utf-8')
         download = (probes/'client/LiveDownloadClientProbe.java').read_text(encoding='utf-8')
+        client = (probes/'client/LivePlaybackClientProbe.java').read_text(encoding='utf-8')
+        start = client.index('if (!LiveDownloadClientProbe.fixtureStarted()) return;')
+        self.assertLess(start, client.index("LiveUploadClientProbe.tick(client)"))
+        self.assertLess(start, client.index("verifyObserverPlayback(client)"))
+        self.assertLess(start, client.index("++ticks > 2400"))
+        self.assertIn("boolean fixtureStarted() { return requested != 0; }", download)
+        self.assertIn("carrierCandidate == null || observerCandidate == null", playback)
         upload_server = (probes/'testing/LiveUploadServerProbe.java').read_text(encoding='utf-8')
         self.assertIn('WaveFixture.liveTransferTone()', playback)
         self.assertIn('WaveFixture.liveTransferTone()', upload)

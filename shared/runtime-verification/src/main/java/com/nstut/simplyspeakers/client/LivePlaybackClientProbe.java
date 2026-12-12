@@ -22,6 +22,9 @@ final class LivePlaybackClientProbe {
     static void tick(Minecraft client) {
         if (Boolean.getBoolean("simplyspeakers.zonePreviewTest")) { verifyZonePreview(client); return; }
         if (!LivePlaybackServerProbe.enabled()) return;
+        // A peer may still be loading assets. The harness bounds startup and
+        // the server bounds both downloads from the moment it starts playback.
+        if (!LiveDownloadClientProbe.fixtureStarted()) return;
         LiveUploadClientProbe.tick(client);
         LiveDownloadClientProbe.tick();
         if ("observer".equals(System.getProperty("simplyspeakers.livePlaybackRole", "carrier"))) {

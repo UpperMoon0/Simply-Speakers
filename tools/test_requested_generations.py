@@ -170,7 +170,7 @@ class RequestedGenerationTest(unittest.TestCase):
         runtime=(ROOT/'gradle/requested-live-runtime.gradle').read_text()
         self.assertIn('JavaLanguageVersion.of(8)',runtime)
         harness=(ROOT/'tools/live_join_test.py').read_text()
-        self.assertIn('cmd = [xvfb, "-a", *cmd]',harness)
+        self.assertIn('cmd = [xvfb, "-a", "-n", "199" if observer else "99", *cmd]',harness)
     def test_modern_screenshot_uses_native_game_renderer_target(self):
         import modern_speaker_sources as modern
         source=(ROOT/'shared/runtime-verification/src/main/java/com/nstut/simplyspeakers/client/SpeakerUiPreviewProbe.java').read_text()

@@ -1,7 +1,9 @@
 package com.nstut.simplyspeakers.client;
 
+import com.nstut.openui.api.ButtonWidget;
 import com.nstut.openui.api.UIComponent;
 import com.nstut.openui.controls.Tabs;
+import com.nstut.openui.controls.TextField;
 import com.nstut.openui.state.Signal;
 import com.nstut.simplyspeakers.SpeakerState;
 import com.nstut.simplyspeakers.audio.AudioContextGate;
@@ -73,7 +75,7 @@ public final class IntegratedAudioClientProbe {
             }
             require(connection == client.getConnection(), "connection changed during integrated acceptance");
             require(System.nanoTime() - startedNanos < TimeUnit.SECONDS.toNanos(150),
-                    "client timeout at " + PHASES[phase]);
+                    "client timeout at " + PHASES[phase] + (phase == 6 ? " step=" + uiStep : ""));
             if (client.getOverlay() != null) return;
             if (position == null && !findFixture(client)) return;
             SpeakerState state = ClientSpeakerRegistry.getState(KEY);
@@ -252,7 +254,7 @@ public final class IntegratedAudioClientProbe {
             screen = new SpeakerScreen(position); client.setScreen(screen);
             uiStep++; uiTicks = 0; return false;
         }
-        if (uiStep == 7) {
+        if (uiStep == 8) {
             SpeakerState state = ClientSpeakerRegistry.getState(KEY);
             if (!IntegratedAudioServerProbe.SETTINGS_NAME.equals(state.getNetworkName())) return false;
             screen = new SpeakerScreen(position); client.setScreen(screen);
@@ -279,20 +281,28 @@ public final class IntegratedAudioClientProbe {
         }
         if (uiStep == 6) {
             UIComponent input = keyed("settings.network_name");
-            UIComponent save = keyed("settings.save_network_name");
-            require(input != null && save != null, "real settings controls missing");
+            require(input instanceof TextField, "real settings text field missing");
             if (!reveal(input)) return false;
+            if (!readyToType(screen.uiRuntime().root(), (TextField) input)) return false;
             click(input, input.getX() + input.getWidth() / 2.0);
+            require(screen.uiRuntime().focus().focused() == input, "network name field did not receive focus");
             // The newly created fixture has an empty name, so no synthetic Signal.set is needed.
             require("".equals(((Signal<?>) field(screen, "networkName")).get()), "unexpected initial settings value");
             for (char letter : IntegratedAudioServerProbe.SETTINGS_NAME.toCharArray()) screen.charTyped(letter, 0);
             require(IntegratedAudioServerProbe.SETTINGS_NAME.equals(((Signal<?>) field(screen, "networkName")).get()),
                     "native keyboard input did not reach settings field");
+            uiStep++; return false;
+        }
+        if (uiStep == 7) {
+            // Focusing the field may scroll its container on the next layout.
+            UIComponent save = keyed("settings.save_network_name");
+            require(save instanceof ButtonWidget, "real save button missing");
+            if (!reveal(save) || !((ButtonWidget) save).isEnabled()) return false;
             click(save, save.getX() + save.getWidth() / 2.0);
             closeNative(client);
             uiStep++; return false;
         }
-        if (uiStep == 8) {
+        if (uiStep == 9) {
             require(IntegratedAudioServerProbe.SETTINGS_NAME.equals(((Signal<?>) field(screen, "networkName")).get()),
                     "server-backed settings did not survive close/reopen");
             navigate(client, 3);
@@ -325,6 +335,14 @@ public final class IntegratedAudioClientProbe {
 
     private static UIComponent keyed(String key) throws Exception {
         return (UIComponent) helper("keyed", new Class<?>[]{UIComponent.class, String.class}, screen.uiRuntime().root(), key);
+    }
+
+    static boolean readyToType(UIComponent root, TextField input) {
+        // Several client ticks can run between frames. OpenUI lays out the wrapper
+        // on input but synchronizes the native EditBox bounds only during render.
+        double x = input.getX() + input.getWidth() / 2.0;
+        double y = input.getY() + input.getHeight() / 2.0;
+        return root.hitTest((int) x, (int) y) == input && input.getEditBox().isMouseOver(x, y);
     }
 
     private static boolean reveal(UIComponent target) throws Exception {

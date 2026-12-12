@@ -78,7 +78,7 @@ class IntegratedAcceptanceTest(unittest.TestCase):
         directory=root/'fabric-1.16.5/run/integrated-acceptance/unique'
         command=probe.command(root,'fabric-1.16.5','runIntegratedAcceptance',directory)
         self.assertIn('--max-workers=2',command)
-        self.assertIn('-PintegratedRunDir='+str(directory),command)
+        self.assertIn('-PintegratedRunDir='+str(directory.resolve()),command)
         for forbidden in ('--server','--port','--accessToken','--disableMultiplayer'):
             self.assertNotIn(forbidden,command)
         for target,task,path in [('fabric-26.2','runIntegratedAcceptance',directory),('fabric-1.16.5','publish',directory),
