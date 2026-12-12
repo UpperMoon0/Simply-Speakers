@@ -41,6 +41,12 @@ class Requested1122RuntimeTest(unittest.TestCase):
             self.assertIn('server-ip=127.0.0.1', config)
             self.assertIn('server-port=25576', config)
             self.assertIn('max-players=1', config)
+            capture = module / 'run/legacy-runtime/client/screenshots/placed-speaker-1122.png'
+            capture.parent.mkdir()
+            capture.write_bytes(b'prior run')
+            native.prepare(module)
+            self.assertFalse(capture.exists())
+            self.assertEqual([p.read_bytes() for p in capture.parent.glob('placed-speaker-1122-*.png')], [b'prior run'])
     def test_run_tasks_and_heap_are_bounded(self):
         command = native.command(Path('/fixture'), 'runLegacyRuntimeClient', Path('/openui.jar'), Path('/packetweave.jar'))
         self.assertIn('--max-workers=2', command)
@@ -116,7 +122,8 @@ class Requested1122RuntimeTest(unittest.TestCase):
     def display_query_fixture(self, query_exit):
         # These executables only exercise shell supervision/argv. They do not
         # connect to a display or provide fabricated game acceptance evidence.
-        with tempfile.TemporaryDirectory() as directory:
+        # The worker's system temp directory may be mounted noexec.
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as directory:
             root = Path(directory)
             query = root / 'xrandr'
             query.write_text('#!/bin/sh\n[ "$1" = "--query" ] || exit 99\nprintf "%s" "$DISPLAY" > query-display\nexit ' + str(query_exit) + '\n')

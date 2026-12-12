@@ -50,6 +50,11 @@ def prepare(module: Path) -> None:
     eula = server / 'eula.txt'
     if not eula.is_file() or not any(line.strip().lower() == 'eula=true' for line in eula.read_text().splitlines()):
         raise RuntimeError(f'Minecraft EULA must already be accepted in {eula}; this harness will not accept it')
+    # Preserve previous screenshots outside the fixed capture path. The game
+    # still refuses a stale image and must produce a fresh capture every run.
+    previous = client / 'screenshots' / 'placed-speaker-1122.png'
+    if previous.is_file():
+        previous.rename(previous.with_name(f'placed-speaker-1122-{time.time_ns()}.png'))
     # A fresh uniquely named fixture world avoids stale emitter/catalog evidence.
     (server / 'server.properties').write_text(
         'online-mode=false\nserver-ip=127.0.0.1\nserver-port=25576\n'

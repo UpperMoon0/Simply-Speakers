@@ -170,6 +170,13 @@ artifacts { archives sourcesJar }
 tasks.withType(JavaExec).all {
     if(name.startsWith('runLegacyRuntime')) {
         maxHeapSize='768m'
+        def role = name == 'runLegacyRuntimeClient' ? 'client' : 'server'
+        def scratch = project.file("run/legacy-runtime/${role}/tmp")
+        systemProperty 'java.io.tmpdir', scratch.absolutePath
+        systemProperty 'jna.tmpdir', scratch.absolutePath
+        doFirst {
+            if (!scratch.isDirectory() && !scratch.mkdirs()) throw new GradleException("Cannot create "+scratch)
+        }
         jvmArgs '-XX:ActiveProcessorCount=2'
     }
 }
