@@ -290,6 +290,18 @@ FORGE_USERDEV_ENV = {"MOD_CLASSES", "target", "MC_VERSION", "MCP_VERSION", "MCP_
                      "FORGE_GROUP", "FORGE_VERSION", "assetIndex", "assetDirectory", "nativesDirectory"}
 
 
+
+def windows_java_args(argv, directory):
+    """Keep long native Minecraft classpaths out of the Windows command line (Java 9+)."""
+    path = directory / ".jvm-tmp" / "minecraft.args"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if any("\r" in arg or "\n" in arg for arg in argv):
+        raise RuntimeError("Unexpected newline in native launch plan")
+    quoted = ['"' + arg.replace("\\", "\\\\").replace('"', '\\"') + '"' for arg in argv[1:]]
+    path.write_text("\n".join(quoted) + "\n", encoding="utf-8")
+    return [argv[0], "@" + str(path.resolve())]
+
+
 def read_client_plan(path: Path, expected: Path) -> tuple[list[str], dict[str, str]]:
     # Null-delimited argv avoids shell parsing, even for paths containing spaces.
     fields = path.read_bytes().decode("utf-8").split("\0")
@@ -316,6 +328,8 @@ def read_client_plan(path: Path, expected: Path) -> tuple[list[str], dict[str, s
             raise RuntimeError("Invalid Forge userdev client environment")
     elif client_env.keys() - {"MOD_CLASSES"}:
         raise RuntimeError("Unexpected Forge userdev environment for another launcher")
+    if sys.platform == "win32":
+        argv = windows_java_args(argv, expected)
     return argv, client_env
 
 
@@ -328,14 +342,15 @@ def prepare_client_runtimes(root: Path, module: str, timeout: int) -> dict[str, 
     cmd += ["--init-script", str(init_script)]
     if "--no-parallel" not in cmd:
         cmd.append("--no-parallel")
-    if sys.platform != "linux" or os.environ.get("SPEAKER_ROLE") not in ("modern", "requested"):
+    hardware = sys.platform == "win32" and os.environ.get("CI_GRAPHICS_AGENT") == "1" and not module.endswith("1.16.5")
+    if (sys.platform != "linux" and not hardware) or os.environ.get("SPEAKER_ROLE") not in ("modern", "requested"):
         subprocess.run(cmd, cwd=root, check=True, timeout=timeout)
         return None
     # Two idle Gradle launchers and their daemons would exhaust the 512 PID
     # worker while the server, carrier and observer overlap. Resolve both game
     # JVMs here, then start them directly under the usual process supervision.
     with tempfile.TemporaryDirectory(prefix="speakers-clients-") as directory:
-        javac = Path(os.environ["JAVA_HOME"]) / "bin" / "javac"
+        javac = Path(os.environ["JAVA_HOME"]) / "bin" / ("javac.exe" if hardware else "javac")
         subprocess.run([str(javac), "--release", "8", "-d", directory,
                         str(root / "tools/LiveClientPlan.java")], cwd=root, check=True, timeout=timeout)
         subprocess.run(cmd + ["-PspeakersClientPlans=" + directory], cwd=root, check=True, timeout=timeout)
