@@ -30,7 +30,7 @@ Simply Speakers is a Minecraft mod that allows players to play custom audio file
 
 ## Supported Platforms
 
-Simply Speakers provides builds for **Fabric, Forge and NeoForge**. Choose a
+Simply Speakers provides ten configured builds for **Fabric, Forge and NeoForge**, including standalone legacy and modern ports. See the [native target guide](docs/requested-generations.md) for target-specific support and verification. Choose a
 file matching your Minecraft version and loader from the [release files](https://github.com/UpperMoon0/Simply-Speakers/releases) or your mod
 distribution's file filters. Optional integrations are available only on
 compatible builds, not on every loader.

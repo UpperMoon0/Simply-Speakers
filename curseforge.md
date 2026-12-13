@@ -7,6 +7,10 @@ Simply Speakers adds configurable speaker blocks that play your own MP3 and WAV 
 ## Features
 
 - **Speaker block:** Select audio, configure playback, and control a linked network from one main speaker.
+- **Portable speaker:** Carry spatial audio in your inventory; nearby players hear the moving source. See the [portable speaker guide](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/portable_speaker.md).
+- **Playlists and queue:** Create named playlists, repeat or shuffle, queue tracks, pause/resume, seek and play announcements.
+- **Ownership and access:** Restrict playback control to trusted players, owners or operators. Hearing remains range-based.
+- **Directional audio and listening preferences:** Adjust the sound cone, personal stereo playback, entry/exit fades and local cache budget. See the [listener settings guide](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/listener_audio.md).
 - **Proxy speakers:** Link multiple locations with the same Speaker ID and keep playback synchronized.
 - **MP3 and WAV support:** Upload local audio files directly through the speaker interface or install them manually in the world save.
 - **Per-speaker controls:** Configure volume, audible range, distance dropoff, and looping.
@@ -52,22 +56,26 @@ Audio files are stored in `simply_speakers_audios` inside the world's save direc
 {
   "your-uuid": {
     "uuid": "your-uuid",
-    "originalFilename": "your-song.mp3"
+    "originalFilename": "your-song.mp3",
+    "ownerUUID": "intended-player-uuid",
+    "durationSeconds": 120.0
   }
 }
 ```
+
+Use the actual owner UUID and audio duration (in seconds). See the [manual installation guide](https://github.com/UpperMoon0/Simply-Speakers#manual-installation) for the complete manifest instructions; prefer the in-game upload where possible.
 
 ## Supported Platforms
 
 Simply Speakers provides **Fabric, Forge and NeoForge** builds. Use the
 CurseForge file filters and loader metadata to choose a file for your
 Minecraft version and loader. Optional integrations such as Sable work
-only on compatible builds.
+only on compatible builds. See the [native target guide](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/requested-generations.md) for target-specific integration and verification limits.
 
 ## Required Dependencies
 
-- **Architectury API** matching your Minecraft version and loader
-- **OpenUI MC**, at the compatible version declared by the selected mod jar, required on clients and on Fabric servers when their metadata requires it
+- **Architectury API** matching your Minecraft version and loader, where required by the selected artifact (not the standalone legacy Forge build)
+- **OpenUI MC**, at the compatible version declared by the selected mod jar, required on clients, on the legacy standalone Forge build on both sides, and on Fabric servers when their metadata requires it
 - **PacketWeave**, at the compatible version declared by the selected mod jar, on **both client and server**
 - **Fabric API** on Fabric
 
@@ -79,7 +87,10 @@ only on compatible builds.
 - `maxUploadSize`: Maximum upload size in bytes
 - `debugLogging`: Enable verbose troubleshooting logs
 
-## Support
+## Documentation and support
+
+- [User guide and integration reference](https://github.com/UpperMoon0/Simply-Speakers#readme)
+- [Release changelogs](https://github.com/UpperMoon0/Simply-Speakers/tree/main/changelog)
 
 - [Join the Discord community](https://discord.gg/4vD9WuT2As)
 - [Report bugs on GitHub](https://github.com/UpperMoon0/Simply-Speakers/issues)
@@ -92,5 +103,4 @@ jars for your Minecraft version and loader. When media packet or receipt
 formats change, update clients and server together; mixed protocol
 generations may be incompatible. Existing libraries and completed audio
 caches remain usable unless the release notes state otherwise. Fabric
-server metadata may also require OpenUI; Forge and NeoForge generally
-require it only on clients.
+server metadata may also require OpenUI. Check the selected jar: legacy Forge requires OpenUI on both sides, whereas modern Forge and NeoForge generally require it only on clients.
