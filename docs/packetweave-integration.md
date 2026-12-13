@@ -55,6 +55,12 @@ writer, fixed session/owner/window limits, ordering/replay, existing-file safety
 disconnect, expiry and shutdown cleanup. These are JVM/disk regression tests,
 not multiplayer tick-time measurements.
 
+Before playback, both clients report that the world has loaded, the loading
+screen has closed and the audio context is available for 40 consecutive ticks.
+The server checks both connections before starting the transfer clock. The two
+clients use 480 × 270 windows with a four-chunk render distance so software
+rendering leaves CPU time for packet handling on a shared worker.
+
 The fixture serves an uncached 480,044-byte WAV to both real clients. It contains
 120 seconds of nonzero 2 kHz, mono 16-bit PCM, preserving seek and context-reload
 coverage while using only 118 receipt windows. At a conservative 100 ms per window,

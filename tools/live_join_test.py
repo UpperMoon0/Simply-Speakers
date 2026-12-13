@@ -257,6 +257,11 @@ def prepare_client(module_dir: Path, role: str = "client") -> None:
         "onboardAccessibility:false\n"
         "skipMultiplayerWarning:true\n"
         "pauseOnLostFocus:false\n"
+        # Both software-rendered clients share the worker with a dedicated
+        # server. Limit raster work without shortening the spatial test range.
+        "overrideWidth:480\n"
+        "overrideHeight:270\n"
+        "enableVsync:false\n"
         "renderDistance:4\n"
         "simulationDistance:5\n"
         "maxFps:30\n"

@@ -119,6 +119,8 @@ class LiveHarnessTest(unittest.TestCase):
             for role in ("client", "observer"):
                 options = module / "run" / "live-join" / role / "options.txt"
                 self.assertIn("pauseOnLostFocus:false", options.read_text())
+                for value in ("overrideWidth:480", "overrideHeight:270", "renderDistance:4", "enableVsync:false"):
+                    self.assertIn(value, options.read_text().splitlines())
                 self.assertIn("soundCategory_master:1.0", options.read_text())
                 self.assertIn("soundCategory_record:1.0", options.read_text())
                 self.assertTrue((options.parent / "tmp" / "lwjgl").is_dir())
