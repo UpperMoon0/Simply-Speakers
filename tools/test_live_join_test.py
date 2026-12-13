@@ -161,6 +161,33 @@ class LiveHarnessTest(unittest.TestCase):
             self.assertIn(":forge-1.20.1:runLiveJoinTestObserver",
                           live.client_command(Path("fixture"), "forge-1.20.1", observer=True))
 
+    def test_graphics_preflight_resolves_all_three_games_in_one_process(self):
+        from pathlib import Path
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp, patch.object(live.sys, "platform", "win32"), patch.dict(
+                live.os.environ, {"CI_GRAPHICS_AGENT": "1", "SPEAKER_ROLE": "modern", "JAVA_HOME": tmp}):
+            root = Path(tmp).resolve()
+            module = "fabric-1.20.1"
+            def resolve(cmd, **kwargs):
+                if "--init-script" not in cmd:
+                    return
+                for role in ("client", "observer", "server"):
+                    task = "runLiveJoinTest" + role.title()
+                    self.assertIn(f":{module}:{task}", cmd)
+                    plan = Path(cmd[-1].split("=", 1)[1]) / task
+                    fields = [str(root / module / "run/live-join" / role), "", live.sys.executable,
+                              "-Xms500m", "-Xmx8G", "-cp", "classes", "Game", "--role", role, ""]
+                    plan.write_bytes("\0".join(fields).encode())
+            with patch.object(live.subprocess, "run", side_effect=resolve) as run:
+                plans = live.prepare_client_runtimes(root, module, 30)
+            self.assertEqual(2, run.call_count)
+            for role in ("server", "client", "observer"):
+                argv, env = plans[role]
+                args = Path(argv[1][1:]).read_text().splitlines()
+                self.assertEqual(['"-Xms64m"', '"-Xmx576m"' if role == "server" else '"-Xmx768m"'],
+                                 [arg for arg in args if arg.startswith('"-Xm')])
+                self.assertEqual(f'"{role}"', args[-1])
+
     def test_both_client_runtime_graphs_share_one_gradle_invocation(self):
         from pathlib import Path
         for module in live.TARGETS:

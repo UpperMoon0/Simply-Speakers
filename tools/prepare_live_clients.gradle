@@ -7,7 +7,8 @@ def plans = gradle.startParameter.projectProperties['speakersClientPlans']
 // configured their run tasks but before task input snapshots are taken.
 gradle.taskGraph.whenReady { graph ->
     graph.allTasks.each { task ->
-        if (task.name in ['runLiveJoinTestClient', 'runLiveJoinTestObserver']) {
+        if (task.name in ['runLiveJoinTestClient', 'runLiveJoinTestObserver'] ||
+                (plans != null && task.name == 'runLiveJoinTestServer')) {
             if (plans == null) {
                 task.enabled = false
             } else {

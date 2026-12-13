@@ -329,6 +329,13 @@ def read_client_plan(path: Path, expected: Path) -> tuple[list[str], dict[str, s
     elif client_env.keys() - {"MOD_CLASSES"}:
         raise RuntimeError("Unexpected Forge userdev environment for another launcher")
     if sys.platform == "win32":
+        if os.environ.get("CI_GRAPHICS_AGENT") == "1":
+            # The Windows Job limit is shared by the server and both clients.
+            heap = {"server": 576, "client": 768, "observer": 768}[expected.name]
+            sizes = ("-Xms", "-Xmx", "-XX:InitialHeapSize=", "-XX:MaxHeapSize=",
+                     "-XX:ActiveProcessorCount=", "-XX:ReservedCodeCacheSize=")
+            argv[1:cp] = [a for a in argv[1:cp] if not a.startswith(sizes)] + [
+                "-Xms64m", f"-Xmx{heap}m", "-XX:ActiveProcessorCount=2", "-XX:ReservedCodeCacheSize=96m"]
         argv = windows_java_args(argv, expected)
     return argv, client_env
 
@@ -338,25 +345,28 @@ def prepare_client_runtimes(root: Path, module: str, timeout: int) -> dict[str, 
     # prepares both run directories without launching either client.
     init_script = root / "tools" / "prepare_live_clients.gradle"
     print(f"Preparing {module} carrier and observer runtime dependencies", flush=True)
-    cmd = command(root, f":{module}:runLiveJoinTestClient", f":{module}:runLiveJoinTestObserver")
+    direct_server = (sys.platform == "win32" and os.environ.get("CI_GRAPHICS_AGENT") == "1"
+                     and os.environ.get("SPEAKER_ROLE") in ("modern", "requested")
+                     and not module.endswith("1.16.5"))
+    roles = ("client", "observer", "server") if direct_server else ("client", "observer")
+    cmd = command(root, *(f":{module}:runLiveJoinTest{role.title()}" for role in roles))
     cmd += ["--init-script", str(init_script)]
     if "--no-parallel" not in cmd:
         cmd.append("--no-parallel")
-    hardware = sys.platform == "win32" and os.environ.get("CI_GRAPHICS_AGENT") == "1" and not module.endswith("1.16.5")
-    if (sys.platform != "linux" and not hardware) or os.environ.get("SPEAKER_ROLE") not in ("modern", "requested"):
+    if (sys.platform != "linux" and not direct_server) or os.environ.get("SPEAKER_ROLE") not in ("modern", "requested"):
         subprocess.run(cmd, cwd=root, check=True, timeout=timeout)
         return None
     # Two idle Gradle launchers and their daemons would exhaust the 512 PID
     # worker while the server, carrier and observer overlap. Resolve both game
     # JVMs here, then start them directly under the usual process supervision.
     with tempfile.TemporaryDirectory(prefix="speakers-clients-") as directory:
-        javac = Path(os.environ["JAVA_HOME"]) / "bin" / ("javac.exe" if hardware else "javac")
+        javac = Path(os.environ["JAVA_HOME"]) / "bin" / ("javac.exe" if direct_server else "javac")
         subprocess.run([str(javac), "--release", "8", "-d", directory,
                         str(root / "tools/LiveClientPlan.java")], cwd=root, check=True, timeout=timeout)
         subprocess.run(cmd + ["-PspeakersClientPlans=" + directory], cwd=root, check=True, timeout=timeout)
         return {role: read_client_plan(Path(directory) / ("runLiveJoinTest" + role.title()),
                                        root / module / "run/live-join" / role)
-                for role in ("client", "observer")}
+                for role in roles}
 
 
 def run_target(root: Path, target: str, timeout: int) -> None:
@@ -374,7 +384,11 @@ def run_target(root: Path, target: str, timeout: int) -> None:
         argv, client_env = plans[role]
         return popen(with_display(argv, observer=role == "observer"), root / module / "run/live-join" / role, client_env=client_env)
 
-    server = popen(command(root, f":{module}:runLiveJoinTestServer"), root)
+    if plans and "server" in plans:
+        server_argv, server_env = plans["server"]
+        server = popen(server_argv, root / module / "run/live-join/server", client_env=server_env)
+    else:
+        server = popen(command(root, f":{module}:runLiveJoinTestServer"), root)
     server_output = OutputPump(server, f"{target}/server")
     clients: list[subprocess.Popen[str]] = []
     try:
