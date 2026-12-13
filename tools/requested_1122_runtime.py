@@ -70,12 +70,15 @@ def command(root: Path, task: str, openui: Path, packetweave: Path) -> list[str]
     if task not in ('classes', 'runLegacyRuntimeServer', 'runLegacyRuntimeClient'):
         raise ValueError('Unsupported native acceptance task: ' + task)
     module = root / 'forge-1.12.2'
-    return ['bash', str(module / 'gradlew'), '--project-dir', str(module), task,
+    wrapper = [str(module / 'gradlew.bat')] if sys.platform == 'win32' else ['bash', str(module / 'gradlew')]
+    return [*wrapper, '--project-dir', str(module), task,
             '--no-daemon', '--no-parallel', '--console=plain', '--max-workers=2',
             '-Dorg.gradle.jvmargs=-Xmx256m -XX:ActiveProcessorCount=2',
             '-PopenuiJar=' + str(openui.resolve()), '-PpacketweaveJar=' + str(packetweave.resolve())]
 
 def client_command(root: Path, openui: Path, packetweave: Path) -> list[str]:
+    if sys.platform == "win32":
+        return command(root, 'runLegacyRuntimeClient', openui, packetweave)
     # LWJGL 2.9.4's XRandR.populate invokes the real `xrandr -q` executable.
     # An absent executable or parser failure clears its screen names, which
     # LinuxDisplay.getAvailableDisplayModes then indexes without a length guard.
@@ -106,7 +109,9 @@ def artifact(path: Path) -> dict[str, str]:
 def run_preparation(cmd: list[str], cwd: Path, timeout: float, label: str) -> None:
     """Bound each prerequisite graph and always retire its entire owned session."""
     if os.name == 'nt':
-        raise RuntimeError('Native 1.12 acceptance preparation requires POSIX process sessions')
+        if sys.platform != "win32":
+            raise RuntimeError("Expected a Windows job or POSIX session")
+        cmd = [sys.executable, str(ROOT / 'tools/windows_preparation.py'), *cmd]
     process = live.popen(cmd, cwd)
     pump = None
     try:
@@ -130,7 +135,7 @@ def run(args) -> None:
     module = ROOT / 'forge-1.12.2'
     dependencies = {'openui': artifact(args.openui_jar), 'packetweave': artifact(args.packetweave_jar)}
     if not os.environ.get('JAVA_HOME'): raise RuntimeError('Set JAVA_HOME to the genuine Java 8 game runtime')
-    java_version = subprocess.check_output([str(Path(os.environ['JAVA_HOME']) / 'bin/java'), '-version'], stderr=subprocess.STDOUT, text=True)
+    java_version = subprocess.check_output([str(Path(os.environ['JAVA_HOME']) / ('bin/java.exe' if os.name == 'nt' else 'bin/java')), '-version'], stderr=subprocess.STDOUT, text=True)
     if 'version "1.8.' not in java_version: raise RuntimeError('Native Forge 1.12 game runtime must be Java 8')
     client_launch = client_command(ROOT, args.openui_jar, args.packetweave_jar)
     prepare(module)

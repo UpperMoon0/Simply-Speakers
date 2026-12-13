@@ -33,7 +33,8 @@ def build(target, root=ROOT, openui_sha256=None, openui_receipt=None):
     if (not ui_jar.is_file() or ui_jar.is_symlink()
             or hashlib.sha256(ui_jar.read_bytes()).hexdigest() != openui_sha256):
         raise ValueError('Prebuilt OpenUI JAR differs from verified receipt')
-    subprocess.run(['bash', 'gradlew', *options, f'-PopenuiJar={ui_jar}'],
+    wrapper = [str(root / target / 'gradlew.bat')] if os.name == 'nt' else ['bash', 'gradlew']
+    subprocess.run([*wrapper, *options, f'-PopenuiJar={ui_jar}'],
         cwd=root / target, env=env, check=True)
     verify_jar(target)
 

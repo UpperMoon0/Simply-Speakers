@@ -95,16 +95,19 @@ class Requested1122RuntimeTest(unittest.TestCase):
     def test_nonzero_server_shutdown_rejects_pass(self):self.completion_fixture(server_exit=7)
     def test_late_fatal_log_after_all_markers_rejects_pass(self):self.completion_fixture(late_fatal=True)
 
+    @patch.object(native.sys, 'platform', 'linux')
     def test_missing_xrandr_is_rejected_even_with_existing_display(self):
         with patch.dict(os.environ, {'DISPLAY': ':fixture'}), patch.object(native.shutil, 'which', return_value=None):
             with self.assertRaisesRegex(RuntimeError, 'xrandr executable'):
                 native.client_command(Path('/fixture'), Path('/a'), Path('/b'))
 
+    @patch.object(native.sys, 'platform', 'linux')
     def test_missing_virtual_display_runner_is_rejected(self):
         with patch.dict(os.environ, {'DISPLAY': ''}), patch.object(native.shutil, 'which', side_effect=lambda name: '/usr/bin/xrandr' if name == 'xrandr' else None):
             with self.assertRaisesRegex(RuntimeError, 'xvfb-run is unavailable'):
                 native.client_command(Path('/fixture'), Path('/a'), Path('/b'))
 
+    @patch.object(native.sys, 'platform', 'linux')
     def test_display_query_is_inside_same_virtual_session_as_client(self):
         with patch.dict(os.environ, {'DISPLAY': ''}), patch.object(native.shutil, 'which', side_effect=lambda name: '/usr/bin/' + name):
             launch = native.client_command(Path('/fixture'), Path('/a'), Path('/b'))
@@ -113,6 +116,7 @@ class Requested1122RuntimeTest(unittest.TestCase):
         self.assertIn('exec "$@"', launch[4])
         self.assertEqual(native.command(Path('/fixture'), 'runLegacyRuntimeClient', Path('/a'), Path('/b')), launch[6:])
 
+    @patch.object(native.sys, 'platform', 'linux')
     def test_existing_display_is_preserved_without_second_xvfb(self):
         with patch.dict(os.environ, {'DISPLAY': ':fixture'}), patch.object(native.shutil, 'which', return_value='/usr/bin/xrandr') as which:
             launch = native.client_command(Path('/fixture'), Path('/a'), Path('/b'))
@@ -219,6 +223,14 @@ class Requested1122RuntimeTest(unittest.TestCase):
     def test_completed_preparation_cleans_outliving_child(self):
         self.run_process_cleanup_case(exit_parent=True)
 
+    def test_windows_gradle_uses_interactive_desktop(self):
+        with patch.object(native.sys, 'platform', 'win32'), patch.object(native.shutil, 'which') as which:
+            args=native.client_command(Path('/fixture'), Path('/a'), Path('/b'))
+            self.assertTrue(args[0].endswith('gradlew.bat'))
+            self.assertIn('runLegacyRuntimeClient',args)
+            which.assert_not_called()
+
+    @patch.object(native.sys, 'platform', 'unsupported')
     def test_unsupported_process_tree_backend_rejected_before_spawn(self):
         from unittest.mock import patch
         with patch.object(native.os, 'name', 'nt'), patch.object(native.live, 'popen') as popen:

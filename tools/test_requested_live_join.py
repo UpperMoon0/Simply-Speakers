@@ -1,3 +1,4 @@
+import os
 import unittest
 from pathlib import Path
 import requested_live_join as port
@@ -89,7 +90,7 @@ class RequestedLiveJoinTest(unittest.TestCase):
         root=Path('/fixture')
         for target in port.TARGETS:
             command=port.command(root,f':{target}:runLiveJoinTestClient')
-            self.assertIn(str(root/target/'gradlew'),command)
+            self.assertIn(str(root/target/('gradlew.bat' if os.name == 'nt' else 'gradlew')),command)
             self.assertIn('--max-workers=2',command)
             self.assertIn('-Dorg.gradle.jvmargs=-Xmx768m -XX:ActiveProcessorCount=2',command)
             self.assertTrue(any(arg.startswith('-PopenuiJar=') for arg in command))
@@ -102,7 +103,8 @@ class RequestedLiveJoinTest(unittest.TestCase):
         for target in port.TARGETS:
             paths = [f':{target}:runLiveJoinTest{role}' for role in ('Client', 'Observer')]
             cmd = port.command(Path('/fixture'), *paths)
-            self.assertEqual(cmd[4:6], ['runLiveJoinTestClient', 'runLiveJoinTestObserver'])
+            start=cmd.index('--project-dir')+2
+            self.assertEqual(cmd[start:start+2], ['runLiveJoinTestClient', 'runLiveJoinTestObserver'])
             self.assertEqual(1, sum(a.startswith('-PopenuiJar=') for a in cmd))
             with self.assertRaises(ValueError):
                 port.command(Path('/fixture'), paths[0], ':another:runLiveJoinTestObserver')

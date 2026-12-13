@@ -94,6 +94,11 @@ class IntegratedAcceptanceTest(unittest.TestCase):
         for failure in ('SIMPLYSPEAKERS_INTEGRATED_FAIL disabled control','SIMPLYSPEAKERS_VERIFY_FAIL fault'):
             with self.assertRaises(RuntimeError): probe.reject_failure('fixture/integrated',failure)
 
+    def test_windows_uses_the_interactive_agent_display(self):
+        with patch.object(probe.sys, 'platform', 'win32'), patch.dict(os.environ, {'DISPLAY': ''}):
+            self.assertEqual(['java'],probe.client_command(['java']))
+
+    @patch.object(probe.sys, 'platform', 'linux')
     def test_display_owner_is_shared_and_missing_display_fails_closed(self):
         with patch.dict(os.environ,{'DISPLAY':':fixture'}): self.assertEqual(['java'],probe.client_command(['java']))
         with patch.dict(os.environ,{'DISPLAY':''}),patch.object(probe.shutil,'which',return_value=None):

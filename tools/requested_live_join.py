@@ -63,7 +63,8 @@ def command(root,task,*additional_tasks):
             raise ValueError(f'Not a standalone port task: {path}')
         names.append(parts[1])
     module=root/target
-    return ['bash',str(module/'gradlew'),'--project-dir',str(module),*names,
+    wrapper = [str(module/'gradlew.bat')] if os.name == 'nt' else ['bash',str(module/'gradlew')]
+    return [*wrapper,'--project-dir',str(module),*names,
             '--no-daemon','--no-parallel','--console=plain','--max-workers=2',
             '-Dorg.gradle.jvmargs=-Xmx768m -XX:ActiveProcessorCount=2',*dependency_arguments(root,target)]
 

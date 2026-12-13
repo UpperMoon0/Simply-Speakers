@@ -81,13 +81,14 @@ def command(root,target,task,directory):
     if target not in TARGETS or task not in ('classes','runIntegratedAcceptance'): raise ValueError('Unsupported integrated target/task')
     base=(root/target/'run/integrated-acceptance').resolve(); directory=directory.resolve()
     if directory==base or base not in directory.parents: raise ValueError('Integrated directory escaped its isolated parent')
-    return ['bash',str(root/target/'gradlew'),'--project-dir',str(root/target),task,
+    wrapper = [str(root/target/'gradlew.bat')] if os.name == 'nt' else ['bash',str(root/target/'gradlew')]
+    return [*wrapper,'--project-dir',str(root/target),task,
             '--no-daemon','--no-parallel','--console=plain','--max-workers=2',
             '-Dorg.gradle.jvmargs=-Xmx512m -XX:ActiveProcessorCount=2',
             '-PintegratedRunDir='+str(directory),*dependency_arguments(root,target)]
 
 def client_command(cmd):
-    if os.environ.get('DISPLAY'): return cmd
+    if sys.platform == 'win32' or os.environ.get('DISPLAY'): return cmd
     xvfb=shutil.which('xvfb-run')
     if not xvfb: raise RuntimeError('No display available for ordinary Singleplayer menu')
     return [xvfb,'-a',*cmd]
