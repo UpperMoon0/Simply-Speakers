@@ -1,3 +1,6 @@
+// Git Bash functions are unavailable to Gradle Exec on Windows.
+def generatorPython = System.getProperty('os.name').startsWith('Windows') ? 'python.exe' : 'python3'
+
 // Full shared gameplay generated for Java8, with native1.16.5 lifecycle adapters.
 def shared=new Properties(); file('../gradle.properties').withInputStream { shared.load(it) }
 group=shared.getProperty('maven_group'); version=shared.getProperty('mod_version')
@@ -13,7 +16,7 @@ def generateLegacySources=tasks.register('generateLegacySources', Exec) {
     ['../shared/client-preview/src/main/java','../common/src/main/java','../common-1.20.1/src/main/java','../common-legacy/src/main/java','../common-1.16.5/src/main/java','../shared/runtime-verification/src/main/java','src/main/java'].each { inputs.dir it }
     inputs.files '../tools/legacy_speaker_sources.py','../tools/forge_1165_sources.py','../tools/forge_1165_types.json','../tools/java8_records.py'
     outputs.dir layout.buildDirectory.dir('generated/speakers')
-    commandLine 'python3',"../tools/${generator}",'--output',layout.buildDirectory.dir('generated/speakers').get().asFile
+    commandLine generatorPython,"../tools/${generator}",'--output',layout.buildDirectory.dir('generated/speakers').get().asFile
 }
 if(project.name.startsWith('forge'))sourceSets.main.java.setSrcDirs([generateLegacySources])
 else sourceSets.main.java.srcDir generateLegacySources
@@ -22,7 +25,7 @@ def generatePortResources=tasks.register('generatePortResources', Exec) {
     ['../common/src/main/resources','src/main/resources'].each { inputs.dir it }
     inputs.file '../tools/port_resources.py'
     outputs.dir layout.buildDirectory.dir('generated/portResources')
-    commandLine 'python3','../tools/port_resources.py','--version','1.16.5','--loader',project.name.split('-')[0],'--output',layout.buildDirectory.dir('generated/portResources').get().asFile
+    commandLine generatorPython,'../tools/port_resources.py','--version','1.16.5','--loader',project.name.split('-')[0],'--output',layout.buildDirectory.dir('generated/portResources').get().asFile
 }
 sourceSets.main.resources.setSrcDirs([generatePortResources])
 configurations { jabelAgent }
@@ -63,7 +66,7 @@ def generateLegacyTests=tasks.register('generateLegacyTests',Exec) {
     inputs.files '../shared/integration-tests/src/test/java/com/nstut/simplyspeakers/network/PortablePacketDedicatedSideLoadingTest.java','../shared/integration-tests/src/test/java/com/nstut/simplyspeakers/network/PlaybackWireContractTest.java'
     inputs.files '../tools/legacy_speaker_sources.py','../tools/forge_1165_sources.py','../tools/forge_1165_types.json','../tools/java8_records.py'
     outputs.dir layout.buildDirectory.dir('generated/tests')
-    commandLine 'python3',"../tools/${generator}",'--tests','--output',layout.buildDirectory.dir('generated/tests').get().asFile
+    commandLine generatorPython,"../tools/${generator}",'--tests','--output',layout.buildDirectory.dir('generated/tests').get().asFile
 }
 sourceSets.test.java.srcDir generateLegacyTests
 compileTestJava {

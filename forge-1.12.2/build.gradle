@@ -91,11 +91,14 @@ dependencies {
 }
 configurations.implementation.extendsFrom configurations.shade
 sourceSets.each { def directory=file("$buildDir/sourceSets/$it.name");it.output.resourcesDir=directory;it.java.outputDir=directory }
+// Git Bash functions are unavailable to Gradle Exec on Windows.
+def generatorPython = System.getProperty('os.name').startsWith('Windows') ? 'python.exe' : 'python3'
+
 task generateLegacySources(type:Exec) {
     ['../shared/client-preview/src/main/java','../common/src/main/java','../common-1.20.1/src/main/java','../common-legacy/src/main/java','../shared/runtime-verification/src/main/java','src/main/java'].each { inputs.dir it }
     inputs.files '../tools/forge_1122_sources.py','../tools/legacy_speaker_sources.py','../tools/java8_records.py','../gradle.properties'
     outputs.dir "$buildDir/generated/simplyspeakers"
-    commandLine 'python3','../tools/forge_1122_sources.py','--output',"$buildDir/generated/simplyspeakers"
+    commandLine generatorPython,'../tools/forge_1122_sources.py','--output',"$buildDir/generated/simplyspeakers"
 }
 sourceSets.main.java.setSrcDirs(["$buildDir/generated/simplyspeakers"])
 task compileLegacyJava(type:Exec) {
@@ -120,7 +123,7 @@ task generateLegacyTests(type:Exec) {
     inputs.files '../tools/forge_1122_sources.py','../tools/legacy_speaker_sources.py','../tools/java8_records.py'
     inputs.files '../shared/integration-tests/src/test/java/com/nstut/simplyspeakers/network/PortablePacketDedicatedSideLoadingTest.java','../shared/integration-tests/src/test/java/com/nstut/simplyspeakers/network/PlaybackWireContractTest.java'
     outputs.dir "$buildDir/generated/tests"
-    commandLine 'python3','../tools/forge_1122_sources.py','--tests','--output',"$buildDir/generated/tests"
+    commandLine generatorPython,'../tools/forge_1122_sources.py','--tests','--output',"$buildDir/generated/tests"
 }
 sourceSets.test.java.setSrcDirs(["$buildDir/generated/tests"])
 sourceSets.test.resources.srcDir '../common/src/test/resources'
@@ -154,7 +157,7 @@ test {
 task generateLegacyResources(type:Exec) {
     inputs.dir '../common/src/main/resources';inputs.files '../tools/forge_1122_sources.py','../tools/port_resources.py'
     outputs.dir "$buildDir/generated/resources"
-    commandLine 'python3','../tools/forge_1122_sources.py','--resources',"$buildDir/generated/resources"
+    commandLine generatorPython,'../tools/forge_1122_sources.py','--resources',"$buildDir/generated/resources"
 }
 processResources { dependsOn generateLegacyResources;from "$buildDir/generated/resources";inputs.property 'version',project.version;inputs.property 'openuiMin',rootProperties.getProperty('openui_version');inputs.property 'packetweaveMin',rootProperties.getProperty('packetweave_version');filesMatching('mcmod.info') { expand version:project.version,openuiMin:rootProperties.getProperty('openui_version'),packetweaveMin:rootProperties.getProperty('packetweave_version') } }
 jar {

@@ -1,3 +1,6 @@
+// Git Bash functions are unavailable to Gradle Exec on Windows.
+def generatorPython = System.getProperty('os.name').startsWith('Windows') ? 'python.exe' : 'python3'
+
 // Shared setup for isolated requested-generation builds. Never configures old Loom targets.
 def shared = new Properties()
 file('../gradle.properties').withInputStream { shared.load(it) }
@@ -19,7 +22,7 @@ def generateModernSources=tasks.register('generateModernSources',Exec) {
     ['../neoforge-26.1.2/src/main/java','../shared/minecraft-1.21plus/src/main/java','../shared/runtime-verification/src/main/java'].each { inputs.dir it }
     inputs.file '../tools/modern_speaker_sources.py'
     outputs.dir layout.buildDirectory.dir('generated/modernSpeakers')
-    commandLine 'python3','../tools/modern_speaker_sources.py','--output',layout.buildDirectory.dir('generated/modernSpeakers').get().asFile
+    commandLine generatorPython,'../tools/modern_speaker_sources.py','--output',layout.buildDirectory.dir('generated/modernSpeakers').get().asFile
 }
 sourceSets.main.java.srcDir generateModernSources
 sourcesJar { dependsOn generateModernSources }
@@ -65,7 +68,7 @@ def generatePortResources=tasks.register('generatePortResources', Exec) {
     inputs.dir 'src/main/resources'
     inputs.file '../tools/port_resources.py'
     outputs.dir layout.buildDirectory.dir('generated/portResources')
-    commandLine 'python3','../tools/port_resources.py','--version','26.2','--loader',loaderName,'--output',layout.buildDirectory.dir('generated/portResources').get().asFile
+    commandLine generatorPython,'../tools/port_resources.py','--version','26.2','--loader',loaderName,'--output',layout.buildDirectory.dir('generated/portResources').get().asFile
 }
 sourceSets.main.resources.setSrcDirs([generatePortResources])
 // Java 25 discourages dynamic self-attachment; use Mockito's explicit test-only agent.
