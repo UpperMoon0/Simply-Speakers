@@ -36,7 +36,8 @@ class CiWorkflowTest(unittest.TestCase):
         validate_jenkins(source)
         self.assertIn("load 'control/jenkins/migration/simply-speakers/matrix.groovy'", source)
         self.assertIn("git merge-base --is-ancestor HEAD refs/remotes/origin/main", source)
-        for changed in (re.sub(r"[a-f0-9]{40}", "main", source),
+        for changed in (source.replace("timeout(time: 48,", "timeout(time: 480,"),
+                        re.sub(r"[a-f0-9]{40}", "main", source),
                         source.replace("control/jenkins", "candidate/jenkins"),
                         source.replace("readonly-central-ci-library", "other-credentials")):
             with self.assertRaisesRegex(ValueError, "central Jenkins"):

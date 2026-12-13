@@ -74,7 +74,7 @@ def validate_jenkins(source):
     # the canonical job guard, read-only checkout or matrix entry point.
     template, pins = re.subn(r"(?m)^                    String revision = '[0-9a-f]{40}'$",
                              "                    String revision = 'CONTROL_PIN'", source)
-    if pins != 1 or hashlib.sha256(template.encode()).hexdigest() != "dff7ef69d16f84fbd8838ad63b2a3826c3b9500d3fd5f19f3a909d5a6fc28dd0":
+    if pins != 1 or hashlib.sha256(template.encode()).hexdigest() != "184c46af4867cd11547f80944e60a1801a91bd49a4207d1a2a11c03113bca7a1":
         raise ValueError("CI must delegate to the pinned central Jenkins matrix")
 
 

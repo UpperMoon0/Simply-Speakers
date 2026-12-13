@@ -6,7 +6,7 @@ pipeline {
         timestamps()
         skipDefaultCheckout(true)
         disableConcurrentBuilds(abortPrevious: true)
-        timeout(time: 8, unit: 'HOURS')
+        timeout(time: 48, unit: 'HOURS')
         buildDiscarder(logRotator(numToKeepStr: '30', artifactNumToKeepStr: '15'))
     }
     stages {
@@ -19,7 +19,7 @@ pipeline {
                         env.JOB_NAME != 'UpperMoon0-main/Simply-Speakers/main') {
                         error('Only host-managed canonical main is permitted')
                     }
-                    String revision = 'c6ac6ceaf619eb33276b6489f3b3e2bada96ea13'
+                    String revision = 'ba8a2bf2deab9cd7745cd54d1ff8c74109593ef5'
                     dir('control') {
                         checkout([$class: 'GitSCM', branches: [[name: revision]],
                             userRemoteConfigs: [[url: 'ssh://git@ssh.github.com:443/UpperMoon0/NsTut-CICD.git',
