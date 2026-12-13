@@ -78,6 +78,13 @@ class IntegratedAudioProbeContractTest(unittest.TestCase):
                          "paused playback resurrected", "audibleOutputVerified=false"):
             self.assertIn(required, CLIENT)
 
+    def test_only_completed_phases_refresh_the_phase_clock(self):
+        for source, budget in ((CLIENT, "150 : 60"), (SERVER, "180 : 75")):
+            self.assertIn("phase++; phaseStartedNanos = System.nanoTime();", source)
+            self.assertEqual(source.count("phaseStartedNanos = System.nanoTime();"), 2)
+            self.assertIn("TimeUnit.SECONDS.toNanos(phase == 0 ? " + budget + ")", source)
+        self.assertIn("reloadStartedNanos < TimeUnit.SECONDS.toNanos(30)", CLIENT)
+
     def test_resize_waits_for_window_and_screen_before_interacting(self):
         for step, size in ((1, "854, 640"), (5, "640, 480")):
             guard = f"if (uiStep == {step} && !viewportReady(client, {size})) return false;"

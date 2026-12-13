@@ -26,7 +26,7 @@ final class LivePlaybackClientProbe {
         if (!LivePlaybackServerProbe.enabled()) return;
         // Server join precedes terrain loading. Keep that one-time cost outside
         // the measured uncached transfer, including on the slower of the two peers.
-        if (client.getConnection() == null || client.player == null || client.level == null) return;
+        if (client == null || client.getConnection() == null || client.player == null || client.level == null) return;
         if (readyConnection != client.getConnection()) {
             if (client.screen != null || client.getOverlay() != null || !ClientAudioPlayer.contextAvailable()) {
                 worldTicks = 0;

@@ -46,7 +46,7 @@ public final class IntegratedAudioClientProbe {
     private static BlockPos position;
     private static String audioId;
     private static int phase, phaseTicks, progressTicks, reloadTicks, warmupTicks;
-    private static long startedNanos, reloadStartedNanos, reloadOldEpoch, reloadOldContext;
+    private static long phaseStartedNanos, reloadStartedNanos, reloadOldEpoch, reloadOldContext;
     private static float firstSampleOffset, reloadOldOffset;
     private static boolean sent, reloadStarted, reloadPassed, finished;
     private static java.util.concurrent.CompletableFuture<Void> reloadFuture;
@@ -72,10 +72,10 @@ public final class IntegratedAudioClientProbe {
             if (connection == null) {
                 require("1.8".equals(System.getProperty("java.specification.version")), "native acceptance must run on Java 8");
                 System.out.println("SIMPLYSPEAKERS_INTEGRATED_RUNTIME_PASS javaMajor=8");
-                connection = client.getConnection(); startedNanos = System.nanoTime();
+                connection = client.getConnection(); phaseStartedNanos = System.nanoTime();
             }
             require(connection == client.getConnection(), "connection changed during integrated acceptance");
-            require(System.nanoTime() - startedNanos < TimeUnit.SECONDS.toNanos(150),
+            require(System.nanoTime() - phaseStartedNanos < TimeUnit.SECONDS.toNanos(phase == 0 ? 150 : 60),
                     "client timeout at " + PHASES[phase] + (phase == 6 ? " step=" + uiStep : ""));
             if (client.getOverlay() != null) return;
             if (position == null && !findFixture(client)) return;
@@ -236,7 +236,7 @@ public final class IntegratedAudioClientProbe {
     private static void acknowledge(Minecraft client) {
         client.getConnection().send(new ServerboundChatPacket("/" + IntegratedAudioServerProbe.COMMAND
                 + " " + PHASES[phase] + " " + audioId));
-        phase++; phaseTicks = 0; sent = false; progressResource = null; progressTicks = 0;
+        phase++; phaseStartedNanos = System.nanoTime(); phaseTicks = 0; sent = false; progressResource = null; progressTicks = 0;
         reloadStarted = false; reloadPassed = false; reloadTicks = 0; warmupTicks = 0;
         if (phase == PHASES.length) {
             finished = true;
