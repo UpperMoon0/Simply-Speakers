@@ -449,6 +449,12 @@ class PacedFixtureContractTest(unittest.TestCase):
         self.assertLess(start, client.index("++ticks > 2400"))
         self.assertIn("boolean fixtureStarted() { return requested != 0; }", download)
         self.assertIn("carrierCandidate == null || observerCandidate == null", playback)
+        for guard in ("client.screen != null", "client.getOverlay() != null", "!ClientAudioPlayer.contextAvailable()"):
+            self.assertLess(client.index(guard), client.index('sendCommand("simplyspeakers_verify_ready")'))
+        self.assertLess(client.index('sendCommand("simplyspeakers_verify_ready")'), start)
+        self.assertLess(playback.index("carrierCandidate != readyCarrier || observerCandidate != readyObserver"),
+                        playback.index("initialDownloadDeadline = System.nanoTime()"))
+        self.assertIn("server.getPlayerList().getPlayer(sender.getUUID()) == sender", playback)
         upload_server = (probes/'testing/LiveUploadServerProbe.java').read_text(encoding='utf-8')
         self.assertIn('WaveFixture.liveTransferTone()', playback)
         self.assertIn('WaveFixture.liveTransferTone()', upload)

@@ -37,6 +37,7 @@ public final class LivePlaybackServerProbe {
     private static MinecraftServer currentServer;
     private static ServerLevel level;
     private static ServerPlayer player, observer;
+    private static ServerPlayer readyCarrier, readyObserver;
     private static SpeakerBlockEntity first, second;
     private static String key;
     private static AudioFileMetadata audio;
@@ -57,6 +58,18 @@ public final class LivePlaybackServerProbe {
             currentServer = server; player = null; observer = null; first = null; portable = null;
             phase = 0; reloadCase = 0; observerPhase = 0; portableStage = 0; ticks = 0; joinedTicks = 0; done = false;
             acknowledgements.clear(); initialDownloads.clear(); initialStartedPending = false; initialDownloadDeadline = 0;
+            readyCarrier = readyObserver = null;
+            server.getCommands().getDispatcher().register(Commands.literal("simplyspeakers_verify_ready")
+                    .executes(ctx -> {
+                        var sender = ctx.getSource().getPlayer();
+                        require(sender != null && server.getPlayerList().getPlayer(sender.getUUID()) == sender,
+                                "stale playback readiness");
+                        if (sender == participant(server, "SSCarrier")) readyCarrier = sender;
+                        else if (sender == participant(server, "SSObserver")) readyObserver = sender;
+                        else fail("unexpected readiness sender");
+                        System.out.println("SIMPLYSPEAKERS_WORLD_READY " + sender.getName().getString());
+                        return 1;
+                    }));
             server.getCommands().getDispatcher().register(Commands.literal("simplyspeakers_verify_download")
                     .then(Commands.argument("audio", StringArgumentType.word()).executes(ctx -> {
                         acknowledgeInitialDownload(ctx.getSource().getPlayer(), StringArgumentType.getString(ctx, "audio"));
@@ -95,6 +108,7 @@ public final class LivePlaybackServerProbe {
         }
         ServerPlayer carrierCandidate = participant(server, "SSCarrier"), observerCandidate = participant(server, "SSObserver");
         if (carrierCandidate == null || observerCandidate == null) return;
+        if (carrierCandidate != readyCarrier || observerCandidate != readyObserver) return;
         if (++joinedTicks < 20) return;
         player = carrierCandidate; observer = observerCandidate;
         require(!player.getUUID().equals(observer.getUUID()), "carrier and observer are not distinct players");

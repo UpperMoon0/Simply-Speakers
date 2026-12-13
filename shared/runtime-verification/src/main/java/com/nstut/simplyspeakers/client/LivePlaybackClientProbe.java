@@ -12,6 +12,8 @@ final class LivePlaybackClientProbe {
     private static final String[] OBSERVER_PHASES = {"observer_started", "observer_farther", "observer_out_of_range",
             "observer_reentered", "observer_paused", "observer_resumed", "observer_stopped", "observer_restarted", "observer_removed"};
     private static int phase, ticks, observerPhase, observerStableTicks;
+    private static Object readyConnection;
+    private static int worldTicks;
     private static float observerInitialGain, observerInitialOffset;
     private static int settingIndex;
     private static boolean settingSent;
@@ -22,8 +24,18 @@ final class LivePlaybackClientProbe {
     static void tick(Minecraft client) {
         if (Boolean.getBoolean("simplyspeakers.zonePreviewTest")) { verifyZonePreview(client); return; }
         if (!LivePlaybackServerProbe.enabled()) return;
-        // A peer may still be loading assets. The harness bounds startup and
-        // the server bounds both downloads from the moment it starts playback.
+        // Server join precedes terrain loading. Keep that one-time cost outside
+        // the measured uncached transfer, including on the slower of the two peers.
+        if (client.getConnection() == null || client.player == null || client.level == null) return;
+        if (readyConnection != client.getConnection()) {
+            if (client.screen != null || client.getOverlay() != null || !ClientAudioPlayer.contextAvailable()) {
+                worldTicks = 0;
+                return;
+            }
+            if (++worldTicks < 40) return;
+            readyConnection = client.getConnection();
+            client.getConnection().sendCommand("simplyspeakers_verify_ready");
+        }
         if (!LiveDownloadClientProbe.fixtureStarted()) return;
         LiveUploadClientProbe.tick(client);
         LiveDownloadClientProbe.tick();
