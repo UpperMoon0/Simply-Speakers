@@ -188,6 +188,23 @@ class LiveHarnessTest(unittest.TestCase):
                                  [arg for arg in args if arg.startswith('"-Xm')])
                 self.assertEqual(f'"{role}"', args[-1])
 
+    def test_verified_larger_graphics_budget_increases_all_three_game_heaps(self):
+        from pathlib import Path
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp, patch.object(live.sys, "platform", "win32"), patch.dict(
+                live.os.environ, {"CI_GRAPHICS_AGENT": "1", "CI_GRAPHICS_BUDGET_MIB": "5632"}):
+            root = Path(tmp).resolve()
+            for role in ("server", "client", "observer"):
+                directory = root / role
+                path = root / "plan"
+                path.write_bytes("\0".join([str(directory), "", live.sys.executable,
+                                    "-Xms500m", "-Xmx8G", "-cp", "classes", "Game", role, ""]).encode())
+                argv, _ = live.read_client_plan(path, directory)
+                args = Path(argv[1][1:]).read_text().splitlines()
+                self.assertEqual(['"-Xms64m"', '"-Xmx1024m"'], [a for a in args if a.startswith('"-Xm')])
+                with patch.dict(live.os.environ, {"CI_GRAPHICS_BUDGET_MIB": "8192"}), self.assertRaisesRegex(RuntimeError, "Unreviewed"):
+                    live.read_client_plan(path, directory)
+
     def test_both_client_runtime_graphs_share_one_gradle_invocation(self):
         from pathlib import Path
         for module in live.TARGETS:

@@ -331,7 +331,12 @@ def read_client_plan(path: Path, expected: Path) -> tuple[list[str], dict[str, s
     if sys.platform == "win32":
         if os.environ.get("CI_GRAPHICS_AGENT") == "1":
             # The Windows Job limit is shared by the server and both clients.
-            heap = {"server": 576, "client": 768, "observer": 768}[expected.name]
+            budget = os.environ.get("CI_GRAPHICS_BUDGET_MIB") or "4096"
+            heaps = {"4096": {"server": 576, "client": 768, "observer": 768},
+                     "5632": {"server": 1024, "client": 1024, "observer": 1024}}
+            if budget not in heaps:
+                raise RuntimeError("Unreviewed graphics Job Object budget")
+            heap = heaps[budget][expected.name]
             sizes = ("-Xms", "-Xmx", "-XX:InitialHeapSize=", "-XX:MaxHeapSize=",
                      "-XX:ActiveProcessorCount=", "-XX:ReservedCodeCacheSize=")
             argv[1:cp] = [a for a in argv[1:cp] if not a.startswith(sizes)] + [
