@@ -332,8 +332,10 @@ def read_client_plan(path: Path, expected: Path) -> tuple[list[str], dict[str, s
         if os.environ.get("CI_GRAPHICS_AGENT") == "1":
             # The Windows Job limit is shared by the server and both clients.
             budget = os.environ.get("CI_GRAPHICS_BUDGET_MIB") or "4096"
+            # The 6 GiB envelope adds native headroom without larger Java heaps.
             heaps = {"4096": {"server": 576, "client": 768, "observer": 768},
-                     "5632": {"server": 1024, "client": 1024, "observer": 1024}}
+                     "5632": {"server": 1024, "client": 1024, "observer": 1024},
+                     "6144": {"server": 1024, "client": 1024, "observer": 1024}}
             if budget not in heaps:
                 raise RuntimeError("Unreviewed graphics Job Object budget")
             heap = heaps[budget][expected.name]

@@ -188,22 +188,28 @@ class LiveHarnessTest(unittest.TestCase):
                                  [arg for arg in args if arg.startswith('"-Xm')])
                 self.assertEqual(f'"{role}"', args[-1])
 
-    def test_verified_larger_graphics_budget_increases_all_three_game_heaps(self):
+    def test_reviewed_larger_budgets_keep_all_three_game_heaps_bounded(self):
         from pathlib import Path
         import tempfile
         with tempfile.TemporaryDirectory() as tmp, patch.object(live.sys, "platform", "win32"), patch.dict(
-                live.os.environ, {"CI_GRAPHICS_AGENT": "1", "CI_GRAPHICS_BUDGET_MIB": "5632"}):
+                live.os.environ, {"CI_GRAPHICS_AGENT": "1"}):
             root = Path(tmp).resolve()
             for role in ("server", "client", "observer"):
                 directory = root / role
                 path = root / "plan"
                 path.write_bytes("\0".join([str(directory), "", live.sys.executable,
                                     "-Xms500m", "-Xmx8G", "-cp", "classes", "Game", role, ""]).encode())
-                argv, _ = live.read_client_plan(path, directory)
-                args = Path(argv[1][1:]).read_text().splitlines()
-                self.assertEqual(['"-Xms64m"', '"-Xmx1024m"'], [a for a in args if a.startswith('"-Xm')])
-                with patch.dict(live.os.environ, {"CI_GRAPHICS_BUDGET_MIB": "8192"}), self.assertRaisesRegex(RuntimeError, "Unreviewed"):
-                    live.read_client_plan(path, directory)
+                for budget in ("5632", "6144"):
+                    with self.subTest(role=role, budget=budget), patch.dict(
+                            live.os.environ, {"CI_GRAPHICS_BUDGET_MIB": budget}):
+                        argv, _ = live.read_client_plan(path, directory)
+                        args = Path(argv[1][1:]).read_text().splitlines()
+                        self.assertEqual(['"-Xms64m"', '"-Xmx1024m"'],
+                                         [a for a in args if a.startswith('"-Xm')])
+                for budget in ("6143", "6145", "8192", "invalid"):
+                    with self.subTest(role=role, budget=budget), patch.dict(
+                            live.os.environ, {"CI_GRAPHICS_BUDGET_MIB": budget}), self.assertRaisesRegex(RuntimeError, "Unreviewed"):
+                        live.read_client_plan(path, directory)
 
     def test_both_client_runtime_graphs_share_one_gradle_invocation(self):
         from pathlib import Path
