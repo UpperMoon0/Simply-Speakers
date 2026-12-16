@@ -13,6 +13,15 @@ class PlaybackWireContractTest {
     private Object mediaField(Object packet, String name) throws Exception {
         var field = packet.getClass().getDeclaredField(name); field.setAccessible(true); return field.get(packet);
     }
+    @Test void terminalDownloadDenialRoundTripsSeparatelyFromBusy() throws Exception {
+        var id = java.util.UUID.randomUUID();
+        var decoded = roundTrip(new SendAudioFilePacketS2C("track", id,
+                SendAudioFilePacketS2C.UNAVAILABLE, new byte[0], true));
+        assertEquals(id, mediaField(decoded, "transferId"));
+        assertEquals(-2, mediaField(decoded, "index"));
+        assertNotEquals(SendAudioFilePacketS2C.BUSY, mediaField(decoded, "index"));
+    }
+
     @Test void acknowledgedDownloadsPreserveRequestIdentityAndRejectOversizedChunks() throws Exception {
         var request = java.util.UUID.randomUUID();
         byte[] bytes = new byte[com.nstut.packetweave.api.OutboundTransfers.CHUNK_BYTES];

@@ -7,6 +7,10 @@ import net.minecraft.network.FriendlyByteBuf;
 import java.util.function.Supplier;
 
 public class SendAudioFilePacketS2C {
+    // Empty chunks with negative indices carry a result for this transfer ID.
+    public static final int BUSY = -1;
+    public static final int UNAVAILABLE = -2;
+
     private final String audioId;
     private final java.util.UUID transferId;
     private final int index;

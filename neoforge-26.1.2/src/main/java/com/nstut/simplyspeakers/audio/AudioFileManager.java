@@ -473,15 +473,20 @@ public class AudioFileManager {
     }
 
     public void sendAudioFile(ServerPlayer player, String audioId, UUID transferId) {
+        MinecraftServer server = player.level().getServer();
+        if (server == null || stopped || server.getPlayerList().getPlayer(player.getUUID()) != player) return;
         AudioFileMetadata metadata = manifest.get(audioId);
         String playerId = player.getUUID().toString();
         Long grantExpiry = playbackGrants.get(playerId + ":" + audioId);
-        if (metadata == null || (!AudioOwnership.isOwnedBy(metadata.getOwnerUUID(), playerId)
-                && (grantExpiry == null || grantExpiry < System.currentTimeMillis()))) return;
-        MinecraftServer server = player.level().getServer();
-        if (server == null || stopped) return;
-        Path path = getAudioFilePath(audioId);
-        if (path == null) return;
+        boolean allowed = metadata != null && (AudioOwnership.isOwnedBy(metadata.getOwnerUUID(), playerId)
+                || (grantExpiry != null && grantExpiry > System.currentTimeMillis()));
+        Path path = allowed ? getAudioFilePath(audioId) : null;
+        if (path == null) {
+            // Missing and unauthorized files give the same terminal response.
+            NetworkManager.sendToPlayer(player, new SendAudioFilePacketS2C(
+                    audioId, transferId, SendAudioFilePacketS2C.UNAVAILABLE, new byte[0], true));
+            return;
+        }
         boolean admitted = com.nstut.packetweave.api.OutboundTransfers.shared().start(player, transferId, path,
                 Config.MAX_FILE_SIZE, server::execute, (index, total, chunk) -> {
                     if (stopped || server.getPlayerList().getPlayer(player.getUUID()) != player)
@@ -491,10 +496,10 @@ public class AudioFileManager {
                 }, failure -> {
                     if (failure != null) server.execute(() -> {
                         if (server.getPlayerList().getPlayer(player.getUUID()) == player)
-                            NetworkManager.sendToPlayer(player, new SendAudioFilePacketS2C(audioId, transferId, -1, new byte[0], true));
+                            NetworkManager.sendToPlayer(player, new SendAudioFilePacketS2C(audioId, transferId, SendAudioFilePacketS2C.BUSY, new byte[0], true));
                     });
                 });
-        if (!admitted) NetworkManager.sendToPlayer(player, new SendAudioFilePacketS2C(audioId, transferId, -1, new byte[0], true));
+        if (!admitted) NetworkManager.sendToPlayer(player, new SendAudioFilePacketS2C(audioId, transferId, SendAudioFilePacketS2C.BUSY, new byte[0], true));
     }
 
     public void grantPlaybackDownload(ServerPlayer player, String audioId) {
@@ -503,7 +508,9 @@ public class AudioFileManager {
             nextPlaybackGrantCleanupTime = now + 60_000L;
             playbackGrants.entrySet().removeIf(entry -> entry.getValue() < now);
         }
-        playbackGrants.put(player.getUUID() + ":" + audioId, now + 120_000L);
+        String key = player.getUUID() + ":" + audioId;
+        Long expiry = playbackGrants.get(key);
+        if (expiry == null || expiry - now <= 60_000L) playbackGrants.put(key, now + 120_000L);
     }
 
     /**

@@ -13,6 +13,68 @@ import static org.mockito.Mockito.*;
 /** Actual native receive path: wrong generation, background writes and invalid indices. */
 class AudioDownloadTransferTest {
     private Field field(Class<?> type,String name) throws Exception { Field f=type.getDeclaredField(name);f.setAccessible(true);return f; }
+    @Test @SuppressWarnings("unchecked")
+    void discardedAndFailedQueuedRetriesDoNotBlockReplay() throws Exception {
+        Class<?> player = ClientAudioPlayer.class;
+        var queue = (BoundedAudioDownloadQueue) field(player, "deferredDownloads").get(null);
+        var retries = (Map<String,Integer>) field(player, "busyRetryCounts").get(null);
+        var pending = (Map<String,List<?>>) field(player, "pendingPlays").get(null);
+        var drain = player.getDeclaredMethod("drainDownloads");
+        drain.setAccessible(true);
+        var request = player.getDeclaredMethod("requestFileFromServer", String.class, String.class);
+        request.setAccessible(true);
+        String audio = UUID.randomUUID().toString();
+        try (var mc = mockStatic(Minecraft.class)) {
+            Minecraft client = mock(Minecraft.class);
+            mc.when(Minecraft::getInstance).thenReturn(client);
+            retries.put(audio, 1);
+            assertTrue(queue.offer(audio, "stopped.wav"));
+            drain.invoke(null); // Playback stopped while this retry was queued.
+            assertFalse(retries.containsKey(audio));
+            assertFalse(queue.contains(audio));
+
+            // Invalid metadata makes construction fail before any network call.
+            pending.put(audio, List.of(new Object()));
+            request.invoke(null, audio, "invalid.txt");
+            assertFalse(pending.containsKey(audio), "Replay must reach download admission");
+            retries.put(audio, 2);
+            pending.put(audio, List.of(new Object()));
+            assertTrue(queue.offer(audio, "invalid.txt"));
+            drain.invoke(null);
+            assertFalse(retries.containsKey(audio));
+            assertFalse(pending.containsKey(audio));
+        } finally {
+            pending.remove(audio);
+            retries.remove(audio);
+            queue.clear();
+        }
+    }
+
+    @Test @SuppressWarnings("unchecked")
+    void unavailableResponseIsTerminalOnlyForTheMatchingTransfer() throws Exception {
+        try (var mc = mockStatic(Minecraft.class)) {
+            Minecraft client = mock(Minecraft.class);
+            mc.when(Minecraft::getInstance).thenReturn(client);
+            Class<?> type = Class.forName(ClientAudioPlayer.class.getName() + "$DownloadProcess");
+            var ctor = type.getDeclaredConstructor(String.class, String.class);
+            ctor.setAccessible(true);
+            String id = UUID.randomUUID().toString();
+            Object process = ctor.newInstance(id, "track.wav");
+            UUID transfer = (UUID)field(type, "transferId").get(process);
+            var active = (Map<String,Object>)field(ClientAudioPlayer.class, "activeDownloads").get(null);
+            active.put(id, process);
+            try {
+                ClientAudioPlayer.handleAudioFileChunk(id, UUID.randomUUID(), -2, new byte[0], true);
+                assertEquals(false, field(type, "cancelled").get(process));
+                ClientAudioPlayer.handleAudioFileChunk(id, transfer, -2, new byte[0], true);
+                assertEquals(true, field(type, "cancelled").get(process));
+                assertEquals(false, field(type, "busyRejected").get(process));
+            } finally {
+                active.remove(id, process);
+            }
+        }
+    }
+
     @Test @SuppressWarnings("unchecked") void receiptFollowsWorkerWriteAndStaleRequestsCannotCreateFiles() throws Exception {
         BlockingQueue<Runnable> callbacks=new LinkedBlockingQueue<>();
         List<Thread> dispatchThreads=new CopyOnWriteArrayList<>();

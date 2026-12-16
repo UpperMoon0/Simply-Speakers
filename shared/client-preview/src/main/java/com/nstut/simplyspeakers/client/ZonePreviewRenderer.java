@@ -22,7 +22,8 @@ public final class ZonePreviewRenderer {
     public boolean rasterizedOn(int framebuffer) { return rasterVerified && rasterFramebuffer==framebuffer; }
     private static final boolean VERIFY_RASTER=Boolean.getBoolean("simplyspeakers.zoneShaderAcceptance")
             && System.getProperty("simplyspeakers.zonePreviewBackend","").startsWith("compatibility");
-    private final IntBuffer viewport = BufferUtils.createIntBuffer(4);
+    // LWJGL 2 checks for 16 available integers even though GL_VIEWPORT returns four.
+    private final IntBuffer viewport = BufferUtils.createIntBuffer(16);
     private final FloatBuffer upload = BufferUtils.createFloatBuffer(ZonePreviewMesh.MAX_SEGMENTS * 6 * ZonePreviewMesh.FLOATS_PER_VERTEX);
 
     public boolean available() { return !failed && !Boolean.getBoolean("simplyspeakers.previewHudOnly"); }

@@ -14,6 +14,7 @@ import com.nstut.simplyspeakers.audio.UploadProgressLogger;
 import com.nstut.packetweave.api.ChunkedTransfer;
 import com.nstut.simplyspeakers.client.screens.SpeakerScreen;
 import com.nstut.simplyspeakers.network.RequestAudioFilePacketC2S;
+import com.nstut.simplyspeakers.network.SendAudioFilePacketS2C;
 import com.nstut.simplyspeakers.network.RemoteStreamEofPacketC2S;
 import com.nstut.simplyspeakers.network.RequestAudioListPacketC2S;
 import com.nstut.simplyspeakers.network.UploadAudioDataPacketC2S;
@@ -1333,7 +1334,10 @@ public class ClientAudioPlayer {
             BoundedAudioDownloadQueue.Request next = deferredDownloads.poll();
             if (next == null) return;
             List<PlayRequest> waiting = pendingPlays.get(next.audioId());
-            if (waiting == null || waiting.isEmpty()) continue; // Stopped while queued.
+            if (waiting == null || waiting.isEmpty()) {
+                busyRetryCounts.remove(next.audioId());
+                continue; // Stopped while queued. A later play starts with a fresh retry budget.
+            }
             if (activeDownloads.containsKey(next.audioId())) continue;
             try {
                 DownloadProcess process = new DownloadProcess(next.audioId(), next.filename());
@@ -1343,6 +1347,7 @@ public class ClientAudioPlayer {
             } catch (IOException | RuntimeException failure) {
                 activeDownloads.remove(next.audioId());
                 pendingPlays.remove(next.audioId());
+                busyRetryCounts.remove(next.audioId());
                 SimplySpeakers.LOGGER.warn("Unable to request queued audio {}", next.audioId(), failure);
             }
         }
@@ -1365,7 +1370,13 @@ public class ClientAudioPlayer {
     public static void handleAudioFileChunk(String audioId, UUID transferId, int index, byte[] data, boolean isLast) {
         DownloadProcess process = activeDownloads.get(audioId);
         if (process == null || !process.transferId.equals(transferId) || process.peer != Minecraft.getInstance().getConnection()) return;
-        if (index == -1 && data.length == 0) {
+        if (index == SendAudioFilePacketS2C.UNAVAILABLE && data.length == 0) {
+            process.busyRejected = false;
+            process.cancelled = true;
+            SimplySpeakers.LOGGER.warn("Requested audio is unavailable: {}", audioId);
+            return;
+        }
+        if (index == SendAudioFilePacketS2C.BUSY && data.length == 0) {
             process.busyRejected = true;
             process.cancelled = true;
             SimplySpeakers.LOGGER.warn("Audio download rejected or timed out; retrying with bounded backoff: {}", audioId);

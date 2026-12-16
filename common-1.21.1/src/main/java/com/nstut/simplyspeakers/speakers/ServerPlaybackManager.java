@@ -481,6 +481,15 @@ public final class ServerPlaybackManager {
                 observations);
 
         AudioFileManager audioFileManager = ServerPlaybackEnvironment.audioFiles();
+        // A deferred transfer may outlast the initial grant. Refresh only listeners
+        // retained by this scan, without resending play packets or restarting audio.
+        if (audioFileManager != null && !com.nstut.simplyspeakers.audio.StreamTracks.isHttpAudioUrl(state.getAudioId())) {
+            for (UUID id : subscribed) {
+                if (plan.stopListeners().contains(id)) continue;
+                ServerPlayer listener = server.getPlayerList().getPlayer(id);
+                if (listener != null) audioFileManager.grantPlaybackDownload(listener, state.getAudioId());
+            }
+        }
         for (UUID startId : plan.startListeners()) {
             ServerPlayer player = server.getPlayerList().getPlayer(startId);
             if (player == null) continue;

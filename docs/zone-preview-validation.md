@@ -361,6 +361,15 @@ Complementary Reimagined r5.9.3 active. Both reported 10,304 samples drawn to
 the main framebuffer. These local measurements preceded the bounded CI launch
 change. They do not qualify Jenkins capacity or a live Sable body.
 
+## Forge legacy viewport check
+
+LWJGL 2 requires an integer buffer with at least 16 remaining elements for
+`glGetInteger(GL_VIEWPORT, ...)`, even though the viewport uses four values.
+An offscreen test on the GTX 1050 Ti reproduced the four-element failure with
+LWJGL 2.9.3 and 2.9.4-nightly-20150209. The generated Forge 1.12.2 renderer
+passed all eight shader fixture scenes on both versions with a 16-element
+buffer. This test exercised the renderer outside Minecraft.
+
 ## Bounded launcher verification
 
 On December 16, 2026, the launcher at `36b4c6d` completed all six hidden

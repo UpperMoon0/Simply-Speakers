@@ -16,6 +16,10 @@ public class SendAudioFilePacketS2C implements CustomPacketPayload {
     public static final StreamCodec<RegistryFriendlyByteBuf, SendAudioFilePacketS2C> STREAM_CODEC = 
         StreamCodec.of(SendAudioFilePacketS2C::encode, SendAudioFilePacketS2C::decode);
 
+    // Empty chunks with negative indices carry a result for this transfer ID.
+    public static final int BUSY = -1;
+    public static final int UNAVAILABLE = -2;
+
     private final String audioId;
     private final java.util.UUID transferId;
     private final int index;

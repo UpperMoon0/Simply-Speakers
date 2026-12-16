@@ -49,6 +49,22 @@ receipt or dispatch times out after ten seconds. This deliberately trades media
 throughput for bounded game-connection backlog. Audio-specific cache/playback
 state remains here.
 
+## Deferred playback downloads
+
+The client keeps its own queue of pending tracks. Discarding a stopped request
+or failing to start it clears its busy-retry count so a later play can request
+the same track again.
+
+A playback grant lasts 120 seconds. During listener scans the server refreshes
+a local track's grant when it has at most 60 seconds left and the listener
+remains subscribed. Listeners leaving in that scan receive no renewal. Existing
+grants expire normally. The owner can still download their own track.
+
+An empty chunk with index `-1` signals a busy or failed transfer eligible for
+bounded retry. Index `-2` ends the request without retry when the track is
+unavailable or access has expired. Both results apply only to the matching
+connection and transfer ID.
+
 ## Verification
 PacketWeave tests cover 60 MiB receive/content parity, an intentionally blocked
 writer, fixed session/owner/window limits, ordering/replay, existing-file safety,

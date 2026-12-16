@@ -6,6 +6,12 @@ from unittest.mock import patch
 import forge_1122_sources as port
 
 class Forge1122GenerationTests(unittest.TestCase):
+    def test_legacy_viewport_query_has_lwjgl2_capacity(self):
+        source = port.ROOT / "shared/client-preview/src/main/java/com/nstut/simplyspeakers/client/ZonePreviewRenderer.java"
+        renderer = port.convert(source.read_text(encoding="utf-8"), source.name)
+        self.assertIn("GL11.glGetInteger(GL11.GL_VIEWPORT, viewport)", renderer)
+        self.assertIn("viewport = BufferUtils.createIntBuffer(16)", renderer)
+
     def test_generated_dependency_floors_follow_root_properties(self):
         with tempfile.TemporaryDirectory() as tmp:
             output=Path(tmp)
