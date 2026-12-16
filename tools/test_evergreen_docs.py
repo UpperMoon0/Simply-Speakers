@@ -22,6 +22,11 @@ EVERGREEN = (
 PINNED_RELEASE = re.compile(r"(?<![0-9])(?:[0-9]+\.){2}[0-9]+(?![0-9])")
 
 
+def dependency_pattern(name, version):
+    # Allow sentence punctuation but reject longer versions and SemVer suffixes.
+    return rf"\b{re.escape(name)} {re.escape(version)}(?![\w+-]|\.\w)"
+
+
 class EvergreenDocumentationTest(unittest.TestCase):
     def test_version_pattern_actually_rejects_real_release_numbers(self):
         self.assertIsNotNone(PINNED_RELEASE.search("PacketWeave 0.1.5"))
@@ -66,12 +71,20 @@ class EvergreenDocumentationTest(unittest.TestCase):
         for key, name in (("openui", "OpenUI MC"), ("packetweave", "PacketWeave")):
             pin = lock[key]["version"]
             self.assertRegex(properties, rf"(?m)^{key}_version *= *{re.escape(pin)}$")
-            self.assertIn(f"{name} {pin}", notes)
+            self.assertRegex(notes, dependency_pattern(name, pin))
+
+    def test_dependency_version_must_match_in_full(self):
+        pattern = dependency_pattern("PacketWeave", "0.1.7")
+        self.assertRegex("Install PacketWeave 0.1.7 or newer.", pattern)
+        self.assertRegex("Requires PacketWeave 0.1.7.", pattern)
+        for version in ("0.1.70", "0.1.7.1", "0.1.7-rc.1", "0.1.7+build", "0x1x7"):
+            with self.subTest(version=version):
+                self.assertNotRegex(f"Install PacketWeave {version} or newer.", pattern)
 
     def test_versioned_acceptance_snapshot_preserves_source_pins(self):
         content = (ROOT / "changelog/0.10.3-requested-generations.md").read_text(encoding="utf-8")
-        self.assertIn("PacketWeave 0.1.5", content)
-        self.assertIn("OpenUI MC 0.0.15", content)
+        self.assertRegex(content, dependency_pattern("PacketWeave", "0.1.5"))
+        self.assertRegex(content, dependency_pattern("OpenUI MC", "0.0.15"))
         self.assertIn("../docs/requested-port-dependencies.json", content)
 
 
