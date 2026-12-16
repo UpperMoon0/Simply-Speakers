@@ -74,8 +74,8 @@ only on compatible builds. See the [native target guide](https://github.com/Uppe
 
 ## Required Dependencies
 
-- **Architectury API** matching your Minecraft version and loader, where required by the selected artifact (not the standalone legacy Forge build)
-- **OpenUI MC**, at the compatible version declared by the selected mod jar, required on clients, on the legacy standalone Forge build on both sides, and on Fabric servers when their metadata requires it
+- **Architectury API** must match your Minecraft version and loader. The standalone legacy Forge build does not require Architectury.
+- **OpenUI MC** is a separate mod. Install it on every client. Only the standalone legacy Forge build also requires it on the server. Fabric dedicated servers can run without OpenUI.
 - **PacketWeave**, at the compatible version declared by the selected mod jar, on **both client and server**
 - **Fabric API** on Fabric
 
@@ -100,7 +100,6 @@ only on compatible builds. See the [native target guide](https://github.com/Uppe
 Check your selected release's loader metadata and versioned changelog for
 exact minimum OpenUI and PacketWeave requirements. Install matching mod
 jars for your Minecraft version and loader. When media packet or receipt
-formats change, update clients and server together; mixed protocol
+formats change, update clients and server together. Mixed protocol
 generations may be incompatible. Existing libraries and completed audio
-caches remain usable unless the release notes state otherwise. Fabric
-server metadata may also require OpenUI. Check the selected jar: legacy Forge requires OpenUI on both sides, whereas modern Forge and NeoForge generally require it only on clients.
+caches remain usable unless the release notes state otherwise.

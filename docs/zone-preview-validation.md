@@ -32,7 +32,7 @@ retained. The 1.21.1 Sable resolver remains the source of transformed speaker po
 - Fabric 1.20.1 and 1.21.1, Forge 1.20.1 and NeoForge 26.1.2 built locally.
 - Actual hidden Minecraft captures and paired particle/shader timings: collected
   on Fabric 1.20.1. See the measured results below.
-- Later historical [post-composite runtime captures](validation/zone-preview/post-composite/README.md) verify Fabric 1.20.1 / Iris 1.7.6 with shaders off and Complementary Reimagined r5.9.3 active at code head `adbb916e`. These do not qualify the consolidated head or other shaders. Exact-head acceptance must include active shaders, shaders off, absent Iris, terrain depth occlusion and moving Sable poses on applicable targets.
+- Later historical [post-composite runtime captures](validation/zone-preview/post-composite/README.md) verify Fabric 1.20.1 / Iris 1.7.6 with shaders off and Complementary Reimagined r5.9.3 active at code head `adbb916e`. See the [bounded launcher verification](#bounded-launcher-verification) for the consolidated Fabric tests and remaining coverage gaps.
 
 No synthetic image or source-only timing is presented as Minecraft acceptance.
 
@@ -352,3 +352,24 @@ Iris 1.7.6 with Sodium 0.5.12-beta.2 passed both with shaders off and with
 Complementary Reimagined r5.9.3 active. Both reported 10,304 samples drawn to
 the main framebuffer. These local measurements preceded the bounded CI launch
 change. They do not qualify Jenkins capacity or a live Sable body.
+
+## Bounded launcher verification
+
+On December 16, 2026, the launcher at `36b4c6d` completed all six hidden
+Fabric 1.20.1 clients on the same GTX 1050 Ti. Two runs without Iris used
+the shader preview and two used the original particles. The remaining runs
+used Iris 1.7.6 and Sodium 0.5.12-beta.2 with shaders off and with Complementary
+Reimagined r5.9.3 active. Both Iris runs drew 10,304 samples into the main
+framebuffer and retained the HUD. The local evidence verifier accepted all
+28 screenshots and 26 timing files.
+
+Across the twelve matched scene pairs, the median of the per-scene median
+frame intervals was 3.57 ms for the shader and 5.18 ms for particles. The
+shader had a lower median frame interval in all twelve pairs and lower
+whole-render GPU time in nine. Background tasks were running during this
+comparison. These results describe the local fixture. They do not measure
+Jenkins throughput or establish a speedup for every GPU.
+
+The standalone shader fixture also passed all eight captures on both NVIDIA
+hardware and Mesa llvmpipe. Live Sable movement and the signed Jenkins run
+remain separate checks.

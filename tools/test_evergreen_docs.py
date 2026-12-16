@@ -1,4 +1,5 @@
 """Keep release-specific dependency pins out of evergreen documentation."""
+import json
 from pathlib import Path
 import re
 import unittest
@@ -40,6 +41,32 @@ class EvergreenDocumentationTest(unittest.TestCase):
                 content = (ROOT / path).read_text(encoding="utf-8").lower()
                 for expected in ("packetweave", "client", "server", "loader"):
                     self.assertIn(expected, content)
+
+    def test_installation_guides_agree_on_server_requirements(self):
+        for path in ("README.md", "curseforge.md"):
+            with self.subTest(path=path):
+                guide = " ".join((ROOT / path).read_text(encoding="utf-8").lower().split())
+                self.assertIn("standalone legacy forge build does not require architectury", guide)
+                self.assertIn("only the standalone legacy forge build also requires it on the server", guide)
+                self.assertIn("fabric dedicated servers can run without openui", guide)
+                self.assertNotRegex(guide, r"fabric (?:dedicated )?servers? (?:must|may also require)")
+
+    def test_0104_includes_unpublished_transfer_changes(self):
+        notes = (ROOT / "changelog/0.10.4.md").read_text(encoding="utf-8")
+        for phrase in ("Upgrading from 0.10.2", "server and all clients together",
+                       "protocol changed", "completed caches", "4 KiB", "write receipt",
+                       "64 distinct requests", "Forge 1.12.2", "36b4c6d"):
+            self.assertIn(phrase, notes)
+
+    def test_current_notes_match_dependency_lock(self):
+        properties = (ROOT / "gradle.properties").read_text(encoding="utf-8")
+        version = re.search(r"^mod_version *= *([0-9.]+)", properties, re.M).group(1)
+        notes = (ROOT / "changelog" / f"{version}.md").read_text(encoding="utf-8")
+        lock = json.loads((ROOT / "docs/requested-port-dependencies.json").read_text(encoding="utf-8"))
+        for key, name in (("openui", "OpenUI MC"), ("packetweave", "PacketWeave")):
+            pin = lock[key]["version"]
+            self.assertRegex(properties, rf"(?m)^{key}_version *= *{re.escape(pin)}$")
+            self.assertIn(f"{name} {pin}", notes)
 
     def test_versioned_acceptance_snapshot_preserves_source_pins(self):
         content = (ROOT / "changelog/0.10.3-requested-generations.md").read_text(encoding="utf-8")
