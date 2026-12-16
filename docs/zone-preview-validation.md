@@ -208,37 +208,45 @@ It was viewed: the HUD and colored zone bands are present. Its camera is close t
 the speaker inside the volume, so it is narrower coverage than the seven-scene
 1.20.1 fixture. This is not a Vulkan or shaderpack qualification.
 
-## Actual shaderpack qualification
+## Current Iris compatibility check
 
-Fabric 1.20.1 + Iris 1.7.6 + its required Sodium 0.5.12-beta.2 + Complementary
-Reimagined r5.9.3 passed the hidden real-game fallback fixture on the same GTX 1050 Ti.
-The probe required a nonempty Iris pack and an active `IrisRenderingPipeline`,
-`hidden=true`, `forcedHudOnly=false`, active HUD and zero submitted zone geometry.
-The [actual screenshot](validation/zone-preview/shaderpack/qualified/01-compatibility/compatibility-fallback.png)
-was viewed: the shaderpack scene and labeled HUD render normally, with no zone
-ribbons. Full logs, publisher metadata, versions and SHA-512s are in the
-[qualification evidence](validation/zone-preview/shaderpack).
+On Fabric 1.20.1, the preview must draw the world-space guides into Minecraft's
+main framebuffer and keep the HUD visible with Iris installed, both with shaders
+off and with Complementary Reimagined active. A HUD-only capture fails either run.
 
-Two failed attempts are retained: the old hidden-window redirect conflicted with
-Sodium's own creation redirect; it was replaced with an injection after GLFW resets
-its hints, leaving Sodium's driver workaround intact. The next attempt lacked
-Iris's bundled JCPP runtime in the development classpath. The final run explicitly
-loaded the verified jar's nested JCPP/ANTLR/GLSL-transformer libraries. Nothing was
-removed from Iris, Sodium, or the shaderpack. Iris emitted warnings for newer biome
-names/block IDs, which remain in the log; its shader pipeline stayed active and
-the scene rendered successfully. No external mod binaries are committed.
-
-Reproduce with the files named and hashed in `shaderpack/files.json`, extracting
-Iris's bundled JCPP/ANTLR/GLSL-transformer jars for Loom's development runtime:
+Use JDK 21 and the [verified graphics files](validation/zone-preview/shaderpack/files.json).
+Extract JCPP, ANTLR and GLSL Transformer from the Iris JAR's `META-INF/jars/`
+directory for Loom. From the repository root, substitute the local paths below
+and choose a fresh output directory.
 
 ```text
-python tools/zone_runtime_test.py --java-home <JDK21> --order compatibility --output build/zone-iris --graphics-mod <iris.jar> --graphics-mod <sodium.jar> --graphics-mod <jcpp.jar> --graphics-mod <antlr.jar> --graphics-mod <glsl-transformer.jar> --shaderpack <Complementary.zip>
+python tools/zone_runtime_test.py --java-home "<JDK21>" --order compatibility-off,compatibility --output build/zone-iris --graphics-mod "<iris.jar>" --graphics-mod "<sodium.jar>" --graphics-mod "<jcpp.jar>" --graphics-mod "<antlr.jar>" --graphics-mod "<glsl-transformer.jar>" --shaderpack "<Complementary.zip>"
 ```
 
-This qualifies the conservative HUD-only compatibility path for this exact stack.
-It does not qualify ribbons inside Iris, other shaderpacks/versions, OptiFine, or
-Vulkan. Those require their version-matched runtime dependencies and an equivalent
-active-pipeline capture fixture; no such results are claimed here.
+Check for `ZONE_PREVIEW_SHADERPACK_STATE active=false` in the first log and
+`active=true` in the second. Both runs must report
+`worldGeometry=true forcedHudOnly=false`, positive
+`ZONE_PREVIEW_WORLD_RASTERIZED samples=` counts and `ZONE_PREVIEW_RUNTIME_PASS`.
+Inspect the world guides and HUD in both captures.
+
+- `01-compatibility-off/compatibility-off-world.png`
+- `02-compatibility/compatibility-world.png`
+
+See the [bounded launcher results](#bounded-launcher-verification) for the tested
+versions and hardware. Other shader packs, OptiFine and Vulkan remain unverified.
+
+## Historical Iris HUD-only fallback
+
+Before post-composite rendering, the active shader pack suppressed the world
+guides. The old fixture required an active `IrisRenderingPipeline`, a visible
+HUD and zero submitted zone geometry. The [historical screenshot](validation/zone-preview/shaderpack/qualified/01-compatibility/compatibility-fallback.png)
+and [logs](validation/zone-preview/shaderpack) record that earlier behavior.
+The current runner rejects that result.
+
+The first two attempts exposed a conflict with Sodium's window creation hook
+and missing nested Iris libraries on the development classpath. The successful
+historical run preserved Sodium's driver workaround and loaded Iris's bundled
+JCPP, ANTLR and GLSL Transformer libraries.
 
 ## CI findings during follow-up
 

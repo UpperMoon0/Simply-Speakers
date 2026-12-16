@@ -22,6 +22,12 @@ EVERGREEN = (
 PINNED_RELEASE = re.compile(r"(?<![0-9])(?:[0-9]+\.){2}[0-9]+(?![0-9])")
 
 
+FABRIC_SERVER_OPENUI_REQUIREMENT = re.compile(
+    r"\bfabric (?:dedicated )?servers? (?:must (?:also )?(?:have|install|load|include|run)|"
+    r"(?:may (?:also )?)?requires?) (?:\*\*)?openui\b", re.IGNORECASE
+)
+
+
 def dependency_pattern(name, version):
     # Allow sentence punctuation but reject longer versions and SemVer suffixes.
     return rf"\b{re.escape(name)} {re.escape(version)}(?![\w+-]|\.\w)"
@@ -54,12 +60,23 @@ class EvergreenDocumentationTest(unittest.TestCase):
                 self.assertIn("standalone legacy forge build does not require architectury", guide)
                 self.assertIn("only the standalone legacy forge build also requires it on the server", guide)
                 self.assertIn("fabric dedicated servers can run without openui", guide)
-                self.assertNotRegex(guide, r"fabric (?:dedicated )?servers? (?:must|may also require)")
+                self.assertNotRegex(guide, FABRIC_SERVER_OPENUI_REQUIREMENT)
+
+    def test_fabric_server_rule_only_rejects_openui_requirements(self):
+        for text in ("Fabric servers must install PacketWeave.",
+                     "Fabric servers must have PacketWeave. OpenUI is optional.",
+                     "Fabric dedicated servers can run without OpenUI."):
+            self.assertNotRegex(text, FABRIC_SERVER_OPENUI_REQUIREMENT)
+        for text in ("Fabric dedicated servers must also have OpenUI installed.",
+                     "Fabric servers must install **OpenUI MC**.",
+                     "Fabric servers may also require OpenUI."):
+            self.assertRegex(text, FABRIC_SERVER_OPENUI_REQUIREMENT)
 
     def test_0104_includes_unpublished_transfer_changes(self):
         notes = (ROOT / "changelog/0.10.4.md").read_text(encoding="utf-8")
         for phrase in ("Upgrading from 0.10.2", "server and all clients together",
                        "protocol changed", "completed caches", "4 KiB", "write receipt",
+                       "two active sends per authenticated connection", "other media mods",
                        "64 distinct requests", "Forge 1.12.2", "36b4c6d"):
             self.assertIn(phrase, notes)
 
