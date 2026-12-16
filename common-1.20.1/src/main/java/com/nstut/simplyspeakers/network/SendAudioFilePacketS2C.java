@@ -1,5 +1,6 @@
 package com.nstut.simplyspeakers.network;
 
+import com.nstut.simplyspeakers.audio.AudioDownloadStatus;
 import com.nstut.simplyspeakers.client.ClientAudioPlayer;
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.network.FriendlyByteBuf;
@@ -8,8 +9,8 @@ import java.util.function.Supplier;
 
 public class SendAudioFilePacketS2C {
     // Empty chunks with negative indices carry a result for this transfer ID.
-    public static final int BUSY = -1;
-    public static final int UNAVAILABLE = -2;
+    public static final int BUSY = AudioDownloadStatus.BUSY;
+    public static final int UNAVAILABLE = AudioDownloadStatus.UNAVAILABLE;
 
     private final String audioId;
     private final java.util.UUID transferId;

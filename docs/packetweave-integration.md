@@ -60,9 +60,10 @@ a local track's grant when it has at most 60 seconds left and the listener
 remains subscribed. Listeners leaving in that scan receive no renewal. Existing
 grants expire normally. The owner can still download their own track.
 
-An empty chunk with index `-1` signals a busy or failed transfer eligible for
-bounded retry. Index `-2` ends the request without retry when the track is
-unavailable or access has expired. Both results apply only to the matching
+An empty chunk with index `-1` signals a busy or transiently failed transfer
+eligible for bounded retry. Index `-2` ends the request without retry when
+access has expired or the track is unavailable. This includes a missing file
+reported by PacketWeave after it accepts the request. Both results apply only to the matching
 connection and transfer ID.
 
 ## Verification

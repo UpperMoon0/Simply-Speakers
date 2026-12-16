@@ -496,7 +496,8 @@ public class AudioFileManager {
                 }, failure -> {
                     if (failure != null) server.execute(() -> {
                         if (server.getPlayerList().getPlayer(player.getUUID()) == player)
-                            PacketRegistries.CHANNEL.sendToPlayer(player, new SendAudioFilePacketS2C(audioId, transferId, SendAudioFilePacketS2C.BUSY, new byte[0], true));
+                            PacketRegistries.CHANNEL.sendToPlayer(player, new SendAudioFilePacketS2C(
+                                    audioId, transferId, AudioDownloadStatus.forFailure(failure), new byte[0], true));
                     });
                 });
         if (!admitted) PacketRegistries.CHANNEL.sendToPlayer(player, new SendAudioFilePacketS2C(audioId, transferId, SendAudioFilePacketS2C.BUSY, new byte[0], true));
