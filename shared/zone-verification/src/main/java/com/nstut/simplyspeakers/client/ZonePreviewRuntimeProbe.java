@@ -157,7 +157,7 @@ public final class ZonePreviewRuntimeProbe {
         if(!timing) {
             if(backend.startsWith("compatibility") && phase==6 && phaseTicks>=100 && !awaitingCapture) {
                 if(!DirectionalPreview.isActive() || DirectionalPreview.renderedHudFrames()==0 || DirectionalPreview.emittedSamples()==0
-                    || !DirectionalPreview.rasterizedOn(Minecraft.getInstance().getMainRenderTarget().frameBufferId))
+                    || !rasterizedOn(Minecraft.getInstance().getMainRenderTarget().frameBufferId))
                     throw new IllegalStateException("World preview did not rasterize into the final framebuffer, or HUD was absent");
                 System.out.println("ZONE_PREVIEW_COMPATIBILITY_PASS worldGeometry=true forcedHudOnly="+Boolean.getBoolean("simplyspeakers.previewHudOnly"));
                 capture(Minecraft.getInstance(),"world");
@@ -211,6 +211,17 @@ public final class ZonePreviewRuntimeProbe {
             previewPending[queryIndex]=true;previewActive=false;
         }
     }
+    // The particle baseline shares this probe but predates the framebuffer query.
+    // Only compatibility runs reach this check. Missing support must fail those runs.
+    private static boolean rasterizedOn(int framebuffer) {
+        try {
+            return (boolean) DirectionalPreview.class.getDeclaredMethod("rasterizedOn", int.class)
+                .invoke(null, framebuffer);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot check the preview framebuffer", error);
+        }
+    }
+
     private static void verifyShaderpack(boolean enabled) {
         try {
             Class<?> iris=Class.forName("net.irisshaders.iris.Iris");

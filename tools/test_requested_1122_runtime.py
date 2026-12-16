@@ -51,8 +51,8 @@ class Requested1122RuntimeTest(unittest.TestCase):
         command = native.command(Path('/fixture'), 'runLegacyRuntimeClient', Path('/openui.jar'), Path('/packetweave.jar'))
         self.assertIn('--max-workers=2', command)
         self.assertIn('-Dorg.gradle.jvmargs=-Xmx256m -XX:ActiveProcessorCount=2', command)
-        self.assertIn('-PopenuiJar=/openui.jar', command)
-        self.assertIn('-PpacketweaveJar=/packetweave.jar', command)
+        self.assertIn('-PopenuiJar='+str(Path('/openui.jar').resolve()), command)
+        self.assertIn('-PpacketweaveJar='+str(Path('/packetweave.jar').resolve()), command)
         with self.assertRaises(ValueError): native.command(Path('/fixture'), 'publish', Path('/a'), Path('/b'))
 
     def completion_fixture(self, client_exit=0, undrained=False, cleanup_error=False, server_exit=0, late_fatal=False):

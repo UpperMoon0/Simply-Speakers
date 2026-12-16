@@ -3,7 +3,7 @@
 Never replaces DirectionalPreview or its geometry. Requires the pinned Fabric
 PacketWeave jar from the staged public Maven repository.
 """
-import argparse,json,shutil,subprocess
+import argparse,json,re,shutil,subprocess
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -18,7 +18,19 @@ def prepare(output: Path,ref: str,refresh: bool):
     if output.exists():
         if not refresh:raise RuntimeError('Existing output requires explicit --refresh-fixture')
         if git(output,'rev-parse','HEAD')!=commit:raise RuntimeError('Existing baseline is at a different commit')
-    else:subprocess.run(['git','worktree','add','--detach',str(output),commit],cwd=ROOT,check=True)
+    else:
+        subprocess.run(['git','init',str(output)],check=True)
+        subprocess.run(['git','fetch','--depth=1','--no-tags',str(ROOT),commit],cwd=output,check=True)
+        subprocess.run(['git','checkout','--detach',commit],cwd=output,check=True)
+    # Both sides must resolve the same staged libraries on clean CI workers.
+    props=output/'gradle.properties'
+    text=props.read_text(encoding='utf-8')
+    for key in ('openui_version','packetweave_version'):
+        pattern=rf'^{key}\s*=.*$'
+        pin=re.search(pattern,(ROOT/'gradle.properties').read_text(encoding='utf-8'),re.M).group()
+        text,n=re.subn(pattern,pin,text,flags=re.M)
+        if n!=1:raise RuntimeError('Missing baseline property '+key)
+    props.write_text(text,encoding='utf-8')
     fixture=Path('shared/zone-verification/src/main/java')
     names=['com/nstut/simplyspeakers/client/ZonePreviewRuntimeProbe.java',
            'com/nstut/simplyspeakers/client/ZonePreviewScenario.java',
@@ -54,7 +66,7 @@ def prepare(output: Path,ref: str,refresh: bool):
     path=output/'packetweave-api/build.gradle'
     if path.is_file():
         path.write_text("plugins { id 'java-library' }\napply from: file('../gradle/packetweave.gradle')\n"
-                        "dependencies { api files(packetweaveNative('core')) }\n", encoding='utf8')
+                        "java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }\ndependencies { api files(packetweaveNative('core')) }\n", encoding='utf8')
     for name in ['common-1.20.1/src/main/java/com/nstut/simplyspeakers/client/DirectionalPreview.java',
                  'common/src/main/java/com/nstut/simplyspeakers/audio/DirectionalPreviewGeometry.java']:
         expected=subprocess.check_output(['git','show',commit+':'+name],cwd=ROOT).replace(b'\r\n',b'\n')
@@ -63,5 +75,5 @@ def prepare(output: Path,ref: str,refresh: bool):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,required=True)
-    parser.add_argument('--ref',default='fc75a98');parser.add_argument('--refresh-fixture',action='store_true')
+    parser.add_argument('--ref',default='fc75a98e5fa1c159d1f6a4bd8c4c28f1fddf5c4e');parser.add_argument('--refresh-fixture',action='store_true')
     args=parser.parse_args();prepare(args.output,args.ref,args.refresh_fixture)

@@ -332,3 +332,23 @@ open output pipe rather than targeting a potentially reused PID.
 Corrected hidden-game captures/timings and requested released graphics-stack
 qualification are in progress; no new compatibility or universal performance
 claim follows from these source/unit checks.
+
+## Fabric comparison for the consolidated preview
+
+On December 16, 2026 the local Fabric 1.20.1 fixture ran the shader, particles,
+particles and shader in that order on a GTX 1050 Ti with driver 582.78. Each
+shared scene used 100 warm-up ticks and 300 timed frames. The two builds used
+the same OpenUI 0.0.20 and PacketWeave 0.1.7 binaries. The particle preview and
+geometry matched the original fc75a98 sources.
+
+Across the twelve matched scene pairs the median of the per-scene median frame
+intervals was 3.206 ms for the shader and 4.039 ms for particles. Frame intervals
+were lower with the shader in 12 of 12 pairs. Whole-render GPU medians were
+lower in only 6 of 12. The measurements support a frame-time improvement in this
+fixture without establishing a consistent reduction in GPU time. The HUD-only
+fallback was excluded from the comparison.
+
+Iris 1.7.6 with Sodium 0.5.12-beta.2 passed both with shaders off and with
+Complementary Reimagined r5.9.3 active. Both reported 10,304 samples drawn to
+the main framebuffer. These local measurements preceded the bounded CI launch
+change. They do not qualify Jenkins capacity or a live Sable body.

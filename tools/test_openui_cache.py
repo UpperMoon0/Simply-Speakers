@@ -133,7 +133,12 @@ class OpenUiCacheTest(unittest.TestCase):
         target = Path(self.temp.name) / "elsewhere.json"
         target.write_bytes(original)
         manifest.unlink()
-        manifest.symlink_to(target)
+        try:
+            manifest.symlink_to(target)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) != 1314:
+                raise
+            self.skipTest("Windows requires symlink privileges for this fixture")
         with self.assertRaisesRegex(ValueError, "symlink"):
             cache.validate(self.directory)
         manifest.unlink()

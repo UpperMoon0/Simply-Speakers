@@ -184,7 +184,7 @@ class RequestedGenerationTest(unittest.TestCase):
             target=Path(directory);modern.generate(target)
             sources=list(target.rglob('*.java'));self.assertGreaterEqual(len(sources),87)
             for source in sources:
-                text=source.read_text();self.assertNotIn('org.lwjgl.opengl',text);self.assertNotIn('Minecraft.getInstance().screen',text)
+                text=source.read_text(encoding="utf-8");self.assertNotIn('org.lwjgl.opengl',text);self.assertNotIn('Minecraft.getInstance().screen',text)
                 self.assertNotIn('gui.screen()s',text)
     def test_modern_generation_reuses_neutral_behavior_and_removes_stale_files(self):
         with tempfile.TemporaryDirectory() as directory:

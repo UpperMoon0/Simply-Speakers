@@ -8,7 +8,7 @@ def plans = gradle.startParameter.projectProperties['speakersClientPlans']
 gradle.taskGraph.whenReady { graph ->
     graph.allTasks.each { task ->
         if (task.name in ['runLiveJoinTestClient', 'runLiveJoinTestObserver'] ||
-                (plans != null && task.name == 'runLiveJoinTestServer')) {
+                (plans != null && task.name in ['runLiveJoinTestServer', 'runZonePreviewClient', 'runZonePreviewServer'])) {
             if (plans == null) {
                 task.enabled = false
             } else {

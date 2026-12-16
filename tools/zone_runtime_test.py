@@ -5,7 +5,8 @@ contain the identical test fixture while retaining its original preview code.
 """
 import argparse, csv, json, os, shutil, subprocess, threading, time
 from pathlib import Path
-from live_join_test import stop_tree
+import tempfile
+from live_join_test import read_client_plan, stop_tree
 ROOT=Path(__file__).resolve().parents[1]
 
 def profile(root: Path, server: bool):
@@ -52,10 +53,38 @@ def start_process(command, root, environment):
 def stop(process, graceful_server=False):
     stop_tree(process, graceful_server=graceful_server)
 
+def prepare_launch(command, root, task, environment, output):
+    """Release Gradle before starting the game inside the shared graphics budget."""
+    role = {'runZonePreviewServer': 'server', 'runZonePreviewClient': 'client'}[task]
+    directory = root / 'fabric-1.20.1/run/zone-preview' / role
+    with tempfile.TemporaryDirectory(prefix='zone-plan-') as temp, output.open('w', encoding='utf-8') as log:
+        def prepare(args):
+            subprocess.run(args, cwd=root, env=environment, check=True, timeout=900,
+                           stdout=log, stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
+        prepare([str(Path(environment['JAVA_HOME']) / 'bin/javac.exe'), '--release', '8',
+                 '-d', temp, str(ROOT / 'tools/LiveClientPlan.java')])
+        prepare(command + ['--init-script', str(ROOT / 'tools/prepare_live_clients.gradle'),
+                           '-PspeakersClientPlans=' + temp])
+        argv, extra = read_client_plan(Path(temp) / task, directory)
+    return argv, directory, {**environment, **extra}
+
+
+def verify_native_log(log,backend):
+    prefix='ZONE_PREVIEW_RUNTIME_GPU backend='+backend+' hidden=true renderer='
+    lines=[line.split(prefix,1)[1].split(' version=',1)[0] for line in log.splitlines() if prefix in line]
+    if len(lines)!=1 or not lines[0].strip() or any(word in lines[0].lower() for word in
+            ('llvmpipe','softpipe','swiftshader','gdi generic','software','microsoft basic')):
+        raise RuntimeError('Missing or software Minecraft GPU for '+backend)
+
+
 def run(baseline: Path|None,java_home: Path,order: list[str],samples: int,output: Path,graphics: list[Path],shaderpack: Path|None):
     output=output.resolve();output.mkdir(parents=True,exist_ok=True)
     if any(mode not in ('shader','particles','compatibility','compatibility-off') for mode in order):raise ValueError('Unknown run backend')
     if 'particles' in order and baseline is None:raise ValueError('Particle runs require an unchanged baseline')
+    if not order or not 60 <= samples <= 1200:
+        raise ValueError('Expected at least one run and 60 to 1200 samples')
+    if any(mode.startswith('compatibility') for mode in order) and (not graphics or not shaderpack):
+        raise ValueError('Iris runs require graphics mods and a shader pack')
     environment=dict(os.environ);environment['JAVA_HOME']=str(java_home)
     environment['PATH']=str(java_home/'bin')+os.pathsep+environment['PATH']
     environment['ALSOFT_DRIVERS']='null'
@@ -65,7 +94,10 @@ def run(baseline: Path|None,java_home: Path,order: list[str],samples: int,output
         command=[str(wrapper),':fabric-1.20.1:'+task,'--no-daemon','--console=plain','--max-workers=2',
                  '-Dorg.gradle.jvmargs=-Xmx1024m','-PzonePreviewBackend='+backend,'-PzoneSamples='+str(samples)]
         if graphics and backend.startswith('compatibility'):command.append('-PzoneGraphicsMods='+os.pathsep.join(str(p.resolve()) for p in graphics))
-        process=start_process(command, root, environment)
+        launch=(command,root,environment)
+        if os.name=='nt' and environment.get('CI_GRAPHICS_AGENT')=='1':
+            launch=prepare_launch(command,root,task,environment,output/(name+'-prepare.log'))
+        process=start_process(*launch)
         def collect():
             with process.stdout, (output/(name+'.log')).open('w',encoding='utf-8') as log:
                 for line in process.stdout:
@@ -113,6 +145,8 @@ def run(baseline: Path|None,java_home: Path,order: list[str],samples: int,output
                 if len(captures)!=expected or len(raw)!=(0 if backend.startswith('compatibility') else expected):raise RuntimeError(backend+' capture/sample count mismatch')
                 if backend.startswith('compatibility') and (('ZONE_PREVIEW_SHADERPACK_STATE active='+str(backend=='compatibility').lower()) not in log or 'worldGeometry=true forcedHudOnly=false' not in log or 'ZONE_PREVIEW_WORLD_RASTERIZED samples=' not in log):
                     raise RuntimeError('Shaderpack world geometry was not verified')
+                if os.environ.get('CI_GRAPHICS_AGENT') == '1':
+                    verify_native_log(log,backend)
                 destination=output/tag;destination.mkdir(exist_ok=True)
                 for path in captures+raw:shutil.copy2(path,destination/path.name)
                 for path in raw:
