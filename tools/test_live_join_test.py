@@ -109,6 +109,56 @@ class LiveHarnessTest(unittest.TestCase):
         self.assertIn("--max-workers=2", observer)
         self.assertIn("-Dorg.gradle.jvmargs=-Xmx1024m", observer)
 
+    def test_software_raster_workers_share_effective_cpu_budget(self):
+        with patch.object(live.os, "sched_getaffinity", return_value=set(range(12)), create=True), \
+                patch.object(live.Path, "read_text", return_value="400000 100000\n"):
+            self.assertEqual((4, 1), live.software_renderer_threads())
+        with patch.object(live.os, "sched_getaffinity", return_value=set(range(12)), create=True), \
+                patch.object(live.Path, "read_text", return_value="max 100000\n"):
+            self.assertEqual((12, 4), live.software_renderer_threads())
+        with patch.object(live.os, "sched_getaffinity", return_value={0, 1}, create=True), \
+                patch.object(live.Path, "read_text", side_effect=OSError):
+            self.assertEqual((2, 1), live.software_renderer_threads())
+
+    def test_software_server_keeps_full_audio_range_without_default_worldgen(self):
+        from pathlib import Path
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            module = Path(directory)
+            props = module / "run/live-join/server/server.properties"
+            with patch.object(live, "software_rendering", return_value=True):
+                live.prepare_server(module)
+                settings = dict(line.split("=", 1) for line in props.read_text().splitlines())
+                self.assertEqual("5", settings["view-distance"])
+                self.assertGreaterEqual(int(settings["simulation-distance"]) * 16, 64)
+            with patch.object(live, "software_rendering", return_value=False):
+                live.prepare_server(module)
+                self.assertNotIn("view-distance=", props.read_text())
+                self.assertNotIn("simulation-distance=", props.read_text())
+
+    def test_software_render_budget_only_reaches_both_client_processes(self):
+        from pathlib import Path
+        processes = [Mock(), Mock(), Mock()]
+        for process in processes:
+            process.poll.return_value = None
+        outputs = [Mock(), Mock(), Mock()]
+        outputs[0].wait_for.return_value = "Done ("
+        plans = {"client": (["carrier"], {"MOD_CLASSES": "carrier"}),
+                 "observer": (["observer"], {"MOD_CLASSES": "observer"})}
+        with patch.object(live, "prepare_server"), patch.object(live, "prepare_client"), \
+                patch.object(live, "prepare_client_runtimes", return_value=plans), \
+                patch.object(live, "software_rendering", return_value=True), \
+                patch.object(live, "software_renderer_threads", return_value=(4, 1)), \
+                patch.object(live, "with_display", side_effect=lambda argv, **kw: argv), \
+                patch.object(live, "popen", side_effect=processes) as launch, \
+                patch.object(live, "OutputPump", side_effect=outputs), patch.object(live, "stop_tree"):
+            live.run_target(Path("fixture"), "forge-1.20.1", 30)
+        self.assertEqual({}, launch.call_args_list[0].kwargs)
+        self.assertEqual({"MOD_CLASSES": "carrier", "LP_NUM_THREADS": "1"},
+                         launch.call_args_list[1].kwargs["client_env"])
+        self.assertEqual({"MOD_CLASSES": "observer", "LP_NUM_THREADS": "1"},
+                         launch.call_args_list[2].kwargs["client_env"])
+
     def test_clients_have_isolated_directories_and_audible_test_options(self):
         from pathlib import Path
         import tempfile

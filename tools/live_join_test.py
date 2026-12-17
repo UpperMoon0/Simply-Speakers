@@ -215,6 +215,28 @@ def stop_tree(process: subprocess.Popen[str], graceful_server: bool = False) -> 
                 pass
 
 
+def software_rendering() -> bool:
+    return (sys.platform == "linux" and os.environ.get("LIBGL_ALWAYS_SOFTWARE") == "1"
+            and os.environ.get("GALLIUM_DRIVER") == "llvmpipe")
+
+
+def software_renderer_threads() -> tuple[int, int]:
+    """Split the effective CPU budget between two Mesa clients and the server.
+
+    Reserve one execution slot for each game main thread; Mesa's default per
+    client uses the entire worker affinity and competes with the receipt-paced
+    server. This is a per-client raster worker limit, not a host/cgroup change.
+    """
+    available = len(os.sched_getaffinity(0))
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()
+        if quota != "max":
+            available = min(available, max(1, int(quota) // int(period)))
+    except (OSError, ValueError, ZeroDivisionError):
+        pass
+    return available, max(1, (available - 3) // 2)
+
+
 def prepare_server(module_dir: Path) -> None:
     server_dir = module_dir / "run" / "live-join" / "server"
     server_dir.mkdir(parents=True, exist_ok=True)
@@ -236,7 +258,12 @@ def prepare_server(module_dir: Path) -> None:
         "level-type=minecraft:flat\n"
         'generator-settings={"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"structure_overrides":[]}\n'
         "motd=Simply Speakers live join test\n"
-        "spawn-protection=0\n",
+        "spawn-protection=0\n"
+        # Clients already render four chunks. Keep five server chunks (80
+        # blocks) available for the full 64-block audio range and all portable
+        # positions, instead of generating the default ten-chunk world radius
+        # while both CPU-rendered clients boot and exchange real file receipts.
+        + ("view-distance=5\nsimulation-distance=5\n" if software_rendering() else ""),
         encoding="utf-8",
     )
 
@@ -384,12 +411,20 @@ def run_target(root: Path, target: str, timeout: int) -> None:
     prepare_client(root / module, "observer")
 
     plans = prepare_client_runtimes(root, module, timeout)
+    raster_env = {}
+    if software_rendering():
+        cpus, threads = software_renderer_threads()
+        raster_env = {"LP_NUM_THREADS": str(threads)}
+        print(f"SIMPLYSPEAKERS_SOFTWARE_CPU_BUDGET effective_cpus={cpus} raster_threads_per_client={threads} "
+              "server_view_distance=5 server_simulation_distance=5", flush=True)
 
     def start_client(role: str):
         if plans is None:
-            return popen(client_command(root, module, observer=role == "observer"), root)
+            cmd = client_command(root, module, observer=role == "observer")
+            return popen(cmd, root, client_env=raster_env) if raster_env else popen(cmd, root)
         argv, client_env = plans[role]
-        return popen(with_display(argv, observer=role == "observer"), root / module / "run/live-join" / role, client_env=client_env)
+        return popen(with_display(argv, observer=role == "observer"), root / module / "run/live-join" / role,
+                     client_env={**client_env, **raster_env})
 
     if plans and "server" in plans:
         server_argv, server_env = plans["server"]
