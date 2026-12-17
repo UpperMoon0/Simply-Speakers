@@ -35,9 +35,10 @@ public class AudioDownloadReceiptPacketC2S implements CustomPacketPayload {
 
     public static void handle(AudioDownloadReceiptPacketC2S packet, NetworkManager.PacketContext context) {
         ServerPlayer player = (ServerPlayer) context.getPlayer();
-        context.queue(() -> {
-            com.nstut.packetweave.api.OutboundTransfers.shared().acknowledge(player, packet.transferId, packet.committedBytes);
-        });
+        // Only signal PacketWeave's synchronized gate here. Player checks and
+        // the next packet dispatch still run on the server executor.
+        com.nstut.packetweave.api.OutboundTransfers.shared().acknowledge(player, packet.transferId, packet.committedBytes);
+        com.nstut.simplyspeakers.audio.DownloadTrace.receipt("ack", packet.transferId, packet.committedBytes);
     }
 
     @Override

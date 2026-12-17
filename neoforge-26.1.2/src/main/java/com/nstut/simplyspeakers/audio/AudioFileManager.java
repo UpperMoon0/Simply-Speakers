@@ -493,6 +493,7 @@ public class AudioFileManager {
                         throw new IOException("Player disconnected during audio transfer");
                     NetworkManager.sendToPlayer(player, new SendAudioFilePacketS2C(
                             audioId, transferId, index, chunk, index == total - 1));
+                    DownloadTrace.chunk("sent", transferId, index, index == total - 1);
                 }, failure -> {
                     if (failure != null) server.execute(() -> {
                         if (server.getPlayerList().getPlayer(player.getUUID()) == player)

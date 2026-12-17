@@ -113,7 +113,7 @@ public class ClientAudioPlayer {
     private static final Map<String, StreamingAudioResource> networkResources = new ConcurrentHashMap<>();
     private static final Map<UUID, UploadProcess> activeUploads = new ConcurrentHashMap<>();
     private static final java.util.concurrent.ExecutorService DOWNLOAD_IO = new java.util.concurrent.ThreadPoolExecutor(
-            2, 2, 0L, java.util.concurrent.TimeUnit.MILLISECONDS, new java.util.concurrent.ArrayBlockingQueue<>(32),
+            1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS, new java.util.concurrent.ArrayBlockingQueue<>(32),
             task -> { Thread thread = new Thread(task, "Simply Speakers Download IO"); thread.setDaemon(true); return thread; });
     private static final Map<String, DownloadProcess> activeDownloads = new ConcurrentHashMap<>();
     // Disconnect must free request slots immediately. Old partial files are
@@ -1383,34 +1383,30 @@ public class ClientAudioPlayer {
             SimplySpeakers.LOGGER.warn("Audio download rejected or timed out; retrying with bounded backoff: {}", audioId);
             return;
         }
-        if (process.cancelled || !process.inFlight.compareAndSet(false, true)) {
-            process.cancelled = true;
-            PacketRegistries.CHANNEL.sendToServer(new com.nstut.simplyspeakers.network.AudioDownloadReceiptPacketC2S(-1, transferId));
-            return;
-        }
         try {
-            DOWNLOAD_IO.execute(() -> {
-                long receipt = -1;
+            if (process.cancelled) throw new IllegalArgumentException("Download cancelled");
+            long admitted = process.window.submit(index, data.length,
+                    com.nstut.packetweave.api.OutboundTransfers.CHUNK_BYTES, Config.MAX_FILE_SIZE,
+                    isLast, DOWNLOAD_IO, () -> {
                 try {
                     if (process.cancelled || activeDownloads.get(audioId) != process)
                         throw new IOException("Audio download invalidated");
                     process.addData(index, data);
                     if (isLast) process.complete();
-                    receipt = process.received;
+                    com.nstut.simplyspeakers.audio.DownloadTrace.chunk("written", transferId, index, isLast);
                 } catch (IOException | RuntimeException error) {
-                    process.cancelled = true; process.cleanup();
+                    process.cancelled = true;
+                    process.cleanup();
                     SimplySpeakers.LOGGER.warn("Audio download failed: {}", error.getMessage());
-                } finally { process.inFlight.set(false); }
-                long committed = receipt;
-                process.client.execute(() -> {
-                    if (process.client.getConnection() == process.peer) {
-                        PacketRegistries.CHANNEL.sendToServer(new com.nstut.simplyspeakers.network.AudioDownloadReceiptPacketC2S(process.cancelled ? -1 : committed, transferId));
-                    }
-                });
+                }
+            }, () -> {
+                long written = process.received;
+                process.client.execute(() -> process.receipt(written));
             });
-        } catch (java.util.concurrent.RejectedExecutionException busy) {
-            process.cancelled = true; process.inFlight.set(false);
-            PacketRegistries.CHANNEL.sendToServer(new com.nstut.simplyspeakers.network.AudioDownloadReceiptPacketC2S(-1, transferId));
+            if (admitted > 0) process.receipt(admitted);
+        } catch (IllegalArgumentException | java.util.concurrent.RejectedExecutionException rejected) {
+            process.cancelled = true;
+            process.receipt(-1);
         }
     }
 
@@ -1468,7 +1464,15 @@ public class ClientAudioPlayer {
         private final UUID transferId = UUID.randomUUID();
         private final Minecraft client = Minecraft.getInstance();
         private final Object peer = client.getConnection();
-        private final java.util.concurrent.atomic.AtomicBoolean inFlight = new java.util.concurrent.atomic.AtomicBoolean();
+        private final DownloadWindow window = new DownloadWindow();
+
+        private void receipt(long bytes) {
+            if (client.getConnection() != peer) return;
+            long credit = cancelled ? -1 : bytes;
+            PacketRegistries.CHANNEL.sendToServer(new com.nstut.simplyspeakers.network.AudioDownloadReceiptPacketC2S(credit, transferId));
+            com.nstut.simplyspeakers.audio.DownloadTrace.receipt("receipt", transferId, credit);
+        }
+
         private volatile boolean cancelled;
         private volatile boolean busyRejected;
         private volatile long activity = System.nanoTime();
