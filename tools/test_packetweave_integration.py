@@ -44,6 +44,12 @@ class PacketWeaveIntegrationTest(unittest.TestCase):
             packet = (ROOT/target/'src/main/java/com/nstut/simplyspeakers/network/UploadAudioDataPacketC2S.java').read_text()
             self.assertIn('readByteArray(32000)', packet)
             self.assertIn('readVarInt()', packet)
+    def test_download_credit_uses_the_loader_sender(self):
+        for target in ('common-1.20.1', 'common-1.21.1', 'neoforge-26.1.2'):
+            client = (ROOT/target/'src/main/java/com/nstut/simplyspeakers/client/ClientAudioPlayer.java').read_text()
+            sender = 'PacketRegistries.CHANNEL' if target == 'common-1.20.1' else 'NetworkManager'
+            self.assertIn(sender + '.sendToServer(new com.nstut.simplyspeakers.network.AudioDownloadReceiptPacketC2S(credit, transferId))', client)
+
     def test_generated_targets_preserve_receipt_codec_and_shared_sender(self):
         import legacy_speaker_sources, forge_1165_sources, forge_1122_sources, modern_speaker_sources
         for generator in (legacy_speaker_sources.generate, forge_1165_sources.generate,

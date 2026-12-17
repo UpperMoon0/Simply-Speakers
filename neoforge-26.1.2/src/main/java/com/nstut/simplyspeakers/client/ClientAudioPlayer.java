@@ -1468,7 +1468,7 @@ public class ClientAudioPlayer {
         private void receipt(long bytes) {
             if (client.getConnection() != peer) return;
             long credit = cancelled ? -1 : bytes;
-            PacketRegistries.CHANNEL.sendToServer(new com.nstut.simplyspeakers.network.AudioDownloadReceiptPacketC2S(credit, transferId));
+            NetworkManager.sendToServer(new com.nstut.simplyspeakers.network.AudioDownloadReceiptPacketC2S(credit, transferId));
             com.nstut.simplyspeakers.audio.DownloadTrace.receipt("receipt", transferId, credit);
         }
 
