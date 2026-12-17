@@ -306,7 +306,16 @@ final class LivePlaybackClientProbe {
                 if (resolved == null || actual.distanceToSqr(resolved) > 1 || !(gain > 0)) return;
                 distance = actual.distanceTo(client.player.position());
                 if (observerPhase == 0) {
-                    if (distance < 7 || distance > 10 || ++observerStableTicks < 5) return;
+                    // Catch-up ticks can all run during the real-time entry fade.
+                    // Compare distance attenuation only after the envelope reaches unity.
+                    var fadeField = resource.getClass().getDeclaredField("boundaryFade");
+                    fadeField.setAccessible(true);
+                    var fade = (com.nstut.simplyspeakers.audio.BoundaryFade) fadeField.get(resource);
+                    if (!fade.fullyAudible() || distance < 7 || distance > 10) {
+                        observerStableTicks = 0;
+                        return;
+                    }
+                    if (++observerStableTicks < 5) return;
                     observerInitialGain = gain; observerInitialOffset = snapshot.offset(); portableInitialPosition = actual;
                 } else if (observerPhase == 1) {
                     if (distance < 30 || distance > 34 || actual.distanceToSqr(portableInitialPosition) < 400
