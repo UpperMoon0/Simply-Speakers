@@ -41,7 +41,8 @@ public final class LivePlaybackServerProbe {
     private static SpeakerBlockEntity first, second;
     private static String key;
     private static AudioFileMetadata audio;
-    private static int phase, ticks, joinedTicks;
+    private static int phase, ticks;
+    private static final LiveTickReadiness worldClock = new LiveTickReadiness();
     private static boolean done;
     private static final java.util.Set<UUID> initialDownloads = new java.util.HashSet<>();
     private static boolean initialStartedPending;
@@ -56,7 +57,7 @@ public final class LivePlaybackServerProbe {
         if (server != currentServer) {
             com.nstut.simplyspeakers.Config.maxUploadSize = com.nstut.simplyspeakers.Config.MAX_FILE_SIZE;
             currentServer = server; player = null; observer = null; first = null; portable = null;
-            phase = 0; reloadCase = 0; observerPhase = 0; portableStage = 0; ticks = 0; joinedTicks = 0; done = false;
+            phase = 0; reloadCase = 0; observerPhase = 0; portableStage = 0; ticks = 0; worldClock.reset(); done = false;
             acknowledgements.clear(); initialDownloads.clear(); initialStartedPending = false; initialDownloadDeadline = 0;
             readyCarrier = readyObserver = null;
             server.getCommands().getDispatcher().register(Commands.literal("simplyspeakers_verify_ready")
@@ -107,9 +108,12 @@ public final class LivePlaybackServerProbe {
             return;
         }
         ServerPlayer carrierCandidate = participant(server, "SSCarrier"), observerCandidate = participant(server, "SSObserver");
-        if (carrierCandidate == null || observerCandidate == null) return;
-        if (carrierCandidate != readyCarrier || observerCandidate != readyObserver) return;
-        if (++joinedTicks < 20) return;
+        if (carrierCandidate == null || observerCandidate == null
+                || carrierCandidate != readyCarrier || observerCandidate != readyObserver) {
+            worldClock.reset();
+            return;
+        }
+        if (!worldClock.observe(System.nanoTime())) return;
         player = carrierCandidate; observer = observerCandidate;
         require(!player.getUUID().equals(observer.getUUID()), "carrier and observer are not distinct players");
         level = (ServerLevel) player.level();

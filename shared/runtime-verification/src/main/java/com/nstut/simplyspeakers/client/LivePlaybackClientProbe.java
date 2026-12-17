@@ -2,6 +2,7 @@ package com.nstut.simplyspeakers.client;
 
 import com.nstut.simplyspeakers.testing.LivePlaybackServerProbe;
 import net.minecraft.client.Minecraft;
+import com.nstut.simplyspeakers.testing.LiveTickReadiness;
 
 /** Client evidence comes from actual decoder/OpenAL resources, never a synthetic packet. */
 final class LivePlaybackClientProbe {
@@ -13,7 +14,8 @@ final class LivePlaybackClientProbe {
             "observer_reentered", "observer_paused", "observer_resumed", "observer_stopped", "observer_restarted", "observer_removed"};
     private static int phase, ticks, observerPhase, observerStableTicks;
     private static Object readyConnection;
-    private static int worldTicks;
+    private static final LiveTickReadiness worldClock = new LiveTickReadiness();
+    private static Object loadingConnection;
     private static float observerInitialGain, observerInitialOffset;
     private static int settingIndex;
     private static boolean settingSent;
@@ -28,11 +30,15 @@ final class LivePlaybackClientProbe {
         // the measured uncached transfer, including on the slower of the two peers.
         if (client == null || client.getConnection() == null || client.player == null || client.level == null) return;
         if (readyConnection != client.getConnection()) {
+            if (loadingConnection != client.getConnection()) {
+                loadingConnection = client.getConnection();
+                worldClock.reset();
+            }
             if (client.screen != null || client.getOverlay() != null || !ClientAudioPlayer.contextAvailable()) {
-                worldTicks = 0;
+                worldClock.reset();
                 return;
             }
-            if (++worldTicks < 40) return;
+            if (!worldClock.observe(System.nanoTime())) return;
             readyConnection = client.getConnection();
             client.getConnection().sendCommand("simplyspeakers_verify_ready");
         }

@@ -82,7 +82,10 @@ disconnect, expiry and shutdown cleanup. These are JVM/disk regression tests,
 not multiplayer tick-time measurements.
 
 Before playback, both clients report that the world has loaded, the loading
-screen has closed and the audio context is available for 40 consecutive ticks.
+screen has closed and the audio context is available. Each client and then
+the server must observe at least 40 separate tick intervals over five seconds.
+Catch-up ticks less than 25 ms apart do not count. A stall over 500 ms restarts
+the readiness check. The existing harness timeout includes this preparation.
 The server checks both connections before starting the transfer clock. The two
 clients use 480 × 270 windows with a four-chunk render distance so software
 rendering leaves CPU time for packet handling on a shared worker.
