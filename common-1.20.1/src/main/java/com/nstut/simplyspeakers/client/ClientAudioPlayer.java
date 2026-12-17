@@ -1405,8 +1405,17 @@ public class ClientAudioPlayer {
             });
             if (admitted > 0) process.receipt(admitted);
         } catch (IllegalArgumentException | java.util.concurrent.RejectedExecutionException rejected) {
+            if (process.cancelled) return;
             process.cancelled = true;
-            process.receipt(-1);
+            try {
+                DOWNLOAD_IO.execute(() -> {
+                    process.cleanup();
+                    process.client.execute(() -> process.receipt(-1));
+                });
+            } catch (java.util.concurrent.RejectedExecutionException busy) {
+                // The reaper owns failed deletions and cleanup under saturation.
+                process.receipt(-1);
+            }
         }
     }
 

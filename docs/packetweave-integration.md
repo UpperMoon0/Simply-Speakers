@@ -51,8 +51,9 @@ state remains here.
 
 ## Deferred playback downloads
 
-The client validates each chunk and sends a cumulative receipt as soon as its
-FIFO disk executor accepts the write. At four pending writes per transfer
+The first receipt waits for the client to open the partial file and write the
+first chunk. For subsequent chunks, the client validates each chunk and sends
+a cumulative receipt when the FIFO disk executor accepts the write. At four pending writes per transfer
 (16 KiB), the receipt waits for the writer to catch up. The last receipt always
 waits for cache publication. A failed write cancels the transfer. The client
 checks the connection before sending receipts, and the server signals only
