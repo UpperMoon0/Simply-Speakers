@@ -66,4 +66,7 @@ class PacketWeaveIntegrationTest(unittest.TestCase):
                 client = (root/'com/nstut/simplyspeakers/client/ClientAudioPlayer.java').read_text(encoding='utf-8')
                 self.assertIn('OutboundTransfers.shared().start(peer, transactionId,', client)
                 self.assertIn('Audio download cancelled before publication', client)
+                self.assertIn('process.window.submit(', client)
+                self.assertIn('if (client.getConnection() != peer) return;', client)
+                self.assertNotIn('context.queue(', receipt)
 if __name__ == '__main__': unittest.main()

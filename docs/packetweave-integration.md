@@ -51,6 +51,14 @@ state remains here.
 
 ## Deferred playback downloads
 
+The client validates each chunk and sends a cumulative receipt as soon as its
+FIFO disk executor accepts the write. At four pending writes per transfer
+(16 KiB), the receipt waits for the writer to catch up. The last receipt always
+waits for cache publication. A failed write cancels the transfer. The client
+checks the connection before sending receipts, and the server signals only
+the matching PacketWeave gate from the packet handler. Player lookups and
+outbound dispatch stay on the server thread.
+
 The client keeps its own queue of pending tracks. Discarding a stopped request
 or failing to start it clears its busy-retry count so a later play can request
 the same track again.
