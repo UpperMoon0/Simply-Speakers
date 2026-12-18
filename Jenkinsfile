@@ -19,7 +19,7 @@ pipeline {
                         env.JOB_NAME != 'UpperMoon0-main/Simply-Speakers/main') {
                         error('Only host-managed canonical main is permitted')
                     }
-                    String revision = '0e6470808f7446dd139ad6a2c06e74eac56bb777'
+                    String revision = '5e1877ed3ac0c57571a6caab5b15bbdc330a39b5'
                     dir('control') {
                         checkout([$class: 'GitSCM', branches: [[name: revision]],
                             userRemoteConfigs: [[url: 'ssh://git@ssh.github.com:443/UpperMoon0/NsTut-CICD.git',
