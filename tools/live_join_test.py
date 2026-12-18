@@ -127,7 +127,7 @@ def command(root: Path, task: str, *additional_tasks: str) -> list[str]:
     wrapper = root / ("gradlew.bat" if os.name == "nt" else "gradlew")
     # Compile once at the original budget. Runtime supervisors still configure
     # loaders, but use a smaller independent budget while three game JVMs run.
-    running_game = ":runLiveJoinTest" in task
+    running_game = ":runLiveJoinTest" in task or task.endswith(":runCcLuaTestServer")
     heap = os.environ.get("SIMPLYSPEAKERS_LIVE_RUN_GRADLE_HEAP", "1024m") if running_game else os.environ.get("SIMPLYSPEAKERS_LIVE_GRADLE_HEAP", "2048m")
     return [
         str(wrapper),

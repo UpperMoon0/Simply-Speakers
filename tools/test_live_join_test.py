@@ -109,6 +109,20 @@ class LiveHarnessTest(unittest.TestCase):
         self.assertIn("--max-workers=2", observer)
         self.assertIn("-Dorg.gradle.jvmargs=-Xmx1024m", observer)
 
+    def test_cc_server_and_supervisor_have_independent_runtime_limits(self):
+        from cc_lua_test import TARGETS
+        root = live.Path(__file__).resolve().parents[1]
+        with patch.dict(live.os.environ, {}, clear=True):
+            for target in TARGETS:
+                with self.subTest(target=target):
+                    args = live.command(root, f":{target}:runCcLuaTestServer")
+                    self.assertIn("--max-workers=2", args)
+                    self.assertIn("-Dorg.gradle.jvmargs=-Xmx1024m", args)
+        server = (root / "build.gradle").read_text(encoding="utf-8").split(
+            "if (name == 'runCcLuaTestServer') {", 1)[1].split("}", 1)[0]
+        self.assertIn("maxHeapSize = '1G'", server)
+        self.assertIn("-XX:ActiveProcessorCount=2", server)
+
     def test_software_raster_workers_share_effective_cpu_budget(self):
         with patch.object(live.os, "sched_getaffinity", return_value=set(range(12)), create=True), \
                 patch.object(live.Path, "read_text", return_value="400000 100000\n"):

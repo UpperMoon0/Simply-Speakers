@@ -30,7 +30,6 @@ def run(root,target,timeout):
         port.bind(("127.0.0.1",25585))
     prepare(root,target)
     cmd=command(root,":"+target+":runCcLuaTestServer")
-    cmd=[arg.replace("--max-workers=4","--max-workers=2") for arg in cmd]
     process=popen(cmd,root)
     pump=OutputPump(process,target)
     try:
