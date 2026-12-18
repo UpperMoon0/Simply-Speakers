@@ -2,12 +2,45 @@ import json
 from pathlib import Path
 import tempfile
 import sys
+import subprocess
 import unittest
 from unittest.mock import patch
 import verify
 
 
 class VerificationPolicyTest(unittest.TestCase):
+    def test_receipt_identity_matches_across_git_checkout_line_ending_profiles(self):
+        def git(root, *args):
+            subprocess.run(["git", *args], cwd=root, check=True,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            source.mkdir()
+            git(source, "init", "-q")
+            git(source, "config", "core.autocrlf", "false")
+            (source / ".gitattributes").write_bytes((verify.ROOT / ".gitattributes").read_bytes())
+            (source / "example.py").write_bytes(b"print('test')\n")
+            (source / "gradlew.bat").write_bytes(b"@echo off\n")
+            git(source, "add", ".")
+            git(source, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                "-c", "commit.gpgsign=false", "commit", "-qm", "fixture")
+            linux = root / "linux"
+            windows = root / "windows"
+            git(root, "-c", "core.autocrlf=false", "-c", "core.eol=lf",
+                "clone", "-q", "--no-local", str(source), str(linux))
+            git(root, "-c", "core.autocrlf=true", "-c", "core.eol=crlf",
+                "clone", "-q", "--no-local", str(source), str(windows))
+            self.assertEqual((linux / "example.py").read_bytes(), (windows / "example.py").read_bytes())
+            self.assertEqual((windows / "gradlew.bat").read_bytes(), b"@echo off\r\n")
+            self.assertEqual(verify.checkout_identity(linux), verify.checkout_identity(windows))
+            self.assertFalse(verify.checkout_identity(windows)["dirty"])
+            (windows / "example.py").write_bytes(b"print('changed')\n")
+            self.assertTrue(verify.checkout_identity(windows)["dirty"])
+            self.assertNotEqual(verify.checkout_identity(linux)["source_sha256"],
+                                verify.checkout_identity(windows)["source_sha256"])
+
     def test_core_cannot_launch_games_or_configure_loader_tests(self):
         plan = verify.layer_plan("core", list(verify.TARGETS))
         self.assertEqual([name for name, _ in plan], ["harness", "core"])
