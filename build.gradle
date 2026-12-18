@@ -145,6 +145,13 @@ subprojects {
     }
     tasks.withType(JavaExec).configureEach {
         if (name == 'runLiveJoinTestServer') maxHeapSize = '1G'
+        if (name == 'runCcLuaTestServer') {
+            // The dedicated server shares the Windows job with Gradle and native libraries.
+            // Size it like the live server instead of letting G1 grow with host RAM.
+            minHeapSize = '64m'
+            maxHeapSize = '1G'
+            jvmArgs '-XX:ActiveProcessorCount=2', '-XX:ReservedCodeCacheSize=96m'
+        }
         if (name == 'runLiveJoinTestClient') maxHeapSize = '2G'
         if (name == 'runLiveJoinTestObserver') maxHeapSize = '1G'
         if (name in ['runLiveJoinTestClient', 'runLiveJoinTestObserver']) {
