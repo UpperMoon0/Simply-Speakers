@@ -39,7 +39,8 @@ class CiWorkflowTest(unittest.TestCase):
         for changed in (source.replace("timeout(time: 48,", "timeout(time: 480,"),
                         re.sub(r"[a-f0-9]{40}", "main", source),
                         source.replace("control/jenkins", "candidate/jenkins"),
-                        source.replace("readonly-central-ci-library", "other-credentials")):
+                        source.replace("readonly-mod-app-central-library-1353850365", "readonly-central-ci-library"),
+                        source.replace("https://github.com/", "ssh://git@ssh.github.com:443/")):
             with self.assertRaisesRegex(ValueError, "central Jenkins"):
                 validate_jenkins(changed)
         self.assertFalse((ROOT / ".github/workflows").exists())

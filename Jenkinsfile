@@ -19,11 +19,11 @@ pipeline {
                         env.JOB_NAME != 'UpperMoon0-main/Simply-Speakers/main') {
                         error('Only host-managed canonical main is permitted')
                     }
-                    String revision = '97f28bbcded8c85c0ac991c6441d70815f33c186'
+                    String revision = '65363988646b26276649ede075a2963a1caef9a6'
                     dir('control') {
                         checkout([$class: 'GitSCM', branches: [[name: revision]],
-                            userRemoteConfigs: [[url: 'ssh://git@ssh.github.com:443/UpperMoon0/NsTut-CICD.git',
-                                                credentialsId: 'readonly-central-ci-library']]])
+                            userRemoteConfigs: [[url: 'https://github.com/UpperMoon0/NsTut-CICD.git',
+                                                credentialsId: 'readonly-mod-app-central-library-1353850365']]])
                         withEnv(['SPEAKERS_CONTROL=' + revision]) {
                             sh 'test "$(git rev-parse HEAD)" = "$SPEAKERS_CONTROL" && git merge-base --is-ancestor HEAD refs/remotes/origin/main'
                         }
