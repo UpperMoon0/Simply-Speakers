@@ -2,6 +2,7 @@ package com.nstut.simplyspeakers.client;
 
 import com.nstut.simplyspeakers.testing.LivePlaybackServerProbe;
 import net.minecraft.client.Minecraft;
+import com.nstut.simplyspeakers.testing.LiveTickReadiness;
 
 /** Client evidence comes from actual decoder/OpenAL resources, never a synthetic packet. */
 final class LivePlaybackClientProbe {
@@ -12,6 +13,9 @@ final class LivePlaybackClientProbe {
     private static final String[] OBSERVER_PHASES = {"observer_started", "observer_farther", "observer_out_of_range",
             "observer_reentered", "observer_paused", "observer_resumed", "observer_stopped", "observer_restarted", "observer_removed"};
     private static int phase, ticks, observerPhase, observerStableTicks;
+    private static Object readyConnection;
+    private static final LiveTickReadiness worldClock = new LiveTickReadiness();
+    private static Object loadingConnection;
     private static float observerInitialGain, observerInitialOffset;
     private static int settingIndex;
     private static boolean settingSent;
@@ -22,6 +26,23 @@ final class LivePlaybackClientProbe {
     static void tick(Minecraft client) {
         if (Boolean.getBoolean("simplyspeakers.zonePreviewTest")) { verifyZonePreview(client); return; }
         if (!LivePlaybackServerProbe.enabled()) return;
+        // Server join precedes terrain loading. Keep that one-time cost outside
+        // the measured uncached transfer, including on the slower of the two peers.
+        if (client == null || client.getConnection() == null || client.player == null || client.level == null) return;
+        if (readyConnection != client.getConnection()) {
+            if (loadingConnection != client.getConnection()) {
+                loadingConnection = client.getConnection();
+                worldClock.reset();
+            }
+            if (client.screen != null || client.getOverlay() != null || !ClientAudioPlayer.contextAvailable()) {
+                worldClock.reset();
+                return;
+            }
+            if (!worldClock.observe(System.nanoTime())) return;
+            readyConnection = client.getConnection();
+            client.getConnection().sendCommand("simplyspeakers_verify_ready");
+        }
+        if (!LiveDownloadClientProbe.fixtureStarted()) return;
         LiveUploadClientProbe.tick(client);
         LiveDownloadClientProbe.tick();
         if ("observer".equals(System.getProperty("simplyspeakers.livePlaybackRole", "carrier"))) {
@@ -285,7 +306,16 @@ final class LivePlaybackClientProbe {
                 if (resolved == null || actual.distanceToSqr(resolved) > 1 || !(gain > 0)) return;
                 distance = actual.distanceTo(client.player.position());
                 if (observerPhase == 0) {
-                    if (distance < 7 || distance > 10 || ++observerStableTicks < 5) return;
+                    // Catch-up ticks can all run during the real-time entry fade.
+                    // Compare distance attenuation only after the envelope reaches unity.
+                    var fadeField = resource.getClass().getDeclaredField("boundaryFade");
+                    fadeField.setAccessible(true);
+                    var fade = (com.nstut.simplyspeakers.audio.BoundaryFade) fadeField.get(resource);
+                    if (!fade.fullyAudible() || distance < 7 || distance > 10) {
+                        observerStableTicks = 0;
+                        return;
+                    }
+                    if (++observerStableTicks < 5) return;
                     observerInitialGain = gain; observerInitialOffset = snapshot.offset(); portableInitialPosition = actual;
                 } else if (observerPhase == 1) {
                     if (distance < 30 || distance > 34 || actual.distanceToSqr(portableInitialPosition) < 400

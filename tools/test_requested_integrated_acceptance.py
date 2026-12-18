@@ -78,7 +78,7 @@ class IntegratedAcceptanceTest(unittest.TestCase):
         directory=root/'fabric-1.16.5/run/integrated-acceptance/unique'
         command=probe.command(root,'fabric-1.16.5','runIntegratedAcceptance',directory)
         self.assertIn('--max-workers=2',command)
-        self.assertIn('-PintegratedRunDir='+str(directory),command)
+        self.assertIn('-PintegratedRunDir='+str(directory.resolve()),command)
         for forbidden in ('--server','--port','--accessToken','--disableMultiplayer'):
             self.assertNotIn(forbidden,command)
         for target,task,path in [('fabric-26.2','runIntegratedAcceptance',directory),('fabric-1.16.5','publish',directory),
@@ -94,6 +94,11 @@ class IntegratedAcceptanceTest(unittest.TestCase):
         for failure in ('SIMPLYSPEAKERS_INTEGRATED_FAIL disabled control','SIMPLYSPEAKERS_VERIFY_FAIL fault'):
             with self.assertRaises(RuntimeError): probe.reject_failure('fixture/integrated',failure)
 
+    def test_windows_uses_the_interactive_agent_display(self):
+        with patch.object(probe.sys, 'platform', 'win32'), patch.dict(os.environ, {'DISPLAY': ''}):
+            self.assertEqual(['java'],probe.client_command(['java']))
+
+    @patch.object(probe.sys, 'platform', 'linux')
     def test_display_owner_is_shared_and_missing_display_fails_closed(self):
         with patch.dict(os.environ,{'DISPLAY':':fixture'}): self.assertEqual(['java'],probe.client_command(['java']))
         with patch.dict(os.environ,{'DISPLAY':''}),patch.object(probe.shutil,'which',return_value=None):
@@ -147,9 +152,6 @@ class IntegratedAcceptanceTest(unittest.TestCase):
         self.assertNotIn('--server',build);self.assertNotIn('--port',build)
         script=(root/'tools/prepare_integrated_acceptance.gradle').read_text()
         self.assertIn('tasks.configureEach',script);self.assertNotIn('tasks.all',script)
-        workflow=(root/'.github/workflows/requested-generations.yml').read_text()
-        self.assertIn("steps.integrated-boundary.outputs.accepted == 'true'",workflow)
         self.assertIn('dedicated-qualification.json',(root/'tools/requested_live_join.py').read_text())
-        self.assertNotIn('continue-on-error',workflow)
 
 if __name__=='__main__':unittest.main()

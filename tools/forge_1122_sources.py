@@ -181,6 +181,32 @@ def convert(text,name):
     if name=='SpeakerScreen.java':
         text=text.replace('var mouse = Minecraft.getMinecraft().mouseHandler;', 'var mouse = new '+P+'LegacyMouse();')
         text=text.replace('var window = Minecraft.getMinecraft().getWindow();', 'var window = new '+P+'LegacyWindow();')
+    if name=='ZonePreviewRenderer.java':
+        text=text.replace('org.lwjgl.opengl.GL.getCapabilities()', 'org.lwjgl.opengl.GLContext.getCapabilities()')
+        text=text.replace('GL11.glGetIntegerv(', 'GL11.glGetInteger(')
+        text=text.replace('GL20.glUniformMatrix4fv(', 'GL20.glUniformMatrix4(')
+    if name=='DirectionalPreview.java':
+        text=text.replace('    private static final org.joml.Matrix4f viewProjection = new org.joml.Matrix4f();\n','')
+        begin=text.rfind('    private static ',0,text.index('capturedView, capturedProjection;'))
+        text=text.replace('capturedCamera=null;capturedView=null;capturedProjection=null;','')
+        end=text.index('    public static void reload()',begin)
+        text=text[:begin]+'''    public static void renderWorld(java.nio.FloatBuffer matrixBuffer, double cameraX, double cameraY, double cameraZ, float partial) {
+        var client=net.minecraft.client.Minecraft.getMinecraft();
+        if(remaining<=0 || client.world==null || client.world!=world || client.currentScreen!=null)return;
+        double originX=renderOrigin.x,originY=renderOrigin.y,originZ=renderOrigin.z;
+        if(portableHolder!=null) {
+            var holder=client.world.getPlayerEntityByUUID(portableHolder);
+            if(holder==null || !holder.isEntityAlive()) { clear(); return; }
+            originX=holder.lastTickPosX+(holder.posX-holder.lastTickPosX)*partial;
+            originY=holder.lastTickPosY+(holder.posY-holder.lastTickPosY)*partial+.5;
+            originZ=holder.lastTickPosZ+(holder.posZ-holder.lastTickPosZ)*partial;
+            rotation=Math.toRadians(holder.prevRotationYaw+net.minecraft.util.math.MathHelper.wrapDegrees(holder.rotationYaw-holder.prevRotationYaw)*partial+180);
+        }
+        if(mesh!=null) { renderer.upload(mesh); mesh=null; }
+        try { renderer.draw(matrixBuffer,originX-cameraX,originY-cameraY,originZ-cameraZ,rotation); } catch(RuntimeException error) { renderer.fail(error); }
+        if(renderer.hasResources()) emitted++;
+    }
+'''+text[end:]
     if name=='DirectionalPreview.java':
         text=re.sub(r'\s*var particle=new DustParticleOptions\([^;]*;\s*client.world.addAlwaysVisibleParticle\([^;]*;', '\n            client.world.spawnParticle(net.minecraft.util.EnumParticleTypes.REDSTONE, renderOrigin.x+x, renderOrigin.y+point.y(), renderOrigin.z+z, Math.max(0.001, ((color>>16)&255)/255.0), ((color>>8)&255)/255.0, (color&255)/255.0);',text)
         text=text.replace('import net.minecraft.core.particles.DustParticleOptions;','')
@@ -191,12 +217,23 @@ def convert(text,name):
         text=text.replace('boolean migratedInternalId = !tag.hasKey(NBT_INTERNAL_ID);', 'boolean migratedInternalId = !tag.hasUniqueId(NBT_INTERNAL_ID) && !tag.hasKey(NBT_INTERNAL_ID);')
     return isolate_client_packet_handlers(text,name,'!{context}.get().isClient()')
 
+def dependency_properties(root=ROOT):
+    properties=(root/'gradle.properties').read_text(encoding='utf-8')
+    result={}
+    for key in ('mod_version','openui_version','packetweave_version'):
+        matches=re.findall(r'^[ \t]*'+key+r'[ \t]*=[ \t]*([0-9]+(?:\.[0-9]+)+)[ \t]*$',properties,re.M)
+        if len(matches)!=1:raise ValueError(f'Missing, duplicate or invalid {key}')
+        result[key]=matches[0]
+    return result
+
 def generate(output):
+    properties=dependency_properties()
     generated=set()
-    for folder in ['common/src/main/java','common-1.20.1/src/main/java','shared/runtime-verification/src/main/java','common-legacy/src/main/java','forge-1.12.2/src/main/java']:
+    for folder in ['shared/client-preview/src/main/java','common/src/main/java','common-1.20.1/src/main/java','shared/runtime-verification/src/main/java','common-legacy/src/main/java','forge-1.12.2/src/main/java']:
         source=ROOT/folder
         for path in source.rglob('*.java'):
             if folder=='shared/runtime-verification/src/main/java' and path.name not in ['LiveUploadServerProbe.java','LiveUploadClientProbe.java','LiveDownloadClientProbe.java']:continue
+            if path.name in ('ZonePreviewLevelMixin.java','ZonePreviewCompositeMixin.java','ZonePreviewReloadMixin.java','ZonePreviewRuntimeProbe.java','ZonePreviewFrameProbeMixin.java','ZonePreviewOffscreenMixin.java'):continue
             if folder=='common-1.20.1/src/main/java' and path.name in OVERRIDES:continue
             target=output/path.relative_to(source);target.parent.mkdir(parents=True,exist_ok=True)
             value=path.read_text(encoding='utf-8')
@@ -205,7 +242,7 @@ def generate(output):
             if folder=='shared/runtime-verification/src/main/java':
                 value=value.replace('LivePlaybackServerProbe.enabled()', 'Boolean.getBoolean("simplyspeakers.livePlaybackTest")').replace('import com.nstut.simplyspeakers.testing.LivePlaybackServerProbe;', '')
                 value=value.replace('.blockPosition()', '.getPosition()').replace('.offset(2, 1, 0)', '.add(2, 1, 0)')
-            value=value.replace('@VERSION@',next(line.split('=',1)[1].strip() for line in (ROOT/'gradle.properties').read_text().splitlines() if line.strip().startswith('mod_version')))
+            value=value.replace('@VERSION@',properties['mod_version']).replace('@OPENUI_MIN@',properties['openui_version']).replace('@PACKETWEAVE_MIN@',properties['packetweave_version'])
             target.write_text(value,encoding='utf-8');generated.add(target)
     for path in output.rglob('*.java'):
         if path not in generated:path.unlink()

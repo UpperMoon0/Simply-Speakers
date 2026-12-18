@@ -1,6 +1,7 @@
 package com.nstut.simplyspeakers.network;
 
 import com.nstut.simplyspeakers.SimplySpeakers;
+import com.nstut.simplyspeakers.audio.AudioDownloadStatus;
 import com.nstut.simplyspeakers.client.ClientAudioPlayer;
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -15,6 +16,10 @@ public class SendAudioFilePacketS2C implements CustomPacketPayload {
     
     public static final StreamCodec<RegistryFriendlyByteBuf, SendAudioFilePacketS2C> STREAM_CODEC = 
         StreamCodec.of(SendAudioFilePacketS2C::encode, SendAudioFilePacketS2C::decode);
+
+    // Empty chunks with negative indices carry a result for this transfer ID.
+    public static final int BUSY = AudioDownloadStatus.BUSY;
+    public static final int UNAVAILABLE = AudioDownloadStatus.UNAVAILABLE;
 
     private final String audioId;
     private final java.util.UUID transferId;

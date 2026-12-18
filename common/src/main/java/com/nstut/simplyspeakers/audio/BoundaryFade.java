@@ -35,5 +35,7 @@ public final class BoundaryFade {
         wasAudible = false;
     }
 
+    public boolean fullyAudible() { return wasAudible && level >= 1f; }
+
     public boolean silent() { return level <= 0f; }
 }

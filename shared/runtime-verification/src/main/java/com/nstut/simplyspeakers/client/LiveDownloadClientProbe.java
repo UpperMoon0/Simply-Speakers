@@ -14,6 +14,9 @@ final class LiveDownloadClientProbe {
         audioId = id;
         requested = System.nanoTime();
     }
+    // Only the server fixture created after both participants join requests verification.wav.
+    static boolean fixtureStarted() { return requested != 0; }
+
     static void downloaded(String id, long bytes) {
         if (!id.equals(audioId)) return;
         if (bytes != com.nstut.simplyspeakers.testing.WaveFixture.LIVE_TRANSFER_BYTES)

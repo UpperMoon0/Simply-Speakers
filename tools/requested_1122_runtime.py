@@ -17,6 +17,7 @@ import subprocess
 import sys
 import time
 import live_join_test as live
+import prefetch_legacy_asset_aliases as assets
 from verify import checkout_lock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,6 +50,11 @@ def prepare(module: Path) -> None:
     eula = server / 'eula.txt'
     if not eula.is_file() or not any(line.strip().lower() == 'eula=true' for line in eula.read_text().splitlines()):
         raise RuntimeError(f'Minecraft EULA must already be accepted in {eula}; this harness will not accept it')
+    # Preserve previous screenshots outside the fixed capture path. The game
+    # still refuses a stale image and must produce a fresh capture every run.
+    previous = client / 'screenshots' / 'placed-speaker-1122.png'
+    if previous.is_file():
+        previous.rename(previous.with_name(f'placed-speaker-1122-{time.time_ns()}.png'))
     # A fresh uniquely named fixture world avoids stale emitter/catalog evidence.
     (server / 'server.properties').write_text(
         'online-mode=false\nserver-ip=127.0.0.1\nserver-port=25576\n'
@@ -64,12 +70,15 @@ def command(root: Path, task: str, openui: Path, packetweave: Path) -> list[str]
     if task not in ('classes', 'runLegacyRuntimeServer', 'runLegacyRuntimeClient'):
         raise ValueError('Unsupported native acceptance task: ' + task)
     module = root / 'forge-1.12.2'
-    return ['bash', str(module / 'gradlew'), '--project-dir', str(module), task,
+    wrapper = [str(module / 'gradlew.bat')] if sys.platform == 'win32' else ['bash', str(module / 'gradlew')]
+    return [*wrapper, '--project-dir', str(module), task,
             '--no-daemon', '--no-parallel', '--console=plain', '--max-workers=2',
             '-Dorg.gradle.jvmargs=-Xmx256m -XX:ActiveProcessorCount=2',
             '-PopenuiJar=' + str(openui.resolve()), '-PpacketweaveJar=' + str(packetweave.resolve())]
 
 def client_command(root: Path, openui: Path, packetweave: Path) -> list[str]:
+    if sys.platform == "win32":
+        return command(root, 'runLegacyRuntimeClient', openui, packetweave)
     # LWJGL 2.9.4's XRandR.populate invokes the real `xrandr -q` executable.
     # An absent executable or parser failure clears its screen names, which
     # LinuxDisplay.getAvailableDisplayModes then indexes without a length guard.
@@ -100,7 +109,9 @@ def artifact(path: Path) -> dict[str, str]:
 def run_preparation(cmd: list[str], cwd: Path, timeout: float, label: str) -> None:
     """Bound each prerequisite graph and always retire its entire owned session."""
     if os.name == 'nt':
-        raise RuntimeError('Native 1.12 acceptance preparation requires POSIX process sessions')
+        if sys.platform != "win32":
+            raise RuntimeError("Expected a Windows job or POSIX session")
+        cmd = [sys.executable, str(ROOT / 'tools/windows_preparation.py'), *cmd]
     process = live.popen(cmd, cwd)
     pump = None
     try:
@@ -124,7 +135,7 @@ def run(args) -> None:
     module = ROOT / 'forge-1.12.2'
     dependencies = {'openui': artifact(args.openui_jar), 'packetweave': artifact(args.packetweave_jar)}
     if not os.environ.get('JAVA_HOME'): raise RuntimeError('Set JAVA_HOME to the genuine Java 8 game runtime')
-    java_version = subprocess.check_output([str(Path(os.environ['JAVA_HOME']) / 'bin/java'), '-version'], stderr=subprocess.STDOUT, text=True)
+    java_version = subprocess.check_output([str(Path(os.environ['JAVA_HOME']) / ('bin/java.exe' if os.name == 'nt' else 'bin/java')), '-version'], stderr=subprocess.STDOUT, text=True)
     if 'version "1.8.' not in java_version: raise RuntimeError('Native Forge 1.12 game runtime must be Java 8')
     client_launch = client_command(ROOT, args.openui_jar, args.packetweave_jar)
     prepare(module)
@@ -138,6 +149,10 @@ def run(args) -> None:
     verified = False
     try:
         run_preparation(command(ROOT, 'classes', args.openui_jar, args.packetweave_jar), ROOT, args.timeout, 'prepare-classes')
+        # FG3 downloads icons/minecraft.icns and minecraft/icons/minecraft.icns
+        # concurrently to the same hash. Prime aliases, then run its full validation.
+        gradle_home = Path(os.environ.get('GRADLE_USER_HOME', Path.home() / '.gradle'))
+        assets.run(gradle_home / 'caches/forge_gradle/assets')
         # Resolve both task graphs serially; no concurrent compilation/remapping.
         for task in ('runLegacyRuntimeServer', 'runLegacyRuntimeClient'):
             run_preparation(command(ROOT, task, args.openui_jar, args.packetweave_jar) +

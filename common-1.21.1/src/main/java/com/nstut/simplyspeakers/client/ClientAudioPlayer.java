@@ -15,6 +15,7 @@ import com.nstut.packetweave.api.ChunkedTransfer;
 import com.nstut.simplyspeakers.client.screens.SpeakerScreen;
 import com.nstut.simplyspeakers.client.compat.sable.ClientSpeakerSpatialResolver;
 import com.nstut.simplyspeakers.network.RequestAudioFilePacketC2S;
+import com.nstut.simplyspeakers.network.SendAudioFilePacketS2C;
 import com.nstut.simplyspeakers.network.RemoteStreamEofPacketC2S;
 import com.nstut.simplyspeakers.network.RequestAudioListPacketC2S;
 import com.nstut.simplyspeakers.network.UploadAudioDataPacketC2S;
@@ -112,7 +113,7 @@ public class ClientAudioPlayer {
     private static final Map<String, StreamingAudioResource> networkResources = new ConcurrentHashMap<>();
     private static final Map<UUID, UploadProcess> activeUploads = new ConcurrentHashMap<>();
     private static final java.util.concurrent.ExecutorService DOWNLOAD_IO = new java.util.concurrent.ThreadPoolExecutor(
-            2, 2, 0L, java.util.concurrent.TimeUnit.MILLISECONDS, new java.util.concurrent.ArrayBlockingQueue<>(32),
+            1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS, new java.util.concurrent.ArrayBlockingQueue<>(32),
             task -> { Thread thread = new Thread(task, "Simply Speakers Download IO"); thread.setDaemon(true); return thread; });
     private static final Map<String, DownloadProcess> activeDownloads = new ConcurrentHashMap<>();
     // Disconnect must free request slots immediately. Old partial files are
@@ -1351,7 +1352,10 @@ public class ClientAudioPlayer {
             BoundedAudioDownloadQueue.Request next = deferredDownloads.poll();
             if (next == null) return;
             List<PlayRequest> waiting = pendingPlays.get(next.audioId());
-            if (waiting == null || waiting.isEmpty()) continue; // Stopped while queued.
+            if (waiting == null || waiting.isEmpty()) {
+                busyRetryCounts.remove(next.audioId());
+                continue; // Stopped while queued. A later play starts with a fresh retry budget.
+            }
             if (activeDownloads.containsKey(next.audioId())) continue;
             try {
                 DownloadProcess process = new DownloadProcess(next.audioId(), next.filename());
@@ -1361,6 +1365,7 @@ public class ClientAudioPlayer {
             } catch (IOException | RuntimeException failure) {
                 activeDownloads.remove(next.audioId());
                 pendingPlays.remove(next.audioId());
+                busyRetryCounts.remove(next.audioId());
                 SimplySpeakers.LOGGER.warn("Unable to request queued audio {}", next.audioId(), failure);
             }
         }
@@ -1383,40 +1388,51 @@ public class ClientAudioPlayer {
     public static void handleAudioFileChunk(String audioId, UUID transferId, int index, byte[] data, boolean isLast) {
         DownloadProcess process = activeDownloads.get(audioId);
         if (process == null || !process.transferId.equals(transferId) || process.peer != Minecraft.getInstance().getConnection()) return;
-        if (index == -1 && data.length == 0) {
+        if (index == SendAudioFilePacketS2C.UNAVAILABLE && data.length == 0) {
+            process.busyRejected = false;
+            process.cancelled = true;
+            SimplySpeakers.LOGGER.warn("Requested audio is unavailable: {}", audioId);
+            return;
+        }
+        if (index == SendAudioFilePacketS2C.BUSY && data.length == 0) {
             process.busyRejected = true;
             process.cancelled = true;
             SimplySpeakers.LOGGER.warn("Audio download rejected or timed out; retrying with bounded backoff: {}", audioId);
             return;
         }
-        if (process.cancelled || !process.inFlight.compareAndSet(false, true)) {
-            process.cancelled = true;
-            NetworkManager.sendToServer(new com.nstut.simplyspeakers.network.AudioDownloadReceiptPacketC2S(-1, transferId));
-            return;
-        }
         try {
-            DOWNLOAD_IO.execute(() -> {
-                long receipt = -1;
+            if (process.cancelled) throw new IllegalArgumentException("Download cancelled");
+            long admitted = process.window.submit(index, data.length,
+                    com.nstut.packetweave.api.OutboundTransfers.CHUNK_BYTES, Config.MAX_FILE_SIZE,
+                    isLast, DOWNLOAD_IO, () -> {
                 try {
                     if (process.cancelled || activeDownloads.get(audioId) != process)
                         throw new IOException("Audio download invalidated");
                     process.addData(index, data);
                     if (isLast) process.complete();
-                    receipt = process.received;
+                    com.nstut.simplyspeakers.audio.DownloadTrace.chunk("written", transferId, index, isLast);
                 } catch (IOException | RuntimeException error) {
-                    process.cancelled = true; process.cleanup();
+                    process.cancelled = true;
+                    process.cleanup();
                     SimplySpeakers.LOGGER.warn("Audio download failed: {}", error.getMessage());
-                } finally { process.inFlight.set(false); }
-                long committed = receipt;
-                process.client.execute(() -> {
-                    if (process.client.getConnection() == process.peer) {
-                        NetworkManager.sendToServer(new com.nstut.simplyspeakers.network.AudioDownloadReceiptPacketC2S(process.cancelled ? -1 : committed, transferId));
-                    }
-                });
+                }
+            }, () -> {
+                long written = process.received;
+                process.client.execute(() -> process.receipt(written));
             });
-        } catch (java.util.concurrent.RejectedExecutionException busy) {
-            process.cancelled = true; process.inFlight.set(false);
-            NetworkManager.sendToServer(new com.nstut.simplyspeakers.network.AudioDownloadReceiptPacketC2S(-1, transferId));
+            if (admitted > 0) process.receipt(admitted);
+        } catch (IllegalArgumentException | java.util.concurrent.RejectedExecutionException rejected) {
+            if (process.cancelled) return;
+            process.cancelled = true;
+            try {
+                DOWNLOAD_IO.execute(() -> {
+                    process.cleanup();
+                    process.client.execute(() -> process.receipt(-1));
+                });
+            } catch (java.util.concurrent.RejectedExecutionException busy) {
+                // The reaper owns failed deletions and cleanup under saturation.
+                process.receipt(-1);
+            }
         }
     }
 
@@ -1474,7 +1490,15 @@ public class ClientAudioPlayer {
         private final UUID transferId = UUID.randomUUID();
         private final Minecraft client = Minecraft.getInstance();
         private final Object peer = client.getConnection();
-        private final java.util.concurrent.atomic.AtomicBoolean inFlight = new java.util.concurrent.atomic.AtomicBoolean();
+        private final DownloadWindow window = new DownloadWindow();
+
+        private void receipt(long bytes) {
+            if (client.getConnection() != peer) return;
+            long credit = cancelled ? -1 : bytes;
+            NetworkManager.sendToServer(new com.nstut.simplyspeakers.network.AudioDownloadReceiptPacketC2S(credit, transferId));
+            com.nstut.simplyspeakers.audio.DownloadTrace.receipt("receipt", transferId, credit);
+        }
+
         private volatile boolean cancelled;
         private volatile boolean busyRejected;
         private volatile long activity = System.nanoTime();

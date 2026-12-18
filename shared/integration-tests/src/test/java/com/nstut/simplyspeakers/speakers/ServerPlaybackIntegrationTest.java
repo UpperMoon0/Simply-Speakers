@@ -644,6 +644,40 @@ class ServerPlaybackIntegrationTest {
         assertEquals(.95f, updated.getExtras().directionality(), .001);
     }
 
+    @Test @SuppressWarnings("unchecked")
+    void deferredDownloadGrantFollowsRetainedListenersWithoutReplaying(@TempDir Path world) throws Exception {
+        var files = new com.nstut.simplyspeakers.audio.AudioFileManager(world);
+        try {
+            var track = files.saveFile(new java.io.ByteArrayInputStream(
+                    com.nstut.simplyspeakers.testing.WaveFixture.tone(2)), "grant.wav", UUID.randomUUID().toString());
+            environment.when(ServerPlaybackEnvironment::audioFiles).thenReturn(files);
+            state().setAudioId(track.getUuid());
+            state().setAudioFilename("grant.wav");
+            state().setLooping(true);
+            var retained = player(1);
+            var leaving = player(2);
+            play();
+            scan();
+            var field = files.getClass().getDeclaredField("playbackGrants");
+            field.setAccessible(true);
+            var grants = (java.util.Map<String,Long>)field.get(files);
+            String keep = retained.getUUID() + ":" + track.getUuid();
+            String stop = leaving.getUUID() + ":" + track.getUuid();
+            assertTrue(grants.containsKey(keep) && grants.containsKey(stop));
+            // Simulate a transfer waiting beyond its grant without sleeping two minutes.
+            grants.put(keep, 1L);
+            grants.put(stop, 1L);
+            move(leaving, 100);
+            packets.clear();
+            scan();
+            assertTrue(grants.get(keep) > System.currentTimeMillis());
+            assertTrue(grants.getOrDefault(stop, 0L) <= System.currentTimeMillis());
+            assertEquals(0, packets(PlayAudioPacketS2C.class));
+        } finally {
+            files.shutdown();
+        }
+    }
+
     @Test void realFileDurationEndsPlaybackAtTickZeroAndLoopOffsetsWrap(@TempDir Path world) throws Exception {
         var files = new com.nstut.simplyspeakers.audio.AudioFileManager(world);
         try {

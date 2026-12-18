@@ -14,7 +14,7 @@ import net.minecraftforge.event.RegistryEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
-@Mod(modid="simplyspeakers",name="Simply Speakers",version="@VERSION@",acceptedMinecraftVersions="[1.12.2]",dependencies="required-after:openui_mc;required-after:packetweave")
+@Mod(modid="simplyspeakers",name="Simply Speakers",version="@VERSION@",acceptedMinecraftVersions="[1.12.2]",dependencies="required-after:openui_mc@[@OPENUI_MIN@,);required-after:packetweave@[@PACKETWEAVE_MIN@,)")
 public final class SimplySpeakersForge {
  @SidedProxy(clientSide="com.nstut.simplyspeakers.client.LegacyClient",serverSide="com.nstut.simplyspeakers.forge.CommonProxy")
  public static CommonProxy PROXY;

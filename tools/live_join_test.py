@@ -10,6 +10,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -122,7 +123,7 @@ class OutputPump:
             time.sleep(0.05)
 
 
-def command(root: Path, task: str) -> list[str]:
+def command(root: Path, task: str, *additional_tasks: str) -> list[str]:
     wrapper = root / ("gradlew.bat" if os.name == "nt" else "gradlew")
     # Compile once at the original budget. Runtime supervisors still configure
     # loaders, but use a smaller independent budget while three game JVMs run.
@@ -131,6 +132,7 @@ def command(root: Path, task: str) -> list[str]:
     return [
         str(wrapper),
         task,
+        *additional_tasks,
         "--no-daemon",
         "--console=plain",
         "--max-workers=2" if running_game else "--max-workers=4",
@@ -138,7 +140,7 @@ def command(root: Path, task: str) -> list[str]:
     ]
 
 
-def popen(cmd: list[str], root: Path) -> subprocess.Popen[str]:
+def popen(cmd: list[str], root: Path, *, client_env: dict[str, str] | None = None) -> subprocess.Popen[str]:
     kwargs: dict[str, object] = {
         "cwd": root,
         "stdin": subprocess.PIPE,
@@ -146,7 +148,7 @@ def popen(cmd: list[str], root: Path) -> subprocess.Popen[str]:
         "stderr": subprocess.STDOUT,
         "text": True,
         "bufsize": 1,
-        "env": {**os.environ, "ALSOFT_DRIVERS": "null"},
+        "env": {**os.environ, "ALSOFT_DRIVERS": "null", **(client_env or {})},
     }
     if os.name == "nt":
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
@@ -213,6 +215,28 @@ def stop_tree(process: subprocess.Popen[str], graceful_server: bool = False) -> 
                 pass
 
 
+def software_rendering() -> bool:
+    return (sys.platform == "linux" and os.environ.get("LIBGL_ALWAYS_SOFTWARE") == "1"
+            and os.environ.get("GALLIUM_DRIVER") == "llvmpipe")
+
+
+def software_renderer_threads() -> tuple[int, int]:
+    """Split the effective CPU budget between two Mesa clients and the server.
+
+    Reserve one execution slot for each game main thread; Mesa's default per
+    client uses the entire worker affinity and competes with the receipt-paced
+    server. This is a per-client raster worker limit, not a host/cgroup change.
+    """
+    available = len(os.sched_getaffinity(0))
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()
+        if quota != "max":
+            available = min(available, max(1, int(quota) // int(period)))
+    except (OSError, ValueError, ZeroDivisionError):
+        pass
+    return available, max(1, (available - 3) // 2)
+
+
 def prepare_server(module_dir: Path) -> None:
     server_dir = module_dir / "run" / "live-join" / "server"
     server_dir.mkdir(parents=True, exist_ok=True)
@@ -234,7 +258,12 @@ def prepare_server(module_dir: Path) -> None:
         "level-type=minecraft:flat\n"
         'generator-settings={"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"structure_overrides":[]}\n'
         "motd=Simply Speakers live join test\n"
-        "spawn-protection=0\n",
+        "spawn-protection=0\n"
+        # Clients already render four chunks. Keep five server chunks (80
+        # blocks) available for the full 64-block audio range and all portable
+        # positions, instead of generating the default ten-chunk world radius
+        # while both CPU-rendered clients boot and exchange real file receipts.
+        + ("view-distance=5\nsimulation-distance=5\n" if software_rendering() else ""),
         encoding="utf-8",
     )
 
@@ -255,8 +284,13 @@ def prepare_client(module_dir: Path, role: str = "client") -> None:
         "onboardAccessibility:false\n"
         "skipMultiplayerWarning:true\n"
         "pauseOnLostFocus:false\n"
+        # Both software-rendered clients share the worker with a dedicated
+        # server. Limit raster work without shortening the spatial test range.
+        "overrideWidth:480\n"
+        "overrideHeight:270\n"
+        "enableVsync:false\n"
         "renderDistance:4\n"
-        "simulationDistance:4\n"
+        "simulationDistance:5\n"
         "maxFps:30\n"
         "soundCategory_master:1.0\n"
         "soundCategory_record:1.0\n",
@@ -266,25 +300,107 @@ def prepare_client(module_dir: Path, role: str = "client") -> None:
 
 def client_command(root: Path, module: str, observer: bool = False) -> list[str]:
     task = "runLiveJoinTestObserver" if observer else "runLiveJoinTestClient"
-    cmd = command(root, f":{module}:{task}")
+    return with_display(command(root, f":{module}:{task}"))
+
+
+def with_display(cmd: list[str], *, observer: bool = False) -> list[str]:
     if os.name != "nt" and not os.environ.get("DISPLAY"):
         xvfb = shutil.which("xvfb-run")
         if xvfb is None:
             raise RuntimeError("DISPLAY is unset and xvfb-run is not installed")
-        cmd = [xvfb, "-a", *cmd]
+        # Give simultaneous client boots distinct starting display numbers.
+        cmd = [xvfb, "-a", "-n", "199" if observer else "99", *cmd]
     return cmd
 
 
-def prepare_client_runtimes(root: Path, module: str, timeout: int) -> None:
-    # The two real launches use separate Gradle processes but share loader asset
-    # caches. Prepare BOTH exact run-task dependency graphs serially first: the
-    # observer can have its own run-directory/configuration prerequisites.
-    # A classes build alone does not fetch assets or prepare the game runtimes.
+FORGE_USERDEV_ENV = {"MOD_CLASSES", "target", "MC_VERSION", "MCP_VERSION", "MCP_MAPPINGS",
+                     "FORGE_GROUP", "FORGE_VERSION", "assetIndex", "assetDirectory", "nativesDirectory"}
+
+
+
+def windows_java_args(argv, directory):
+    """Keep long native Minecraft classpaths out of the Windows command line (Java 9+)."""
+    path = directory / ".jvm-tmp" / "minecraft.args"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if any("\r" in arg or "\n" in arg for arg in argv):
+        raise RuntimeError("Unexpected newline in native launch plan")
+    quoted = ['"' + arg.replace("\\", "\\\\").replace('"', '\\"') + '"' for arg in argv[1:]]
+    path.write_text("\n".join(quoted) + "\n", encoding="utf-8")
+    return [argv[0], "@" + str(path.resolve())]
+
+
+def read_client_plan(path: Path, expected: Path) -> tuple[list[str], dict[str, str]]:
+    # Null-delimited argv avoids shell parsing, even for paths containing spaces.
+    fields = path.read_bytes().decode("utf-8").split("\0")
+    if len(fields) < 7 or fields[-1] != "" or Path(fields[0]) != expected.resolve():
+        raise RuntimeError("Invalid native launch plan for " + str(expected))
+    # The empty field separates loader environment entries from the Java argv.
+    separator = fields.index("", 1)
+    client_env = {}
+    for entry in fields[1:separator]:
+        key, _, value = entry.partition("=")
+        if not value or key in client_env or key not in FORGE_USERDEV_ENV:
+            raise RuntimeError("Invalid loader environment in native launch plan")
+        client_env[key] = value
+    argv = fields[separator + 1:-1]
+    if not argv:
+        raise RuntimeError("Missing native Java launcher")
+    if not Path(argv[0]).is_absolute() or not os.access(argv[0], os.X_OK) or "-cp" not in argv:
+        raise RuntimeError("Missing native Java launcher or classpath")
+    cp = argv.index("-cp")
+    if len(argv) <= cp + 2 or not argv[cp + 1] or argv[cp + 2] in ("", "LiveClientPlan"):
+        raise RuntimeError("Missing game classpath or main class")
+    if argv[cp + 2] == "net.minecraftforge.userdev.LaunchTesting":
+        if client_env.keys() != FORGE_USERDEV_ENV or client_env["target"] != "fmluserdevclient":
+            raise RuntimeError("Invalid Forge userdev client environment")
+    elif client_env.keys() - {"MOD_CLASSES"}:
+        raise RuntimeError("Unexpected Forge userdev environment for another launcher")
+    if sys.platform == "win32":
+        if os.environ.get("CI_GRAPHICS_AGENT") == "1":
+            # The Windows Job limit is shared by the server and both clients.
+            budget = os.environ.get("CI_GRAPHICS_BUDGET_MIB") or "4096"
+            # The 6 GiB envelope adds native headroom without larger Java heaps.
+            heaps = {"4096": {"server": 576, "client": 768, "observer": 768},
+                     "5632": {"server": 1024, "client": 1024, "observer": 1024},
+                     "6144": {"server": 1024, "client": 1024, "observer": 1024}}
+            if budget not in heaps:
+                raise RuntimeError("Unreviewed graphics Job Object budget")
+            heap = heaps[budget][expected.name]
+            sizes = ("-Xms", "-Xmx", "-XX:InitialHeapSize=", "-XX:MaxHeapSize=",
+                     "-XX:ActiveProcessorCount=", "-XX:ReservedCodeCacheSize=")
+            argv[1:cp] = [a for a in argv[1:cp] if not a.startswith(sizes)] + [
+                "-Xms64m", f"-Xmx{heap}m", "-XX:ActiveProcessorCount=2", "-XX:ReservedCodeCacheSize=96m"]
+        argv = windows_java_args(argv, expected)
+    return argv, client_env
+
+
+def prepare_client_runtimes(root: Path, module: str, timeout: int) -> dict[str, tuple[list[str], dict[str, str]]] | None:
+    # Both clients use the same loader and share prerequisites. One task graph
+    # prepares both run directories without launching either client.
     init_script = root / "tools" / "prepare_live_clients.gradle"
-    for task in ("runLiveJoinTestClient", "runLiveJoinTestObserver"):
-        print(f"Preparing {module}:{task} runtime dependencies", flush=True)
-        cmd = command(root, f":{module}:{task}") + ["--init-script", str(init_script)]
+    print(f"Preparing {module} carrier and observer runtime dependencies", flush=True)
+    direct_server = (sys.platform == "win32" and os.environ.get("CI_GRAPHICS_AGENT") == "1"
+                     and os.environ.get("SPEAKER_ROLE") in ("modern", "requested")
+                     and not module.endswith("1.16.5"))
+    roles = ("client", "observer", "server") if direct_server else ("client", "observer")
+    cmd = command(root, *(f":{module}:runLiveJoinTest{role.title()}" for role in roles))
+    cmd += ["--init-script", str(init_script)]
+    if "--no-parallel" not in cmd:
+        cmd.append("--no-parallel")
+    if (sys.platform != "linux" and not direct_server) or os.environ.get("SPEAKER_ROLE") not in ("modern", "requested"):
         subprocess.run(cmd, cwd=root, check=True, timeout=timeout)
+        return None
+    # Two idle Gradle launchers and their daemons would exhaust the 512 PID
+    # worker while the server, carrier and observer overlap. Resolve both game
+    # JVMs here, then start them directly under the usual process supervision.
+    with tempfile.TemporaryDirectory(prefix="speakers-clients-") as directory:
+        javac = Path(os.environ["JAVA_HOME"]) / "bin" / ("javac.exe" if direct_server else "javac")
+        subprocess.run([str(javac), "--release", "8", "-d", directory,
+                        str(root / "tools/LiveClientPlan.java")], cwd=root, check=True, timeout=timeout)
+        subprocess.run(cmd + ["-PspeakersClientPlans=" + directory], cwd=root, check=True, timeout=timeout)
+        return {role: read_client_plan(Path(directory) / ("runLiveJoinTest" + role.title()),
+                                       root / module / "run/live-join" / role)
+                for role in roles}
 
 
 def run_target(root: Path, target: str, timeout: int) -> None:
@@ -294,25 +410,41 @@ def run_target(root: Path, target: str, timeout: int) -> None:
     prepare_client(root / module)
     prepare_client(root / module, "observer")
 
-    compile_cmd = command(root, f":{module}:classes")
-    subprocess.run(compile_cmd, cwd=root, check=True, timeout=timeout)
-    prepare_client_runtimes(root, module, timeout)
+    plans = prepare_client_runtimes(root, module, timeout)
+    raster_env = {}
+    if software_rendering():
+        cpus, threads = software_renderer_threads()
+        raster_env = {"LP_NUM_THREADS": str(threads)}
+        print(f"SIMPLYSPEAKERS_SOFTWARE_CPU_BUDGET effective_cpus={cpus} raster_threads_per_client={threads} "
+              "server_view_distance=5 server_simulation_distance=5", flush=True)
 
-    server = popen(command(root, f":{module}:runLiveJoinTestServer"), root)
+    def start_client(role: str):
+        if plans is None:
+            cmd = client_command(root, module, observer=role == "observer")
+            return popen(cmd, root, client_env=raster_env) if raster_env else popen(cmd, root)
+        argv, client_env = plans[role]
+        return popen(with_display(argv, observer=role == "observer"), root / module / "run/live-join" / role,
+                     client_env={**client_env, **raster_env})
+
+    if plans and "server" in plans:
+        server_argv, server_env = plans["server"]
+        server = popen(server_argv, root / module / "run/live-join/server", client_env=server_env)
+    else:
+        server = popen(command(root, f":{module}:runLiveJoinTestServer"), root)
     server_output = OutputPump(server, f"{target}/server")
     clients: list[subprocess.Popen[str]] = []
     try:
         if server_output.wait_for(SERVER_READY_MARKERS, timeout) is None:
             raise RuntimeError(f"{target}: server did not become ready")
 
-        carrier = popen(client_command(root, module), root)
+        carrier = start_client("client")
         clients.append(carrier)
         carrier_output = OutputPump(carrier, f"{target}/carrier")
-        # Loom rewrites shared generated mapping POMs during configuration even
-        # after preflight. Wait for the carrier's real join before configuring
-        # the observer, so the two Gradle processes cannot race those writes.
-        carrier_output.wait_for_all((PASS_MARKER,), timeout, peers=(server_output,))
-        observer = popen(client_command(root, module, observer=True), root)
+        # Gradle launches must serialize Loom's writes to shared mapping POMs.
+        # Pre-resolved JVMs have independent run directories and can boot together.
+        if plans is None:
+            carrier_output.wait_for_all((PASS_MARKER,), timeout, peers=(server_output,))
+        observer = start_client("observer")
         clients.append(observer)
         observer_output = OutputPump(observer, f"{target}/observer")
         client_markers, server_markers = required_markers(target)

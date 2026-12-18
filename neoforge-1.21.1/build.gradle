@@ -173,5 +173,5 @@ processResources {
     }
 }
 
-// Prepared by tools/prepare_packetweave.py; standalone mod, never shaded.
-dependencies { modLocalRuntime files("../vendor/packetweave/targets/neoforge-1.21.1/build/libs/packetweave-neoforge-1.21.1-${rootProject.packetweave_version}.jar") }
+apply from: file('../gradle/packetweave.gradle')
+dependencies { modLocalRuntime files(packetweaveNative(project.name)) }

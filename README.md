@@ -30,10 +30,16 @@ Simply Speakers is a Minecraft mod that allows players to play custom audio file
 
 ## Supported Platforms
 
-Simply Speakers provides builds for **Fabric, Forge and NeoForge**. Choose a
+Simply Speakers provides ten configured builds for **Fabric, Forge and NeoForge**, including standalone legacy and modern ports. See the [native target guide](docs/requested-generations.md) for target-specific support and verification. Choose a
 file matching your Minecraft version and loader from the [release files](https://github.com/UpperMoon0/Simply-Speakers/releases) or your mod
 distribution's file filters. Optional integrations are available only on
 compatible builds, not on every loader.
+
+## Zone preview and integration compatibility
+
+The shader-based range preview uses world-space GPU guides and retains the HUD. The world guide is drawn after world composition; shader installation alone does not disable it. Shader, loader and backend qualification is recorded in the [validation record](docs/zone-preview-validation.md) and the selected release's changelog. Historical captures do not qualify every target, shader pack, terrain occlusion or moving Sable pose.
+
+Sable is optional on the compatible Fabric and NeoForge targets; accepting a newer version in loader metadata does not guarantee compatibility with its runtime API. Install matching native OpenUI MC and PacketWeave dependencies as specified by the selected release.
 
 ## How it works
 
@@ -119,9 +125,9 @@ Edit the mod config file to adjust:
 
 ## Dependencies
 
-- **Architectury API** (matching your Minecraft version and loader)
+- **Architectury API** must match your Minecraft version and loader. The standalone legacy Forge build does not require Architectury.
 - **Fabric API** (for Fabric versions)
-- **OpenUI MC**, at the compatible version declared by the selected loader metadata; install it on clients and on Fabric servers when required by their metadata
+- **OpenUI MC** is a separate mod. Install it on every client. Only the standalone legacy Forge build also requires it on the server. Fabric dedicated servers can run without OpenUI.
 - **PacketWeave**, at the compatible version declared by the selected loader metadata, on **both client and server**
 - **Patchouli** (optional, matching your Minecraft version and loader; enables the in-game guide and its recipe. Included in development environments for guide verification)
 
@@ -138,8 +144,6 @@ Unloading, removal, retargeting and revoked permissions release continuous input
 Announcement plays an owned local clip once, even when the network loops or has a playlist. Choose whether another pulse restarts the same active announcement or is ignored. It replaces current playback and stops at the end; it does not resume the previous sound. Internet streams cannot be announcements because their duration is unknown.
 
 Find **Simply Speakers Guide** in the mod creative tab, or craft it from a book and an Audio Circuit. Its 23 chapters cover every player-facing feature, with controller examples, administration details, and troubleshooting.
-
-OpenUI MC is distributed as a separate mod and is not bundled into Simply Speakers. Install the matching OpenUI jar alongside Simply Speakers. Fabric metadata cannot scope a required dependency to the client, so Fabric dedicated servers must also have OpenUI installed; Forge and NeoForge declare it as client-only.
 
 ### Optional integrations
 
@@ -239,7 +243,6 @@ explicitly state otherwise. Check the selected jar's loader metadata and the
 versioned [changelog](changelog/) for exact dependency floors and release
 order, rather than relying on pinned numbers in this overview.
 
-OpenUI MC is a separate client mod. Fabric server metadata may also require
-OpenUI where a client-only dependency cannot be expressed. Forge and
-NeoForge normally declare it client-only; the selected loader metadata is
-authoritative.
+### Sable compatibility policy
+
+Sable is an **optional** integration. Loader metadata declares a minimum required Sable version, not a major-version ceiling. The adapter uses the pinned Sable Companion API; loader acceptance alone does not certify future Sable API or gameplay behavior. Test plot/sublevel transforms against newer Sable releases before claiming runtime support.

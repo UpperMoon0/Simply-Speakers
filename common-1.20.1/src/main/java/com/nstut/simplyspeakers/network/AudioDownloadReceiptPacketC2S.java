@@ -29,8 +29,9 @@ public class AudioDownloadReceiptPacketC2S {
     public static void handle(AudioDownloadReceiptPacketC2S pkt, Supplier<NetworkManager.PacketContext> ctxSupplier) {
         NetworkManager.PacketContext context = ctxSupplier.get();
         ServerPlayer player = (ServerPlayer) context.getPlayer();
-        context.queue(() -> {
-            com.nstut.packetweave.api.OutboundTransfers.shared().acknowledge(player, pkt.transferId, pkt.committedBytes);
-        });
+        // Only signal PacketWeave's synchronized gate here. Player checks and
+        // the next packet dispatch still run on the server executor.
+        com.nstut.packetweave.api.OutboundTransfers.shared().acknowledge(player, pkt.transferId, pkt.committedBytes);
+        com.nstut.simplyspeakers.audio.DownloadTrace.receipt("ack", pkt.transferId, pkt.committedBytes);
     }
 }

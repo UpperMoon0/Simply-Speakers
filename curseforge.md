@@ -7,10 +7,16 @@ Simply Speakers adds configurable speaker blocks that play your own MP3 and WAV 
 ## Features
 
 - **Speaker block:** Select audio, configure playback, and control a linked network from one main speaker.
+- **Portable speaker:** Carry spatial audio in your inventory; nearby players hear the moving source. See the [portable speaker guide](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/portable_speaker.md).
+- **Playlists and queue:** Create named playlists, repeat or shuffle, queue tracks, pause/resume, seek and play announcements.
+- **Ownership and access:** Restrict playback control to trusted players, owners or operators. Hearing remains range-based.
+- **Directional audio and listening preferences:** Adjust the sound cone, personal stereo playback, entry/exit fades and local cache budget. See the [listener settings guide](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/listener_audio.md).
 - **Proxy speakers:** Link multiple locations with the same Speaker ID and keep playback synchronized.
 - **MP3 and WAV support:** Upload local audio files directly through the speaker interface or install them manually in the world save.
 - **Per-speaker controls:** Configure volume, audible range, distance dropoff, and looping.
-- **Redstone control:** Power speakers to play and remove power to stop.
+- **Redstone controllers:** Link a dedicated Speaker Controller by Speaker ID, then choose one job such as pulse playback, lever playback, announcement, or analog volume. Speakers and proxies ignore direct redstone input.
+- **Zone preview:** Inspect world-space range and attenuation guides alongside the HUD. Shader and moving-body support depends on the target and shader pack; see the [validation record](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/zone-preview-validation.md).
+- **Optional CC:Tweaked:** Use compatible main speakers as permission-checked peripherals; see the [Lua API](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/cc_api.md).
 - **Multiplayer synchronization:** Nearby players hear the same playback position while the server remains authoritative.
 - **Moving-body audio (compatible builds):** When Sable is installed, speakers mounted on physics bodies follow their actual moving and rotating positions.
 - **Internet streams:** When the server enables `allowRemoteStreams`, direct `http(s)` MP3/WAV URLs can be selected as tracks and are streamed live by clients without caching. Private/internal network addresses are always rejected.
@@ -22,7 +28,7 @@ Simply Speakers adds configurable speaker blocks that play your own MP3 and WAV 
 3. Upload or select an audio file.
 4. Configure its volume, range, dropoff, looping, and Speaker ID.
 5. Add **Proxy Speakers** with the same Speaker ID wherever you want synchronized playback.
-6. Use the interface or redstone to control playback.
+6. Use the interface, or link a dedicated Speaker Controller and configure its redstone mode, to control playback.
 
 ## Optional In-Game Guide
 
@@ -50,22 +56,26 @@ Audio files are stored in `simply_speakers_audios` inside the world's save direc
 {
   "your-uuid": {
     "uuid": "your-uuid",
-    "originalFilename": "your-song.mp3"
+    "originalFilename": "your-song.mp3",
+    "ownerUUID": "intended-player-uuid",
+    "durationSeconds": 120.0
   }
 }
 ```
+
+Use the actual owner UUID and audio duration (in seconds). See the [manual installation guide](https://github.com/UpperMoon0/Simply-Speakers#manual-installation) for the complete manifest instructions; prefer the in-game upload where possible.
 
 ## Supported Platforms
 
 Simply Speakers provides **Fabric, Forge and NeoForge** builds. Use the
 CurseForge file filters and loader metadata to choose a file for your
 Minecraft version and loader. Optional integrations such as Sable work
-only on compatible builds.
+only on compatible builds. See the [native target guide](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/requested-generations.md) for target-specific integration and verification limits.
 
 ## Required Dependencies
 
-- **Architectury API** matching your Minecraft version and loader
-- **OpenUI MC**, at the compatible version declared by the selected mod jar, required on clients and on Fabric servers when their metadata requires it
+- **Architectury API** must match your Minecraft version and loader. The standalone legacy Forge build does not require Architectury.
+- **OpenUI MC** is a separate mod. Install it on every client. Only the standalone legacy Forge build also requires it on the server. Fabric dedicated servers can run without OpenUI.
 - **PacketWeave**, at the compatible version declared by the selected mod jar, on **both client and server**
 - **Fabric API** on Fabric
 
@@ -77,7 +87,10 @@ only on compatible builds.
 - `maxUploadSize`: Maximum upload size in bytes
 - `debugLogging`: Enable verbose troubleshooting logs
 
-## Support
+## Documentation and support
+
+- [User guide and integration reference](https://github.com/UpperMoon0/Simply-Speakers#readme)
+- [Release changelogs](https://github.com/UpperMoon0/Simply-Speakers/tree/main/changelog)
 
 - [Join the Discord community](https://discord.gg/4vD9WuT2As)
 - [Report bugs on GitHub](https://github.com/UpperMoon0/Simply-Speakers/issues)
@@ -87,8 +100,6 @@ only on compatible builds.
 Check your selected release's loader metadata and versioned changelog for
 exact minimum OpenUI and PacketWeave requirements. Install matching mod
 jars for your Minecraft version and loader. When media packet or receipt
-formats change, update clients and server together; mixed protocol
+formats change, update clients and server together. Mixed protocol
 generations may be incompatible. Existing libraries and completed audio
-caches remain usable unless the release notes state otherwise. Fabric
-server metadata may also require OpenUI; Forge and NeoForge generally
-require it only on clients.
+caches remain usable unless the release notes state otherwise.

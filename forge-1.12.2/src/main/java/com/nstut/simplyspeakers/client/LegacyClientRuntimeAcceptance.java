@@ -15,6 +15,7 @@ import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiDisconnected;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.multiplayer.GuiConnecting;
@@ -38,20 +39,32 @@ public final class LegacyClientRuntimeAcceptance {
     private static String reloadCase;
     private static float sampleOffset;
     private static SpeakerScreen screen;
-    private static int modelTicks;
+    private static int modelTicks, joinAttempts, menuTicks;
     private static boolean modelDone;
     private LegacyClientRuntimeAcceptance() { }
 
     public static void tick(Minecraft client) {
         if (!LegacyRuntimeAcceptance.enabled() || done) return;
         try {
-            require(++ticks < 2400, "native client timed out at phase " + phase);
+            require(++ticks < 4800, "native client timed out at phase " + phase);
+            // Retry a dropped initial handshake once, never a joined session.
+            if (attemptedJoin && !joined && client.world == null && client.player == null
+                    && client.currentScreen instanceof GuiDisconnected) {
+                require(joinAttempts == 1, "second loopback handshake failed");
+                System.out.println("SIMPLYSPEAKERS_1122_PREJOIN_DISCONNECT retry=1");
+                attemptedJoin = false;
+                menuTicks = 0;
+                client.displayGuiScreen(new GuiMainMenu());
+                return;
+            }
             if (!attemptedJoin) {
                 String address = System.getProperty("simplyspeakers.legacyRuntimeServer", "");
                 require(address.matches("127\\.0\\.0\\.1:[0-9]{1,5}"), "explicit loopback runtime server required");
-                if (!(client.currentScreen instanceof GuiMainMenu)) return;
+                if (!(client.currentScreen instanceof GuiMainMenu)) { menuTicks = 0; return; }
+                if (++menuTicks < 20) return;
                 require("1.8".equals(System.getProperty("java.specification.version")), "game client is not Java 8");
-                RuntimeReceipt.emit("client"); attemptedJoin = true;
+                if (++joinAttempts == 1) RuntimeReceipt.emit("client");
+                attemptedJoin = true;
                 client.displayGuiScreen(new GuiConnecting(client.currentScreen, client, new ServerData("Native acceptance", address, false)));
                 return;
             }

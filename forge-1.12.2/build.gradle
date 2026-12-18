@@ -1,6 +1,26 @@
 buildscript {
-    repositories { maven { url='https://maven.minecraftforge.net/' }; mavenCentral() }
+    repositories {
+        mavenCentral()
+        maven {
+            url = 'https://repo.spongepowered.org/repository/maven-public/'
+            content {
+                includeGroupByRegex 'net[.]minecraftforge([.].+)?'
+                includeGroup 'de.oceanlabs.mcp'
+                includeGroup 'cpw.mods'
+            }
+        }
+    }
     dependencies { classpath 'net.minecraftforge.gradle:ForgeGradle:3.0.197' }
+}
+repositories {
+    maven {
+        url = 'https://repo.spongepowered.org/repository/maven-public/'
+        content {
+            includeGroupByRegex 'net[.]minecraftforge([.].+)?'
+            includeGroup 'de.oceanlabs.mcp'
+            includeGroup 'cpw.mods'
+        }
+    }
 }
 apply plugin:'net.minecraftforge.gradle'
 apply plugin:'java-library'
@@ -14,8 +34,9 @@ sourceCompatibility=targetCompatibility='1.8'
 repositories { mavenCentral();maven { url='https://libraries.minecraft.net/' } }
 configurations { shade }
 def openuiJar=findProperty('openuiJar') ?: System.getenv('OPENUI_JAR')
-def packetweaveJar=findProperty('packetweaveJar') ?: System.getenv('PACKETWEAVE_JAR')
-if(!openuiJar || !packetweaveJar)throw new GradleException('Supply exact branch artifacts with -PopenuiJar and -PpacketweaveJar. This port never assumes an unreleased dependency is on Maven.')
+apply from: file('../gradle/packetweave.gradle')
+def packetweaveJar=packetweaveNative(project.name)
+if(!openuiJar)throw new GradleException('Supply the verified OpenUI binary with -PopenuiJar.')
 apply from:'../gradle/port-local-dependencies.gradle'
 def openuiModule=portModule(openuiJar,'local.port.openui')
 def packetweaveModule=portModule(packetweaveJar,'local.port.packetweave')
@@ -55,7 +76,7 @@ minecraft {
 dependencies {
     minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2864'
     implementation fg.deobf(openuiModule)
-    implementation fg.deobf(packetweaveModule)
+    runtimeOnly fg.deobf(packetweaveModule)
     implementation 'org.jetbrains:annotations:26.0.2'
     compileOnly 'org.projectlombok:lombok:1.18.42'
     annotationProcessor 'org.projectlombok:lombok:1.18.42'
@@ -70,11 +91,14 @@ dependencies {
 }
 configurations.implementation.extendsFrom configurations.shade
 sourceSets.each { def directory=file("$buildDir/sourceSets/$it.name");it.output.resourcesDir=directory;it.java.outputDir=directory }
+// Git Bash functions are unavailable to Gradle Exec on Windows.
+def generatorPython = System.getProperty('os.name').startsWith('Windows') ? 'python.exe' : 'python3'
+
 task generateLegacySources(type:Exec) {
-    ['../common/src/main/java','../common-1.20.1/src/main/java','../common-legacy/src/main/java','../shared/runtime-verification/src/main/java','src/main/java'].each { inputs.dir it }
+    ['../shared/client-preview/src/main/java','../common/src/main/java','../common-1.20.1/src/main/java','../common-legacy/src/main/java','../shared/runtime-verification/src/main/java','src/main/java'].each { inputs.dir it }
     inputs.files '../tools/forge_1122_sources.py','../tools/legacy_speaker_sources.py','../tools/java8_records.py','../gradle.properties'
     outputs.dir "$buildDir/generated/simplyspeakers"
-    commandLine 'python3','../tools/forge_1122_sources.py','--output',"$buildDir/generated/simplyspeakers"
+    commandLine generatorPython,'../tools/forge_1122_sources.py','--output',"$buildDir/generated/simplyspeakers"
 }
 sourceSets.main.java.setSrcDirs(["$buildDir/generated/simplyspeakers"])
 task compileLegacyJava(type:Exec) {
@@ -99,7 +123,7 @@ task generateLegacyTests(type:Exec) {
     inputs.files '../tools/forge_1122_sources.py','../tools/legacy_speaker_sources.py','../tools/java8_records.py'
     inputs.files '../shared/integration-tests/src/test/java/com/nstut/simplyspeakers/network/PortablePacketDedicatedSideLoadingTest.java','../shared/integration-tests/src/test/java/com/nstut/simplyspeakers/network/PlaybackWireContractTest.java'
     outputs.dir "$buildDir/generated/tests"
-    commandLine 'python3','../tools/forge_1122_sources.py','--tests','--output',"$buildDir/generated/tests"
+    commandLine generatorPython,'../tools/forge_1122_sources.py','--tests','--output',"$buildDir/generated/tests"
 }
 sourceSets.test.java.setSrcDirs(["$buildDir/generated/tests"])
 sourceSets.test.resources.srcDir '../common/src/test/resources'
@@ -133,9 +157,9 @@ test {
 task generateLegacyResources(type:Exec) {
     inputs.dir '../common/src/main/resources';inputs.files '../tools/forge_1122_sources.py','../tools/port_resources.py'
     outputs.dir "$buildDir/generated/resources"
-    commandLine 'python3','../tools/forge_1122_sources.py','--resources',"$buildDir/generated/resources"
+    commandLine generatorPython,'../tools/forge_1122_sources.py','--resources',"$buildDir/generated/resources"
 }
-processResources { dependsOn generateLegacyResources;from "$buildDir/generated/resources";inputs.property 'version',project.version;filesMatching('mcmod.info') { expand version:project.version } }
+processResources { dependsOn generateLegacyResources;from "$buildDir/generated/resources";inputs.property 'version',project.version;inputs.property 'openuiMin',rootProperties.getProperty('openui_version');inputs.property 'packetweaveMin',rootProperties.getProperty('packetweave_version');filesMatching('mcmod.info') { expand version:project.version,openuiMin:rootProperties.getProperty('openui_version'),packetweaveMin:rootProperties.getProperty('packetweave_version') } }
 jar {
     from { configurations.shade.collect { zipTree(it) } }
     exclude 'META-INF/*.SF','META-INF/*.RSA','META-INF/*.DSA'
@@ -149,6 +173,13 @@ artifacts { archives sourcesJar }
 tasks.withType(JavaExec).all {
     if(name.startsWith('runLegacyRuntime')) {
         maxHeapSize='768m'
+        def role = name == 'runLegacyRuntimeClient' ? 'client' : 'server'
+        def scratch = project.file("run/legacy-runtime/${role}/tmp")
+        systemProperty 'java.io.tmpdir', scratch.absolutePath
+        systemProperty 'jna.tmpdir', scratch.absolutePath
+        doFirst {
+            if (!scratch.isDirectory() && !scratch.mkdirs()) throw new GradleException("Cannot create "+scratch)
+        }
         jvmArgs '-XX:ActiveProcessorCount=2'
     }
 }

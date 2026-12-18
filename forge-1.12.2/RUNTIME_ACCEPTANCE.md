@@ -7,14 +7,14 @@ resources. No API stubs, game source copies or fake success packets are used.
 
 ## Development launch
 
-Supply the exact source-pinned dependency artifacts, Java 8 in `JAVA_HOME`,
+Supply the [verified Maven artifacts](../docs/requested-generations.md), Java 8 in `JAVA_HOME`,
 Java 17 in `JAVA17_HOME` for compilation, the real `xrandr` executable
 (Ubuntu package `x11-xserver-utils`), and a working X display or `xvfb-run`:
 
 ```sh
 python3 tools/requested_1122_runtime.py \
-  --openui-jar /path/to/openui-mc-forge-1.12.2-0.0.15.jar \
-  --packetweave-jar /path/to/packetweave-forge-1.12.2-0.1.5.jar
+  --openui-jar "$HOME/.m2/repository/com/nstut/openui-mc-forge-1.12.2/0.0.20/openui-mc-forge-1.12.2-0.0.20.jar" \
+  --packetweave-jar "$HOME/.packetweave-maven/com/nstut/packetweave-forge-1.12.2/0.1.7/packetweave-forge-1.12.2-0.1.7.jar"
 ```
 
 The harness requires an already accepted `eula=true` in
@@ -22,11 +22,11 @@ The harness requires an already accepted `eula=true` in
 EULA automatically. The server binds only `127.0.0.1:25576`, allows one client,
 and creates a uniquely named fixture world inside that isolated run directory.
 
-The CI wrapper records the already granted consent only for the owned PR 26
-port branch targeting main, or an explicit affirmative manual input on that
-same branch. Its separate event validator rejects unrelated PRs, forks, branches,
-push/release events and malformed metadata before any EULA write or game launch.
-This limited workflow gate is not standing consent for other servers.
+For the 0.10.4 cycle, the central Jenkins worker records prior consent
+only for the signed owner PR #34 on `ci/retire-github-actions` and its first
+landing on the reviewed main base. The worker checks the committed version
+before preparing the isolated loopback server. The earlier port branch has
+a separate explicit opt-in gate. Neither grant covers other servers.
 
 It serially prepares both native task graphs before starting the server and
 client. Each game has a 768 MiB heap; each supervising Gradle process has 256 MiB.

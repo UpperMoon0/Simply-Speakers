@@ -33,12 +33,12 @@
     "java": ">=17",
     "architectury": ">=${architectury_api_version}",
     "fabric-api": "*",
-    "packetweave": ">=0.1.5"
+    "packetweave": ">=0.1.7"
   },
   "suggests": {
     "computercraft": "*",
     "patchouli": "*",
-    "sable": ">=2.0.5 <3.0.0",
+    "sable": ">=2.0.5",
     "openui_mc": ">=${openui_version}"
   }
 }

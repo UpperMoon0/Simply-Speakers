@@ -1,6 +1,17 @@
 package com.nstut.simplyspeakers.network;
 
+import com.nstut.packetweave.api.OutboundTransfers;
+import com.nstut.simplyspeakers.audio.AudioDownloadStatus;
 import com.nstut.simplyspeakers.audio.DirectionalAudio;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.io.TempDir;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -13,6 +24,46 @@ class PlaybackWireContractTest {
     private Object mediaField(Object packet, String name) throws Exception {
         var field = packet.getClass().getDeclaredField(name); field.setAccessible(true); return field.get(packet);
     }
+    @Test void missingFileAfterAdmissionIsTerminal(@TempDir Path directory) throws Exception {
+        Path track = Files.createFile(directory.resolve("removed.wav"));
+        Files.delete(track);
+        var id = UUID.randomUUID();
+        var completion = new CompletableFuture<IOException>();
+        var transfers = OutboundTransfers.shared();
+        var peer = new Object();
+        try {
+            assertTrue(transfers.start(peer, id, track, 1024, Runnable::run,
+                    (index, total, bytes) -> fail("Missing file emitted a chunk"), completion::complete));
+            IOException failure = completion.get(5, TimeUnit.SECONDS);
+            assertInstanceOf(NoSuchFileException.class, failure);
+            var response = roundTrip(new SendAudioFilePacketS2C("removed", id,
+                    AudioDownloadStatus.forFailure(failure), new byte[0], true));
+            assertEquals(id, mediaField(response, "transferId"));
+            assertEquals(SendAudioFilePacketS2C.UNAVAILABLE, mediaField(response, "index"));
+        } finally {
+            transfers.cancel(peer, id);
+        }
+    }
+
+    @Test void onlyMissingFileFailuresSuppressRetries() {
+        assertEquals(SendAudioFilePacketS2C.UNAVAILABLE,
+                AudioDownloadStatus.forFailure(new IOException(new NoSuchFileException("gone.wav"))));
+        assertEquals(SendAudioFilePacketS2C.UNAVAILABLE,
+                AudioDownloadStatus.forFailure(new FileNotFoundException("gone.wav")));
+        assertEquals(SendAudioFilePacketS2C.BUSY,
+                AudioDownloadStatus.forFailure(new java.net.SocketTimeoutException("receipt timed out")));
+        assertEquals(SendAudioFilePacketS2C.BUSY, AudioDownloadStatus.forFailure(new IOException("temporary")));
+    }
+
+    @Test void terminalDownloadDenialRoundTripsSeparatelyFromBusy() throws Exception {
+        var id = java.util.UUID.randomUUID();
+        var decoded = roundTrip(new SendAudioFilePacketS2C("track", id,
+                SendAudioFilePacketS2C.UNAVAILABLE, new byte[0], true));
+        assertEquals(id, mediaField(decoded, "transferId"));
+        assertEquals(-2, mediaField(decoded, "index"));
+        assertNotEquals(SendAudioFilePacketS2C.BUSY, mediaField(decoded, "index"));
+    }
+
     @Test void acknowledgedDownloadsPreserveRequestIdentityAndRejectOversizedChunks() throws Exception {
         var request = java.util.UUID.randomUUID();
         byte[] bytes = new byte[com.nstut.packetweave.api.OutboundTransfers.CHUNK_BYTES];

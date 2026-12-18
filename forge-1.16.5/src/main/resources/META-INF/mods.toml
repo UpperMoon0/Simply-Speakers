@@ -28,12 +28,12 @@ side="BOTH"
 [[dependencies.simplyspeakers]]
 modId="packetweave"
 mandatory=true
-versionRange="[0.1.5,)"
+versionRange="[0.1.7,)"
 ordering="AFTER"
 side="BOTH"
 [[dependencies.simplyspeakers]]
 modId="openui_mc"
 mandatory=true
-versionRange="[0.0.15,)"
+versionRange="[0.0.20,)"
 ordering="AFTER"
 side="CLIENT"

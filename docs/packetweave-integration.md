@@ -8,13 +8,9 @@ Exact version requirements and release ordering belong in loader metadata
 and the versioned changelog.
 
 ## Development
-Initialize the pinned dependency with `git submodule update --init --recursive`.
-Run `python3 tools/prepare_packetweave.py --target <loader-target>`
-before direct Gradle game launches. Omit the target to prepare all
-configured dependencies before `testAllVersions`. Use the JDK/toolchain
-required by the selected build. The verification harness
-prepares these dependencies automatically. The API project is compile-only:
-do not add it to production shadow configurations.
+[Stage the verified Maven binaries](requested-generations.md#verified-maven-dependencies)
+before invoking Gradle. The core API is compile-only in the production
+modules. Game launches use the matching standalone native mod.
 
 ## Upload contract
 The authenticated owner and transaction identify an upload. The server admits
@@ -53,11 +49,46 @@ receipt or dispatch times out after ten seconds. This deliberately trades media
 throughput for bounded game-connection backlog. Audio-specific cache/playback
 state remains here.
 
+## Deferred playback downloads
+
+The first receipt waits for the client to open the partial file and write the
+first chunk. For subsequent chunks, the client validates each chunk and sends
+a cumulative receipt when the FIFO disk executor accepts the write. At four pending writes per transfer
+(16 KiB), the receipt waits for the writer to catch up. The last receipt always
+waits for cache publication. A failed write cancels the transfer. The client
+checks the connection before sending receipts, and the server signals only
+the matching PacketWeave gate from the packet handler. Player lookups and
+outbound dispatch stay on the server thread.
+
+The client keeps its own queue of pending tracks. Discarding a stopped request
+or failing to start it clears its busy-retry count so a later play can request
+the same track again.
+
+A playback grant lasts 120 seconds. During listener scans the server refreshes
+a local track's grant when it has at most 60 seconds left and the listener
+remains subscribed. Listeners leaving in that scan receive no renewal. Existing
+grants expire normally. The owner can still download their own track.
+
+An empty chunk with index `-1` signals a busy or transiently failed transfer
+eligible for bounded retry. Index `-2` ends the request without retry when
+access has expired or the track is unavailable. This includes a missing file
+reported by PacketWeave after it accepts the request. Both results apply only to the matching
+connection and transfer ID.
+
 ## Verification
 PacketWeave tests cover 60 MiB receive/content parity, an intentionally blocked
 writer, fixed session/owner/window limits, ordering/replay, existing-file safety,
 disconnect, expiry and shutdown cleanup. These are JVM/disk regression tests,
 not multiplayer tick-time measurements.
+
+Before playback, both clients report that the world has loaded, the loading
+screen has closed and the audio context is available. Each client and then
+the server must observe at least 40 separate tick intervals over five seconds.
+Catch-up ticks less than 25 ms apart do not count. A stall over 500 ms restarts
+the readiness check. The existing harness timeout includes this preparation.
+The server checks both connections before starting the transfer clock. The two
+clients use 480 × 270 windows with a four-chunk render distance so software
+rendering leaves CPU time for packet handling on a shared worker.
 
 The fixture serves an uncached 480,044-byte WAV to both real clients. It contains
 120 seconds of nonzero 2 kHz, mono 16-bit PCM, preserving seek and context-reload

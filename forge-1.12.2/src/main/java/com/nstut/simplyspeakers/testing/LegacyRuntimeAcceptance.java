@@ -43,11 +43,13 @@ public final class LegacyRuntimeAcceptance {
             System.out.println("SIMPLYSPEAKERS_1122_SERVER_DISCOVERY_PASS clientClassesRequired=false");
         }
         if (disconnected) return;
-        require(++ticks < 2400, "server acceptance timed out at phase " + phase);
+        // The game server starts before the client Gradle wrapper, loader and login.
+        // Allow one pre-join reconnect without extending an established session.
+        require(++ticks < (participant == null ? 3600 : 2400), "server acceptance timed out at phase " + phase);
         if (participant == null) {
             EntityPlayerMP candidate = server.getPlayerList().getPlayerByUsername("SS1122Client");
             if (candidate == null || ++joinedTicks < 20) return;
-            participant = candidate; world = candidate.getServerWorld();
+            ticks = 0; participant = candidate; world = candidate.getServerWorld();
             try {
                 BlockPos pos = candidate.getPosition().add(2, 1, 0);
                 require(world.setBlockState(pos, BlockRegistries.SPEAKER.get().getDefaultState(), 3), "speaker placement failed");

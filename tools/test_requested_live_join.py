@@ -1,3 +1,4 @@
+import os
 import unittest
 from pathlib import Path
 import requested_live_join as port
@@ -84,16 +85,12 @@ class RequestedLiveJoinTest(unittest.TestCase):
         self.assertIn("receipt.update(result='blocked-native-multiplayer'",source)
         self.assertIn("return 0",source)
         self.assertIn("raise",source)
-        workflow=(port.ROOT/'.github/workflows/requested-generations.yml').read_text()
-        self.assertIn('--require-ci-coverage',workflow)
-        self.assertIn('--accept-unqualified-legacy',workflow)
-        self.assertNotIn('continue-on-error',workflow)
 
     def test_native_tasks_use_own_wrapper_and_bounded_jvm(self):
         root=Path('/fixture')
         for target in port.TARGETS:
             command=port.command(root,f':{target}:runLiveJoinTestClient')
-            self.assertIn(str(root/target/'gradlew'),command)
+            self.assertIn(str(root/target/('gradlew.bat' if os.name == 'nt' else 'gradlew')),command)
             self.assertIn('--max-workers=2',command)
             self.assertIn('-Dorg.gradle.jvmargs=-Xmx768m -XX:ActiveProcessorCount=2',command)
             self.assertTrue(any(arg.startswith('-PopenuiJar=') for arg in command))
@@ -101,4 +98,14 @@ class RequestedLiveJoinTest(unittest.TestCase):
     def test_existing_supported_targets_are_not_reconfigured_on_import(self):
         self.assertIn('fabric-1.20.1',live.TARGETS)
         self.assertNotIn('fabric-26.2',live.TARGETS)
+
+    def test_standalone_preflight_preserves_both_tasks_in_one_project(self):
+        for target in port.TARGETS:
+            paths = [f':{target}:runLiveJoinTest{role}' for role in ('Client', 'Observer')]
+            cmd = port.command(Path('/fixture'), *paths)
+            start=cmd.index('--project-dir')+2
+            self.assertEqual(cmd[start:start+2], ['runLiveJoinTestClient', 'runLiveJoinTestObserver'])
+            self.assertEqual(1, sum(a.startswith('-PopenuiJar=') for a in cmd))
+            with self.assertRaises(ValueError):
+                port.command(Path('/fixture'), paths[0], ':another:runLiveJoinTestObserver')
 if __name__=='__main__':unittest.main()

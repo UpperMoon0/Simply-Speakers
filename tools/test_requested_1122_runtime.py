@@ -41,12 +41,18 @@ class Requested1122RuntimeTest(unittest.TestCase):
             self.assertIn('server-ip=127.0.0.1', config)
             self.assertIn('server-port=25576', config)
             self.assertIn('max-players=1', config)
+            capture = module / 'run/legacy-runtime/client/screenshots/placed-speaker-1122.png'
+            capture.parent.mkdir()
+            capture.write_bytes(b'prior run')
+            native.prepare(module)
+            self.assertFalse(capture.exists())
+            self.assertEqual([p.read_bytes() for p in capture.parent.glob('placed-speaker-1122-*.png')], [b'prior run'])
     def test_run_tasks_and_heap_are_bounded(self):
         command = native.command(Path('/fixture'), 'runLegacyRuntimeClient', Path('/openui.jar'), Path('/packetweave.jar'))
         self.assertIn('--max-workers=2', command)
         self.assertIn('-Dorg.gradle.jvmargs=-Xmx256m -XX:ActiveProcessorCount=2', command)
-        self.assertIn('-PopenuiJar=/openui.jar', command)
-        self.assertIn('-PpacketweaveJar=/packetweave.jar', command)
+        self.assertIn('-PopenuiJar='+str(Path('/openui.jar').resolve()), command)
+        self.assertIn('-PpacketweaveJar='+str(Path('/packetweave.jar').resolve()), command)
         with self.assertRaises(ValueError): native.command(Path('/fixture'), 'publish', Path('/a'), Path('/b'))
 
     def completion_fixture(self, client_exit=0, undrained=False, cleanup_error=False, server_exit=0, late_fatal=False):
@@ -68,14 +74,16 @@ class Requested1122RuntimeTest(unittest.TestCase):
                 if late_fatal and process is client.process:client.history.append('SIMPLYSPEAKERS_VERIFY_FAIL late native error\n')
             args=SimpleNamespace(openui_jar=Path('/openui.jar'),packetweave_jar=Path('/pw.jar'),timeout=1)
             with patch.object(native,'ROOT',root),patch.object(native,'artifact',return_value={}), \
-                 patch.dict(os.environ,{'JAVA_HOME':'/jdk8'}),patch.object(native.subprocess,'check_output',side_effect=['version "1.8.fixture"','fixture-head','']), \
+                 patch.dict(os.environ,{'JAVA_HOME':'/jdk8','GRADLE_USER_HOME':str(root / '.gradle')}), \
+                 patch.object(native.subprocess,'check_output',side_effect=['version "1.8.fixture"','fixture-head','']), \
                  patch.object(native,'client_command',return_value=['client']),patch.object(native,'prepare'), \
-                 patch.object(native,'run_preparation'),patch.object(native.live,'popen'), \
+                 patch.object(native,'run_preparation'),patch.object(native.assets,'run') as prime,patch.object(native.live,'popen'), \
                  patch.object(native.live,'OutputPump',side_effect=[server,client]),patch.object(native.live,'stop_tree',side_effect=stop), \
                  contextlib.redirect_stdout(io.StringIO()):
                 if client_exit or undrained or cleanup_error or server_exit or late_fatal:
                     with self.assertRaises(RuntimeError):native.run(args)
                 else:native.run(args)
+                prime.assert_called_once_with(root / '.gradle/caches/forge_gradle/assets')
             receipt=json.loads((root/'forge-1.12.2/run/legacy-runtime/receipts/receipt.json').read_text())
             self.assertEqual('not-completed' if client_exit or undrained or cleanup_error or server_exit or late_fatal else 'passed',receipt['result'])
             self.assertEqual(2,len(calls));self.assertEqual((server.process,True),calls[-1])
@@ -87,16 +95,19 @@ class Requested1122RuntimeTest(unittest.TestCase):
     def test_nonzero_server_shutdown_rejects_pass(self):self.completion_fixture(server_exit=7)
     def test_late_fatal_log_after_all_markers_rejects_pass(self):self.completion_fixture(late_fatal=True)
 
+    @patch.object(native.sys, 'platform', 'linux')
     def test_missing_xrandr_is_rejected_even_with_existing_display(self):
         with patch.dict(os.environ, {'DISPLAY': ':fixture'}), patch.object(native.shutil, 'which', return_value=None):
             with self.assertRaisesRegex(RuntimeError, 'xrandr executable'):
                 native.client_command(Path('/fixture'), Path('/a'), Path('/b'))
 
+    @patch.object(native.sys, 'platform', 'linux')
     def test_missing_virtual_display_runner_is_rejected(self):
         with patch.dict(os.environ, {'DISPLAY': ''}), patch.object(native.shutil, 'which', side_effect=lambda name: '/usr/bin/xrandr' if name == 'xrandr' else None):
             with self.assertRaisesRegex(RuntimeError, 'xvfb-run is unavailable'):
                 native.client_command(Path('/fixture'), Path('/a'), Path('/b'))
 
+    @patch.object(native.sys, 'platform', 'linux')
     def test_display_query_is_inside_same_virtual_session_as_client(self):
         with patch.dict(os.environ, {'DISPLAY': ''}), patch.object(native.shutil, 'which', side_effect=lambda name: '/usr/bin/' + name):
             launch = native.client_command(Path('/fixture'), Path('/a'), Path('/b'))
@@ -105,6 +116,7 @@ class Requested1122RuntimeTest(unittest.TestCase):
         self.assertIn('exec "$@"', launch[4])
         self.assertEqual(native.command(Path('/fixture'), 'runLegacyRuntimeClient', Path('/a'), Path('/b')), launch[6:])
 
+    @patch.object(native.sys, 'platform', 'linux')
     def test_existing_display_is_preserved_without_second_xvfb(self):
         with patch.dict(os.environ, {'DISPLAY': ':fixture'}), patch.object(native.shutil, 'which', return_value='/usr/bin/xrandr') as which:
             launch = native.client_command(Path('/fixture'), Path('/a'), Path('/b'))
@@ -114,7 +126,8 @@ class Requested1122RuntimeTest(unittest.TestCase):
     def display_query_fixture(self, query_exit):
         # These executables only exercise shell supervision/argv. They do not
         # connect to a display or provide fabricated game acceptance evidence.
-        with tempfile.TemporaryDirectory() as directory:
+        # The worker's system temp directory may be mounted noexec.
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as directory:
             root = Path(directory)
             query = root / 'xrandr'
             query.write_text('#!/bin/sh\n[ "$1" = "--query" ] || exit 99\nprintf "%s" "$DISPLAY" > query-display\nexit ' + str(query_exit) + '\n')
@@ -210,6 +223,14 @@ class Requested1122RuntimeTest(unittest.TestCase):
     def test_completed_preparation_cleans_outliving_child(self):
         self.run_process_cleanup_case(exit_parent=True)
 
+    def test_windows_gradle_uses_interactive_desktop(self):
+        with patch.object(native.sys, 'platform', 'win32'), patch.object(native.shutil, 'which') as which:
+            args=native.client_command(Path('/fixture'), Path('/a'), Path('/b'))
+            self.assertTrue(args[0].endswith('gradlew.bat'))
+            self.assertIn('runLegacyRuntimeClient',args)
+            which.assert_not_called()
+
+    @patch.object(native.sys, 'platform', 'unsupported')
     def test_unsupported_process_tree_backend_rejected_before_spawn(self):
         from unittest.mock import patch
         with patch.object(native.os, 'name', 'nt'), patch.object(native.live, 'popen') as popen:

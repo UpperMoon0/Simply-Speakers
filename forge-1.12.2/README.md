@@ -4,13 +4,11 @@ This standalone Gradle 5.6.4 / ForgeGradle 3 build targets Forge 14.23.5.2864 an
 stable-39 MCP names. Run Gradle with Java 8 and set `JAVA17_HOME` to a JDK 17.
 Jabel compiles all owned sources using `--release 8`; newer JVM APIs are rejected.
 
-Pass exact OpenUI and PacketWeave branch artifacts while their port PRs remain
-unmerged. No dependency release or Maven publication is assumed:
+Stage the immutable Maven binaries as described in [the native port guide](../docs/requested-generations.md).
 
 ```sh
 JAVA_HOME=/path/to/jdk8 JAVA17_HOME=/path/to/jdk17 ./gradlew build \
-  -PopenuiJar=/path/to/openui-mc-forge-1.12.2.jar \
-  -PpacketweaveJar=/path/to/packetweave-forge-1.12.2.jar
+  -PopenuiJar=/path/to/openui-mc-forge-1.12.2.jar
 ```
 
 Shared server/audio/security/playlist/portable/UI implementations are generated
@@ -48,9 +46,8 @@ OpenUI's native 1.12 adapter. A separate Gradle 5.6.4 offline smoke check verifi
 the exact local jars resolve as external module dependencies. These checks are
 not an in-game client smoke test; full packaging remains subject to native CI.
 
-The opt-in native game harness, exact evidence requirements and current blocked
-runtime receipt are documented in [RUNTIME_ACCEPTANCE.md](RUNTIME_ACCEPTANCE.md).
-It requires prior Minecraft EULA acceptance. The requested-generation workflow
-uses a fail-closed guard for the specifically approved, same-repository PR 26
-port branch, or explicit manual acceptance on that same branch. Other pull
-requests, forks, branches and event types cannot start this additional lane.
+See [RUNTIME_ACCEPTANCE.md](RUNTIME_ACCEPTANCE.md) for the native test
+harness, verified Maven inputs, evidence requirements and historical runs.
+The additional game test requires prior Minecraft EULA acceptance. For this
+release, the central Jenkins worker checks the signed owner PR and its
+reviewed release landing before starting the isolated loopback fixture.

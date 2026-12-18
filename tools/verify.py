@@ -65,7 +65,7 @@ def checkout_lock(root: Path = ROOT, filename: str = "verification.lock"):
 
 def gradle_command(tasks: list[str], root: Path = ROOT) -> list[str]:
     return [str(root / ("gradlew.bat" if os.name == "nt" else "gradlew")),
-            *tasks, "--console=plain", "--max-workers=4"]
+            *tasks, "--console=plain", "--max-workers=4", "--no-daemon"]
 
 
 def write_receipt(path: Path, data: dict) -> None:
@@ -106,6 +106,15 @@ def layer_plan(mode: str, targets: list[str]) -> list[tuple[str, list[str]]]:
     return plan
 
 
+def layer_timeout(name: str) -> int:
+    # A cold adapters build resolves three loader test graphs, remaps Minecraft,
+    # and downloads assets. Unlike core tests, it cannot reliably finish in 15m.
+    # Native build #18 reached the last adapter's tests at the old 900s deadline.
+    if name == "adapters":
+        return 1800
+    return 1200 if name.startswith(("live-", "build")) else 900
+
+
 def run_layer(name: str, command: list[str], identity: dict, directory: Path, *, timeout: float | None = None) -> None:
     started = time.monotonic()
     receipt = {**identity, "layer": name, "status": "failed", "command": command}
@@ -124,7 +133,7 @@ def run_layer(name: str, command: list[str], identity: dict, directory: Path, *,
                 from live_join_test import stop_tree
                 expired.set()
                 stop_tree(process)
-            timer = threading.Timer(timeout if timeout is not None else (1200 if name.startswith(("live-", "build")) else 900), abort)
+            timer = threading.Timer(timeout if timeout is not None else layer_timeout(name), abort)
             timer.daemon = True
             timer.start()
             assert process.stdout is not None
@@ -164,9 +173,9 @@ def main() -> int:
     directory = ROOT / "build" / "verification"
     with checkout_lock():
         if args.mode in ("adapters", "build", "live", "cc", "full"):
-            from prepare_packetweave import prepare
+            from packetweave_binary import packetweave_binary
             for target in (("neoforge-26.1.2",) if args.mode == "adapters" else targets):
-                prepare(target)
+                packetweave_binary(target)
         identity = checkout_identity()
         if args.mode == "gate":
             if args.core_only and args.release: raise RuntimeError("Release verification cannot skip runtime layers")

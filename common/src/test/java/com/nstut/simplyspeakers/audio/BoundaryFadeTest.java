@@ -6,6 +6,20 @@ import static org.junit.jupiter.api.Assertions.*;
 class BoundaryFadeTest {
     private static long ms(long time) { return time * 1_000_000; }
 
+    @Test void catchUpTicksCannotQualifyAPartialDistanceBaseline() {
+        var fade = new BoundaryFade();
+        fade.gain(true, .382f, ms(0), 250, 250);
+        for (int tick = 1; tick <= 5; tick++) {
+            fade.gain(true, .382f, ms(tick * 17), 250, 250);
+            assertFalse(fade.fullyAudible());
+        }
+        float nearby = fade.gain(true, .382f, ms(251), 250, 250);
+        assertTrue(fade.fullyAudible());
+        assertTrue(fade.gain(true, .125f, ms(300), 250, 250) < nearby * .75f);
+        fade.gain(false, 0f, ms(300), 250, 250);
+        assertFalse(fade.fullyAudible());
+    }
+
     @Test void entryExitAndReversalUseOneContinuousEnvelope() {
         var fade = new BoundaryFade();
         assertEquals(0f, fade.gain(true, .8f, ms(0), 200, 400));

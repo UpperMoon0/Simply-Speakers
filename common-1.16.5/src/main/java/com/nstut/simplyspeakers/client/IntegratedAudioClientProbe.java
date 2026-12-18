@@ -1,7 +1,9 @@
 package com.nstut.simplyspeakers.client;
 
+import com.nstut.openui.api.ButtonWidget;
 import com.nstut.openui.api.UIComponent;
 import com.nstut.openui.controls.Tabs;
+import com.nstut.openui.controls.TextField;
 import com.nstut.openui.state.Signal;
 import com.nstut.simplyspeakers.SpeakerState;
 import com.nstut.simplyspeakers.audio.AudioContextGate;
@@ -44,11 +46,12 @@ public final class IntegratedAudioClientProbe {
     private static BlockPos position;
     private static String audioId;
     private static int phase, phaseTicks, progressTicks, reloadTicks, warmupTicks;
-    private static long startedNanos, reloadStartedNanos, reloadOldEpoch, reloadOldContext;
+    private static long phaseStartedNanos, reloadStartedNanos, reloadOldEpoch, reloadOldContext;
     private static float firstSampleOffset, reloadOldOffset;
     private static boolean sent, reloadStarted, reloadPassed, finished;
     private static java.util.concurrent.CompletableFuture<Void> reloadFuture;
     private static SpeakerScreen screen;
+    private static long resizeStarted;
     private static int uiStep, uiTicks, originalWidth, originalHeight, originalScale, wideWidth;
     private static boolean viewportChanged;
 
@@ -69,11 +72,11 @@ public final class IntegratedAudioClientProbe {
             if (connection == null) {
                 require("1.8".equals(System.getProperty("java.specification.version")), "native acceptance must run on Java 8");
                 System.out.println("SIMPLYSPEAKERS_INTEGRATED_RUNTIME_PASS javaMajor=8");
-                connection = client.getConnection(); startedNanos = System.nanoTime();
+                connection = client.getConnection(); phaseStartedNanos = System.nanoTime();
             }
             require(connection == client.getConnection(), "connection changed during integrated acceptance");
-            require(System.nanoTime() - startedNanos < TimeUnit.SECONDS.toNanos(150),
-                    "client timeout at " + PHASES[phase]);
+            require(System.nanoTime() - phaseStartedNanos < TimeUnit.SECONDS.toNanos(phase == 0 ? 150 : 60),
+                    "client timeout at " + PHASES[phase] + (phase == 6 ? " step=" + uiStep : ""));
             if (client.getOverlay() != null) return;
             if (position == null && !findFixture(client)) return;
             SpeakerState state = ClientSpeakerRegistry.getState(KEY);
@@ -233,7 +236,7 @@ public final class IntegratedAudioClientProbe {
     private static void acknowledge(Minecraft client) {
         client.getConnection().send(new ServerboundChatPacket("/" + IntegratedAudioServerProbe.COMMAND
                 + " " + PHASES[phase] + " " + audioId));
-        phase++; phaseTicks = 0; sent = false; progressResource = null; progressTicks = 0;
+        phase++; phaseStartedNanos = System.nanoTime(); phaseTicks = 0; sent = false; progressResource = null; progressTicks = 0;
         reloadStarted = false; reloadPassed = false; reloadTicks = 0; warmupTicks = 0;
         if (phase == PHASES.length) {
             finished = true;
@@ -252,13 +255,17 @@ public final class IntegratedAudioClientProbe {
             screen = new SpeakerScreen(position); client.setScreen(screen);
             uiStep++; uiTicks = 0; return false;
         }
-        if (uiStep == 7) {
+        if (uiStep == 8) {
             SpeakerState state = ClientSpeakerRegistry.getState(KEY);
             if (!IntegratedAudioServerProbe.SETTINGS_NAME.equals(state.getNetworkName())) return false;
             screen = new SpeakerScreen(position); client.setScreen(screen);
             uiStep++; uiTicks = 0; return false;
         }
         require(client.screen == screen, "OpenUI screen unexpectedly closed or replaced");
+        // A slow frame can deliver several client ticks before GLFW polls the
+        // next framebuffer event. Require both the real window and OpenUI.
+        if (uiStep == 1 && !viewportReady(client, 854, 640)) return false;
+        if (uiStep == 5 && !viewportReady(client, 640, 480)) return false;
         screen.uiRuntime().flushFrameTasks();
         screen.uiRuntime().mouseScrolled(0, 0, 0);
         if (++uiTicks < 5) return false;
@@ -279,20 +286,28 @@ public final class IntegratedAudioClientProbe {
         }
         if (uiStep == 6) {
             UIComponent input = keyed("settings.network_name");
-            UIComponent save = keyed("settings.save_network_name");
-            require(input != null && save != null, "real settings controls missing");
+            require(input instanceof TextField, "real settings text field missing");
             if (!reveal(input)) return false;
+            if (!readyToType(screen.uiRuntime().root(), (TextField) input)) return false;
             click(input, input.getX() + input.getWidth() / 2.0);
+            require(screen.uiRuntime().focus().focused() == input, "network name field did not receive focus");
             // The newly created fixture has an empty name, so no synthetic Signal.set is needed.
             require("".equals(((Signal<?>) field(screen, "networkName")).get()), "unexpected initial settings value");
             for (char letter : IntegratedAudioServerProbe.SETTINGS_NAME.toCharArray()) screen.charTyped(letter, 0);
             require(IntegratedAudioServerProbe.SETTINGS_NAME.equals(((Signal<?>) field(screen, "networkName")).get()),
                     "native keyboard input did not reach settings field");
+            uiStep++; return false;
+        }
+        if (uiStep == 7) {
+            // Focusing the field may scroll its container on the next layout.
+            UIComponent save = keyed("settings.save_network_name");
+            require(save instanceof ButtonWidget, "real save button missing");
+            if (!reveal(save) || !((ButtonWidget) save).isEnabled()) return false;
             click(save, save.getX() + save.getWidth() / 2.0);
             closeNative(client);
             uiStep++; return false;
         }
-        if (uiStep == 8) {
+        if (uiStep == 9) {
             require(IntegratedAudioServerProbe.SETTINGS_NAME.equals(((Signal<?>) field(screen, "networkName")).get()),
                     "server-backed settings did not survive close/reopen");
             navigate(client, 3);
@@ -327,6 +342,14 @@ public final class IntegratedAudioClientProbe {
         return (UIComponent) helper("keyed", new Class<?>[]{UIComponent.class, String.class}, screen.uiRuntime().root(), key);
     }
 
+    static boolean readyToType(UIComponent root, TextField input) {
+        // Several client ticks can run between frames. OpenUI lays out the wrapper
+        // on input but synchronizes the native EditBox bounds only during render.
+        double x = input.getX() + input.getWidth() / 2.0;
+        double y = input.getY() + input.getHeight() / 2.0;
+        return root.hitTest((int) x, (int) y) == input && input.getEditBox().isMouseOver(x, y);
+    }
+
     private static boolean reveal(UIComponent target) throws Exception {
         UIComponent viewport = keyed("settings.content");
         double center = target.getY() + target.getHeight() / 2.0;
@@ -357,7 +380,19 @@ public final class IntegratedAudioClientProbe {
         return method.invoke(null, arguments);
     }
 
+    private static boolean viewportReady(Minecraft client, int width, int height) {
+        int actualWidth = client.getWindow().getScreenWidth();
+        int actualHeight = client.getWindow().getScreenHeight();
+        if (actualWidth == width && actualHeight == height && screen.width == width && screen.height == height)
+            return true;
+        require(System.nanoTime() - resizeStarted < TimeUnit.SECONDS.toNanos(10),
+                "OpenUI resize timed out: requested=" + width + "x" + height
+                + " window=" + actualWidth + "x" + actualHeight + " screen=" + screen.width + "x" + screen.height);
+        return false;
+    }
+
     private static void resize(Minecraft client, int width, int height) throws Exception {
+        resizeStarted = System.nanoTime();
         long handle = ((Number) helper("windowHandle", new Class<?>[]{Minecraft.class}, client)).longValue();
         GLFW.glfwSetWindowSize(handle, width, height);
         helper("resizeGui", new Class<?>[]{Minecraft.class}, client);

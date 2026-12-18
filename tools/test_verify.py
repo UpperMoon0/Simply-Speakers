@@ -15,6 +15,7 @@ class VerificationPolicyTest(unittest.TestCase):
         self.assertNotIn("live_join_test.py", str(plan))
 
     def test_full_runs_core_once_then_adapters_and_one_live_boot_per_target(self):
+        self.assertIn("--no-daemon", verify.layer_plan("build", ["fabric-1.20.1"])[0][1])
         names = [name for name, _ in verify.layer_plan("full", list(verify.TARGETS))]
         self.assertEqual(names[:4], ["harness", "core", "adapters", "build"])
         self.assertEqual(names[4:], [f"live-{t}" for t in verify.TARGETS] + [f"cc-{t}" for t in verify.TARGETS if t!="neoforge-26.1.2"])
@@ -28,6 +29,13 @@ class VerificationPolicyTest(unittest.TestCase):
             self.assertIn("tools/cc_lua_test.py", command)
             self.assertIn("--target", command)
         self.assertEqual(verify.layer_plan("cc", ["neoforge-26.1.2"]), [])
+
+    def test_cold_adapter_deadline_is_independent_of_core_and_live_layers(self):
+        self.assertEqual(verify.layer_timeout("adapters"), 1800)
+        for name in ("harness", "core", "cc-fabric-1.20.1"):
+            self.assertEqual(verify.layer_timeout(name), 900)
+        for name in ("build", "live-fabric-1.20.1"):
+            self.assertEqual(verify.layer_timeout(name), 1200)
 
     def test_adapter_plan_covers_all_versions_without_duplicate_pure_tests(self):
         command = verify.layer_plan("adapters", [])[0][1]

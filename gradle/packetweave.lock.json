@@ -1,0 +1,66 @@
+{
+  "version": "0.1.7",
+  "source_sha": "9fe65bf45cc91679c2dfb5ef4dda8c67768805df",
+  "assets": [
+    {
+      "target": "core",
+      "file": "packetweave-core-0.1.7.jar",
+      "sha256": "08183a4800c0d8d80c1dc997e7eff97daec03073b970267202d1e9a5bc00c025"
+    },
+    {
+      "target": "forge-1.12.2",
+      "file": "packetweave-forge-1.12.2-0.1.7.jar",
+      "sha256": "1816bbd1433472b61c39667ddfe6fce9f0614269044593f7c8ff2a8a8bc142f0"
+    },
+    {
+      "target": "fabric-1.16.5",
+      "file": "packetweave-fabric-1.16.5-0.1.7.jar",
+      "sha256": "5f2f42ef336b3df4743335fedfef2604ca0d53a6fb03146f1c9633472562c43e"
+    },
+    {
+      "target": "forge-1.16.5",
+      "file": "packetweave-forge-1.16.5-0.1.7.jar",
+      "sha256": "cac0484459c94305b4693e3974fe30a2d84fb0e6410ec06e4017eb142301b665"
+    },
+    {
+      "target": "fabric-1.20.1",
+      "file": "packetweave-fabric-1.20.1-0.1.7.jar",
+      "sha256": "bf9562727f605f3f96f5fabd84579b0c1064f8336fed624e88702178af0afe90"
+    },
+    {
+      "target": "forge-1.20.1",
+      "file": "packetweave-forge-1.20.1-0.1.7.jar",
+      "sha256": "9a97dc160615b79f077c57d1bc1ba225e93537c9d4a6495846c86f8eb5a741f7"
+    },
+    {
+      "target": "fabric-1.21.1",
+      "file": "packetweave-fabric-1.21.1-0.1.7.jar",
+      "sha256": "30ca1921af37bfa46527894d0dcd7fa43969e002ceabdd8a26f0cb79b6a9b600"
+    },
+    {
+      "target": "neoforge-1.21.1",
+      "file": "packetweave-neoforge-1.21.1-0.1.7.jar",
+      "sha256": "062c104a6399fa65a6e0e00c09776bb03aa4022e586c231463ad30484eb59b86"
+    },
+    {
+      "target": "fabric-26.1.2",
+      "file": "packetweave-fabric-26.1.2-0.1.7.jar",
+      "sha256": "2a96b734d345db31a0b0743059657c8bf9a1bbd2d33128075a09c81f8e7ed60f"
+    },
+    {
+      "target": "neoforge-26.1.2",
+      "file": "packetweave-neoforge-26.1.2-0.1.7.jar",
+      "sha256": "684235935e986e49a4fc2b61c17274d39f78ab279debb9a11be49f8ba8ed9990"
+    },
+    {
+      "target": "fabric-26.2",
+      "file": "packetweave-fabric-26.2-0.1.7.jar",
+      "sha256": "313f75cc7fee371c329b21c6892e5c7b2b3242ba6779f988e7640c381af5f743"
+    },
+    {
+      "target": "neoforge-26.2",
+      "file": "packetweave-neoforge-26.2-0.1.7.jar",
+      "sha256": "70aaa6e4971b560c2601ee229beddfe6df6550fcce16dbe83a5c291f41412966"
+    }
+  ]
+}

@@ -37,7 +37,7 @@ public final class IntegratedAudioServerProbe {
     private static SpeakerBlockEntity speaker;
     private static String fullKey, audioId;
     private static int phase, joinedTicks, generation;
-    private static long startedNanos;
+    private static long phaseStartedNanos;
     private static boolean finished;
 
     private IntegratedAudioServerProbe() { }
@@ -52,7 +52,7 @@ public final class IntegratedAudioServerProbe {
             currentServer = server;
             participant = null; participantConnection = null; speaker = null; level = null;
             fullKey = null; audioId = null; phase = 0; joinedTicks = 0; generation = 0; finished = false;
-            startedNanos = System.nanoTime();
+            phaseStartedNanos = System.nanoTime();
             server.getCommands().getDispatcher().register(Commands.literal(COMMAND)
                     .then(Commands.argument("phase", StringArgumentType.word())
                             .then(Commands.argument("audio", StringArgumentType.word()).executes(context -> {
@@ -63,7 +63,7 @@ public final class IntegratedAudioServerProbe {
                             }))));
         }
         if (finished) return;
-        require(System.nanoTime() - startedNanos < TimeUnit.SECONDS.toNanos(180),
+        require(System.nanoTime() - phaseStartedNanos < TimeUnit.SECONDS.toNanos(phase == 0 ? 180 : 75),
                 "logical-server timeout at phase " + phase);
         if (participant != null) {
             require(server.getPlayerList().getPlayers().size() == 1
@@ -160,7 +160,7 @@ public final class IntegratedAudioServerProbe {
                 "OpenUI settings C2S did not persist on logical server");
         System.out.println("SIMPLYSPEAKERS_INTEGRATED_SERVER_PHASE_PASS " + observed
                 + " participant=" + sender.getUUID() + " audio=" + audioId + " logicalServer=true dedicated=false");
-        phase++;
+        phase++; phaseStartedNanos = System.nanoTime();
         if (phase == PHASES.length) {
             ServerSpeakerRegistry.flushDirty();
             finished = true;
