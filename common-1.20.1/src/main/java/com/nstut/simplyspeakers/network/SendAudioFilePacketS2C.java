@@ -44,6 +44,10 @@ public class SendAudioFilePacketS2C {
 
     public static void handle(SendAudioFilePacketS2C pkt, Supplier<NetworkManager.PacketContext> ctxSupplier) {
         NetworkManager.PacketContext context = ctxSupplier.get();
+        if (DownloadTransport.direct(context)) {
+            ClientAudioPlayer.acceptDownloadPacket(pkt.audioId, pkt.transferId, pkt.index, pkt.data, pkt.isLast);
+            return;
+        }
         context.queue(() -> {
             ClientAudioPlayer.handleAudioFileChunk(pkt.audioId, pkt.transferId, pkt.index, pkt.data, pkt.isLast);
         });

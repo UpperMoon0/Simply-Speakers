@@ -1371,6 +1371,14 @@ public class ClientAudioPlayer {
     public static void handleAudioFileChunk(String audioId, UUID transferId, int index, byte[] data, boolean isLast) {
         DownloadProcess process = activeDownloads.get(audioId);
         if (process == null || !process.transferId.equals(transferId) || process.peer != Minecraft.getInstance().getConnection()) return;
+        acceptDownloadPacket(audioId, transferId, index, data, isLast);
+    }
+
+    // Each transfer has one ordered producer. UUID and map membership bind the
+    // packet to the request. Disconnect removes it before another session starts.
+    public static void acceptDownloadPacket(String audioId, UUID transferId, int index, byte[] data, boolean isLast) {
+        DownloadProcess process = activeDownloads.get(audioId);
+        if (process == null || !process.transferId.equals(transferId)) return;
         if (index == SendAudioFilePacketS2C.UNAVAILABLE && data.length == 0) {
             process.busyRejected = false;
             process.cancelled = true;
@@ -1401,7 +1409,7 @@ public class ClientAudioPlayer {
                 }
             }, () -> {
                 long written = process.received;
-                process.client.execute(() -> process.receipt(written));
+                process.afterWrite(written);
             });
             if (admitted > 0) process.receipt(admitted);
         } catch (IllegalArgumentException | java.util.concurrent.RejectedExecutionException rejected) {
@@ -1410,7 +1418,7 @@ public class ClientAudioPlayer {
             try {
                 DOWNLOAD_IO.execute(() -> {
                     process.cleanup();
-                    process.client.execute(() -> process.receipt(-1));
+                    process.afterWrite(-1);
                 });
             } catch (java.util.concurrent.RejectedExecutionException busy) {
                 // The reaper owns failed deletions and cleanup under saturation.
@@ -1474,10 +1482,22 @@ public class ClientAudioPlayer {
         private final Minecraft client = Minecraft.getInstance();
         private final Object peer = client.getConnection();
         private final DownloadWindow window = new DownloadWindow();
+        private final java.util.function.Consumer<com.nstut.simplyspeakers.network.AudioDownloadReceiptPacketC2S>
+                boundReceipt = com.nstut.simplyspeakers.network.DownloadTransport.receiptSender(peer);
+
+        private void afterWrite(long bytes) {
+            if (boundReceipt != null) receipt(bytes);
+            else client.execute(() -> receipt(bytes));
+        }
 
         private void receipt(long bytes) {
-            if (client.getConnection() != peer) return;
             long credit = cancelled ? -1 : bytes;
+            if (boundReceipt != null) {
+                boundReceipt.accept(new com.nstut.simplyspeakers.network.AudioDownloadReceiptPacketC2S(credit, transferId));
+                com.nstut.simplyspeakers.audio.DownloadTrace.receipt("receipt", transferId, credit);
+                return;
+            }
+            if (client.getConnection() != peer) return;
             PacketRegistries.CHANNEL.sendToServer(new com.nstut.simplyspeakers.network.AudioDownloadReceiptPacketC2S(credit, transferId));
             com.nstut.simplyspeakers.audio.DownloadTrace.receipt("receipt", transferId, credit);
         }

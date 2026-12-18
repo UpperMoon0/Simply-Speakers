@@ -3,7 +3,7 @@ package com.nstut.simplyspeakers.client;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** One client-thread producer, one FIFO disk executor. PacketWeave permits a
+/** One ordered packet producer, one FIFO disk executor. PacketWeave permits a
  * receipt on bounded admission. Withhold credit on open, at capacity and on publication. */
 final class DownloadWindow {
     private static final int LIMIT = 4;

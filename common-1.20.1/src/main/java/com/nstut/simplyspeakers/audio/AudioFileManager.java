@@ -487,12 +487,16 @@ public class AudioFileManager {
                     audioId, transferId, SendAudioFilePacketS2C.UNAVAILABLE, new byte[0], true));
             return;
         }
+        var sender = com.nstut.simplyspeakers.network.DownloadTransport.serverSender(player);
+        java.util.concurrent.Executor dispatch = sender == null ? server::execute : Runnable::run;
         boolean admitted = com.nstut.packetweave.api.OutboundTransfers.shared().start(player, transferId, path,
-                Config.MAX_FILE_SIZE, server::execute, (index, total, chunk) -> {
-                    if (stopped || server.getPlayerList().getPlayer(player.getUUID()) != player)
+                Config.MAX_FILE_SIZE, dispatch, (index, total, chunk) -> {
+                    // Legacy dispatch runs on the server. Bound sends are cancelled by PLAYER_QUIT.
+                    if (stopped || (sender == null && server.getPlayerList().getPlayer(player.getUUID()) != player))
                         throw new IOException("Player disconnected during audio transfer");
-                    PacketRegistries.CHANNEL.sendToPlayer(player, new SendAudioFilePacketS2C(
-                            audioId, transferId, index, chunk, index == total - 1));
+                    var packet = new SendAudioFilePacketS2C(audioId, transferId, index, chunk, index == total - 1);
+                    if (sender == null) PacketRegistries.CHANNEL.sendToPlayer(player, packet);
+                    else sender.accept(packet);
                     DownloadTrace.chunk("sent", transferId, index, index == total - 1);
                 }, failure -> {
                     if (failure != null) server.execute(() -> {
