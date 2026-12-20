@@ -9,7 +9,7 @@ import java.util.Properties;
 
 /** Server-side restrictions on introducing audio. Existing playback has separate controls. */
 public final class MediaPolicy {
-    public static final MediaPolicy SERVER = load(Path.of("config", "simplyspeakers-media.properties"));
+    public static final MediaPolicy SERVER = load(java.nio.file.Paths.get("config", "simplyspeakers-media.properties"));
 
     enum Access {
         INHERIT, EVERYONE, OPERATORS, DISABLED;

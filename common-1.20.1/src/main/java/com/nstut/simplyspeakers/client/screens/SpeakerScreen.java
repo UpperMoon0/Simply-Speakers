@@ -45,6 +45,7 @@ import com.nstut.simplyspeakers.network.UpdateAudioDropoffPacketC2S;
 import com.nstut.simplyspeakers.network.UpdateMaxRangePacketC2S;
 import com.nstut.simplyspeakers.network.UpdateMaxVolumePacketC2S;
 import net.minecraft.client.Minecraft;
+import com.nstut.simplyspeakers.audio.M4aImport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -1010,9 +1011,29 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
     }
 
     private void openUpload() {
-        Services.CLIENT.openFileDialog("mp3,wav", file -> {
+        Services.CLIENT.openFileDialog(M4aImport.available() ? "mp3,wav,m4a" : "mp3,wav", file -> {
             if (file == null) return;
             String name = file.getName().toLowerCase(Locale.ROOT);
+            if (name.endsWith(".m4a") && M4aImport.available()) {
+                Minecraft client = Minecraft.getInstance();
+                Object connection = client.getConnection();
+                int limit = Config.maxUploadSize;
+                java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                    try { return M4aImport.convert(file, limit); }
+                    catch (java.io.IOException failure) { throw new java.util.concurrent.CompletionException(failure); }
+                }).whenComplete((converted, failure) -> client.execute(() -> {
+                    if (Minecraft.getInstance().screen != this || connection == null || client.getConnection() != connection) {
+                        if (converted != null) M4aImport.discard(converted);
+                    } else if (failure != null) {
+                        setStatusMessage(Component.translatable("gui.simplyspeakers.upload.conversion_failed"));
+                    } else {
+                        String title = file.getName().substring(0, file.getName().length() - 4) + ".mp3";
+                        UUID id = ClientAudioPlayer.startConvertedUpload(converted);
+                        sendToServer(new RequestUploadAudioPacketC2S(blockEntityPos, id, title, converted.length()));
+                    }
+                }));
+                return;
+            }
             if (!name.endsWith(".mp3") && !name.endsWith(".wav")) {
                 setStatusMessage(Component.translatable("gui.simplyspeakers.upload.invalid_type"));
                 Toast.show(uiRuntime().overlays(),

@@ -238,6 +238,34 @@ class ServerPlaybackIntegrationTest {
         assertFalse(plays.get(plays.size()-1).isLooping(),"Request must not be starved by decoder loop");
     }
 
+    @Test void configuredOriginAndBoostReachListenersAndOnlyRewindAnEmptyLoop() {
+        var origin = new SpeakerLocation(location.dimension(), 60, 64, 0);
+        var profile = new EmitterProfile(origin, 12, 1.5f, true);
+        try (var profiles = mockStatic(EmitterProfile.class, CALLS_REAL_METHODS)) {
+            profiles.when(() -> EmitterProfile.at(location)).thenReturn(profile);
+            var first = player(85);
+            var second = player(61);
+            state().setMaxVolume(.5f);
+            state().setLooping(true);
+            play();
+            scan();
+            assertEquals(2, packets(PlayAudioPacketS2C.class));
+            var packet = (PlayAudioPacketS2C) packets.stream().filter(PlayAudioPacketS2C.class::isInstance)
+                    .findFirst().orElseThrow();
+            assertEquals(28, packet.getMaxRange());
+            assertEquals(.75f, packet.getMaxVolume());
+            assertEquals(60, packet.getOrigin().getX());
+            tick = 60;
+            move(first, 120); scan();
+            move(first, 65); scan();
+            assertEquals(3f, state().getPlaybackPositionSeconds(tick));
+            move(first, 120); move(second, 120); scan();
+            tick = 100;
+            move(second, 65); scan();
+            assertEquals(0f, state().getPlaybackPositionSeconds(tick));
+        }
+    }
+
     @Test void listenerEntryExitAndReentryDispatchExactlyOnceWithLiveSettings() {
         ServerPlayer p = player(10);
         state().setMaxVolume(0.75f);

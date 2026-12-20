@@ -97,6 +97,16 @@ public class AudioFileManager {
                     Files.createDirectories(audioDirPath);
                     loadManifest();
                     manifestState.initialized = true;
+                    PackAudio.seed(java.nio.file.Paths.get("config", "simplyspeakers-audio"), audioDirPath,
+                            manifest::containsKey, (id, name, file, seconds) -> {
+                                if (!validateAudioContent(file, name)) throw new IOException("Invalid pack audio");
+                                // Ownerless entries are for pre-linked maps, never another player's private library.
+                                AudioFileMetadata entry = new AudioFileMetadata(id, name, null, seconds);
+                                var snapshot = new java.util.HashMap<>(manifest);
+                                snapshot.put(id, entry);
+                                persistManifest(snapshot);
+                                manifest.put(id, entry);
+                            });
                 } catch (IOException error) {
                     LOGGER.error("Failed to create audio directory", error);
                 }

@@ -20,6 +20,7 @@ import com.nstut.simplyspeakers.network.RemoteStreamEofPacketC2S;
 import com.nstut.simplyspeakers.network.RequestAudioListPacketC2S;
 import com.nstut.simplyspeakers.network.UploadAudioDataPacketC2S;
 import net.minecraft.client.Minecraft;
+import com.nstut.simplyspeakers.speakers.ShipCoordinates;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -134,7 +135,7 @@ public class ClientAudioPlayer {
             for (var entry : activeUploads.entrySet()) {
                 UploadProcess process = entry.getValue();
                 if (System.nanoTime() - process.activity < 60_000_000_000L) continue;
-                if (activeUploads.remove(entry.getKey(), process))
+                if (releaseUpload(entry.getKey(), process))
                     com.nstut.packetweave.api.OutboundTransfers.shared().cancel(process.peer, entry.getKey());
             }
             for (DownloadProcess process : activeDownloads.values()) {
@@ -1041,6 +1042,7 @@ public class ClientAudioPlayer {
     public static void stop(BlockPos pos) { stop(pos, false); }
 
     public static void stop(BlockPos pos, boolean rangeExit) {
+        origins.remove(pos);
         ClientPortableSpeakers.remove(pos);
         directionalExtras.remove(pos);
         for (List<PlayRequest> requests : pendingPlays.values()) {
@@ -1089,6 +1091,7 @@ public class ClientAudioPlayer {
             requests.removeIf(req -> networkKey.equals(req.networkKey));
         }
         for (BlockPos pos : membership.detachNetwork(networkKey)) {
+            origins.remove(pos);
             ClientPortableSpeakers.remove(pos);
             directionalExtras.remove(pos);
         }
@@ -1099,6 +1102,7 @@ public class ClientAudioPlayer {
     public static void stopAll() {
         playbackIntents.clear();
         ClientPortableSpeakers.clear();
+        origins.clear();
         directionalExtras.clear();
         pendingPlays.clear();
         // Cleanup can wait for disk on its dedicated worker, never on this game thread.
@@ -1114,7 +1118,7 @@ public class ClientAudioPlayer {
         deferredDownloads.clear();
         busyRetryCounts.clear();
         for (var upload : activeUploads.entrySet()) com.nstut.packetweave.api.OutboundTransfers.shared().cancel(upload.getValue().peer, upload.getKey());
-        activeUploads.clear();
+        activeUploads.forEach(ClientAudioPlayer::releaseUpload);
 
         List<StreamingAudioResource> resourcesToStop = new ArrayList<>(networkResources.values());
         membership.clear();
@@ -1145,7 +1149,7 @@ public class ClientAudioPlayer {
             return;
         }
 
-        Vec3 playerPos = player.position();
+        Vec3 playerPos = ShipCoordinates.world(mc.level, player.position());
         float masterVolume = mc.options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.MASTER);
         float recordVolume = mc.options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.RECORDS);
 
@@ -1253,14 +1257,42 @@ public class ClientAudioPlayer {
         }
     }
 
+    private static final java.util.Map<BlockPos, BlockPos> origins = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void setOrigin(BlockPos source, BlockPos target) {
+        if (target == null) origins.remove(source);
+        else origins.put(source, target);
+    }
+
     private static Vec3 resolveEmitterPosition(Minecraft mc, BlockPos pos) {
+        BlockPos origin = origins.get(pos);
+        if (origin != null) return Vec3.atCenterOf(origin);
         return ClientPortableSpeakers.isPortableToken(pos)
-                ? ClientPortableSpeakers.resolvePosition(pos) : Vec3.atCenterOf(pos);
+                ? ClientPortableSpeakers.resolvePosition(pos) : ShipCoordinates.world(mc.level, Vec3.atCenterOf(pos));
     }
 
     private static double[] resolveEmitterFacing(Minecraft mc, BlockPos pos, int ordinal) {
-        return ClientPortableSpeakers.isPortableToken(pos)
-                ? ClientPortableSpeakers.resolveFacing(pos) : com.nstut.simplyspeakers.audio.DirectionalAudio.facingFromOrdinal(ordinal);
+        if (ClientPortableSpeakers.isPortableToken(pos)) return ClientPortableSpeakers.resolveFacing(pos);
+        double[] facing = com.nstut.simplyspeakers.audio.DirectionalAudio.facingFromOrdinal(ordinal);
+        Vec3 center = Vec3.atCenterOf(pos);
+        Vec3 from = ShipCoordinates.world(mc.level, center);
+        if (from == center) return facing;
+        Vec3 to = ShipCoordinates.world(mc.level, new Vec3(center.x + facing[0], center.y, center.z + facing[1]));
+        return com.nstut.simplyspeakers.audio.DirectionalAudio.normalize(to.x - from.x, to.z - from.z);
+    }
+
+    private static boolean releaseUpload(UUID id, UploadProcess upload) {
+        if (!activeUploads.remove(id, upload)) return false;
+        if (upload.temporary) com.nstut.simplyspeakers.audio.M4aImport.discard(upload.file);
+        return true;
+    }
+
+    public static UUID startConvertedUpload(File converted) {
+        UUID id = UUID.randomUUID();
+        UploadProcess upload = new UploadProcess(converted);
+        upload.temporary = true;
+        activeUploads.put(id, upload);
+        return id;
     }
 
     public static UUID startUpload(File file) {
@@ -1274,7 +1306,7 @@ public class ClientAudioPlayer {
         UploadProcess process = activeUploads.get(transactionId);
         if (process == null) return;
         if (process.peer != Minecraft.getInstance().getConnection()) {
-            activeUploads.remove(transactionId, process);
+            releaseUpload(transactionId, process);
             com.nstut.packetweave.api.OutboundTransfers.shared().cancel(process.peer, transactionId);
             return;
         }
@@ -1284,7 +1316,7 @@ public class ClientAudioPlayer {
         } else {
             LiveUploadClientProbe.acknowledged(transactionId, false);
             com.nstut.packetweave.api.OutboundTransfers.shared().cancel(process.peer, transactionId);
-            activeUploads.remove(transactionId);
+            releaseUpload(transactionId, process);
             Screen currentScreen = Minecraft.getInstance().screen;
             if (currentScreen instanceof SpeakerScreen) {
                 ((SpeakerScreen) currentScreen).setStatusMessage(message);
@@ -1304,7 +1336,7 @@ public class ClientAudioPlayer {
         UploadProcess process = activeUploads.get(transactionId);
         if (process == null) return;
         if (process.peer != Minecraft.getInstance().getConnection()) {
-            activeUploads.remove(transactionId, process);
+            releaseUpload(transactionId, process);
             com.nstut.packetweave.api.OutboundTransfers.shared().cancel(process.peer, transactionId);
             return;
         }
@@ -1313,7 +1345,7 @@ public class ClientAudioPlayer {
         if (success) {
             PacketRegistries.CHANNEL.sendToServer(new RequestAudioListPacketC2S(blockPos));
         }
-        activeUploads.remove(transactionId);
+        releaseUpload(transactionId, process);
         Screen currentScreen = Minecraft.getInstance().screen;
         if (currentScreen instanceof SpeakerScreen) {
             ((SpeakerScreen) currentScreen).setStatusMessage(message);
@@ -1432,11 +1464,12 @@ public class ClientAudioPlayer {
         private final Object peer = Minecraft.getInstance().getConnection();
         private boolean started;
         private volatile long activity = System.nanoTime();
+        private boolean temporary;
         UploadProcess(File file) { this.file = file; }
         public synchronized void start(UUID transactionId, int chunkSize) {
             if (started) return;
             if (peer == null || chunkSize < com.nstut.packetweave.api.OutboundTransfers.CHUNK_BYTES) {
-                activeUploads.remove(transactionId, this);
+                releaseUpload(transactionId, this);
                 if (Minecraft.getInstance().screen instanceof SpeakerScreen screen)
                     screen.setStatusMessage(Component.literal("Server offered an unsupported audio chunk size. Please retry."));
                 return;
@@ -1450,12 +1483,12 @@ public class ClientAudioPlayer {
                         PacketRegistries.CHANNEL.sendToServer(new UploadAudioDataPacketC2S(transactionId, index, chunk));
                     }, error -> {
                         if (error != null) Minecraft.getInstance().execute(() -> {
-                            if (activeUploads.remove(transactionId, this) && Minecraft.getInstance().getConnection() == peer && Minecraft.getInstance().screen instanceof SpeakerScreen screen)
+                            if (releaseUpload(transactionId, this) && Minecraft.getInstance().getConnection() == peer && Minecraft.getInstance().screen instanceof SpeakerScreen screen)
                                 screen.setStatusMessage(Component.literal("Upload failed or timed out. Please retry."));
                         });
                     });
             if (!admitted) {
-                activeUploads.remove(transactionId, this);
+                releaseUpload(transactionId, this);
                 if (Minecraft.getInstance().screen instanceof SpeakerScreen screen)
                     screen.setStatusMessage(Component.literal("Other media transfers are busy. Please retry."));
             }

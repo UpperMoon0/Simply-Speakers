@@ -17,6 +17,7 @@
   "gui.simplyspeakers.search.placeholder": "Search...",
   "gui.simplyspeakers.search.tooltip": "Matches filenames, display names, categories and tags.",
   "gui.simplyspeakers.upload": "Upload",
+  "gui.simplyspeakers.upload.conversion_failed": "M4A conversion failed. Check FFmpeg, the upload limit, or retry after the current conversion.",
   "gui.simplyspeakers.upload.invalid_type": "Invalid file type. Only MP3 and WAV files are supported.",
   "gui.simplyspeakers.max_volume": "Volume",
   "gui.simplyspeakers.max_volume.slider": "Max Volume: %d%%",

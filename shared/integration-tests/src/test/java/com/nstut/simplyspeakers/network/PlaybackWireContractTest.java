@@ -144,6 +144,7 @@ class PlaybackWireContractTest {
         var pos = new BlockPos(-123, 64, 567);
         var packet = new PlayAudioPacketS2C(pos, "station", "https://example.invalid/a.wav", "a.wav",
                 12.25f, false, 32, 0.75f, 0.3f)
+                .withOrigin(new BlockPos(44, -10, 77))
                 .withRemoteIdentity("minecraft:the_nether/net_station", 17)
                 .withExtras(new DirectionalAudio.Extras(0.8f, 120, 0.5f, (byte) 5));
         var decoded = roundTrip(packet);
@@ -153,6 +154,7 @@ class PlaybackWireContractTest {
         assertEquals(0.3f, decoded.getAudioDropoff()); assertEquals(packet.getExtras(), decoded.getExtras());
         assertEquals("minecraft:the_nether/net_station", decoded.getFullStateKey());
         assertEquals(17, decoded.getPlaybackGeneration());
+        assertEquals(new BlockPos(44, -10, 77), decoded.getOrigin());
     }
 
     @Test void portablePlayCarriesStableItemAndCarrierIdentityWithFractionalPose() throws Exception {

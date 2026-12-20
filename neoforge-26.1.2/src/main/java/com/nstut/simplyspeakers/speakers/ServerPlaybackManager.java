@@ -35,6 +35,7 @@ public final class ServerPlaybackManager {
     private static final int SCAN_INTERVAL_TICKS = 4;
 
     private static final PlaybackSubscriptions subscriptions = new PlaybackSubscriptions();
+    private static final java.util.Map<SpeakerState, Integer> departedLoops = new java.util.WeakHashMap<>();
     private static final RangeFadeAudience rangeFadeAudience = new RangeFadeAudience();
 
     /**
@@ -68,6 +69,7 @@ public final class ServerPlaybackManager {
     public static synchronized void resetForWorld() {
         com.nstut.simplyspeakers.blocks.entities.ControllerCoordinator.reset();
         subscriptions.clear();
+        departedLoops.clear();
         rangeFadeAudience.clear();
         pendingRemoteEof.clear();
     }
@@ -303,8 +305,8 @@ public final class ServerPlaybackManager {
             scanEmitter(server, level, emitter); // Reconcile actual range exits/entries only.
             if (!state.isPlaying() || state.isPaused() || !emitter.active()) continue;
             PlayAudioPacketS2C packet = buildPlayPacket(emitter, state, level,
-                    SpeakerSettings.effectiveRange(emitter.proxy() ? emitter.maxRange() : state.getMaxRange()),
-                    emitter.proxy() ? emitter.maxVolume() : state.getMaxVolume(),
+                    EmitterProfile.at(emitter.location()).range(emitter.proxy() ? emitter.maxRange() : state.getMaxRange()),
+                    EmitterProfile.at(emitter.location()).volume(emitter.proxy() ? emitter.maxVolume() : state.getMaxVolume()),
                     emitter.proxy() ? emitter.dropoff() : state.getAudioDropoff());
             for (UUID id : subscriptions.getSubscribers(emitter.location())) {
                 ServerPlayer player = server.getPlayerList().getPlayer(id);
@@ -372,8 +374,12 @@ public final class ServerPlaybackManager {
         float maxVolume = emitter.proxy() ? emitter.maxVolume() : state.getMaxVolume();
         float dropoff = emitter.proxy() ? emitter.dropoff() : state.getAudioDropoff();
 
-        double effectiveRange = SpeakerSettings.effectiveRange(maxRange);
+        EmitterProfile profile = EmitterProfile.at(emitter.location());
+        double effectiveRange = profile.range(maxRange);
+        maxVolume = profile.volume(maxVolume);
         Vec3 emitterPos = ServerPlaybackEnvironment.emitterPosition(level, new BlockPos(emitter.location().getX(), emitter.location().getY(), emitter.location().getZ()));
+        SpeakerLocation origin = profile.origin();
+        if (origin != null) emitterPos = new Vec3(origin.getX() + .5, origin.getY() + .5, origin.getZ() + .5);
         if (emitterPos == null) {
             stopEmitter(server, emitter.location());
             return;
@@ -391,6 +397,22 @@ public final class ServerPlaybackManager {
         ServerPlaybackPlanner.ScanPlan plan = ServerPlaybackPlanner.plan(
                 new ServerPlaybackPlanner.EmitterObservation(emitter.active(), playing, effectiveRange, subscribed),
                 observations);
+
+        // Only rewind a configured loop when its entire audience has left.
+        // A seek or track change while empty invalidates the earlier departure.
+        if (!plan.startListeners().isEmpty()) {
+            Integer departed = departedLoops.remove(state);
+            if (departed != null && departed == state.getPlaybackSessionGeneration() && state.isPlaybackLooping()) {
+                StateQuorum audience = computeStateQuorum(server, emitter.fullStateKey());
+                if (audience != null && audience.quorum().isEmpty()) {
+                    state.startPlaybackAt(level.getGameTime(), 0);
+                    beginNewPlaybackSession(emitter.fullStateKey());
+                }
+            }
+        } else if (profile.restartLoop() && state.isPlaybackLooping() && !plan.stopListeners().isEmpty()
+                && plan.stopListeners().containsAll(subscribed)) {
+            departedLoops.put(state, state.getPlaybackSessionGeneration());
+        }
 
         AudioFileManager audioFileManager = ServerPlaybackEnvironment.audioFiles();
         // A deferred transfer may outlast the initial grant. Refresh only listeners
@@ -492,6 +514,10 @@ public final class ServerPlaybackManager {
         var portablePose = com.nstut.simplyspeakers.portable.PortableSpeakerManager.snapshot(level,
                 new BlockPos(emitter.location().getX(), emitter.location().getY(), emitter.location().getZ()));
         if (portablePose != null) packet.withPortableEmitter(portablePose);
+        else {
+            SpeakerLocation origin = EmitterProfile.at(emitter.location()).origin();
+            if (origin != null) packet.withOrigin(new BlockPos(origin.getX(), origin.getY(), origin.getZ()));
+        }
         return packet;
     }
 

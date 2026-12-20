@@ -34,6 +34,9 @@ public class PlayAudioPacketS2C {
      */
     private String fullStateKey;
     private int playbackGeneration;
+    private BlockPos origin;
+    public BlockPos getOrigin() { return origin; }
+    public PlayAudioPacketS2C withOrigin(BlockPos value) { origin = value; return this; }
     private com.nstut.simplyspeakers.portable.PortableEmitterSnapshot portableEmitter;
 
 
@@ -78,6 +81,7 @@ public class PlayAudioPacketS2C {
             this.playbackGeneration = buf.readVarInt();
         }
         if (buf.readableBytes() >= 1 && buf.readBoolean()) portableEmitter = PortableEmitterCodec.read(buf);
+        if (buf.readableBytes() > 0) origin = buf.readBlockPos();
     }
 
     public static void encode(PlayAudioPacketS2C pkt, FriendlyByteBuf buf) {
@@ -106,6 +110,7 @@ public class PlayAudioPacketS2C {
         }
         buf.writeBoolean(pkt.portableEmitter != null);
         if (pkt.portableEmitter != null) PortableEmitterCodec.write(buf, pkt.portableEmitter);
+        if (pkt.origin != null) buf.writeBlockPos(pkt.origin);
     }
 
     public static void handle(PlayAudioPacketS2C pkt, Supplier<NetworkManager.PacketContext> ctxSupplier) {
@@ -135,6 +140,7 @@ public class PlayAudioPacketS2C {
                 packet.pos, packet.speakerId, packet.audioId, packet.audioFilename, packet.playbackPositionSeconds, packet.isLooping, packet.maxRange, packet.maxVolume, packet.audioDropoff);
         if (com.nstut.simplyspeakers.client.ClientPortableSpeakers.isPortableToken(packet.pos)
                 && !com.nstut.simplyspeakers.client.ClientPortableSpeakers.begin(packet.pos, packet.portableEmitter)) return;
+        ClientAudioPlayer.setOrigin(packet.pos, packet.origin);
         AudioFileMetadata metadata = new AudioFileMetadata(packet.audioId, packet.audioFilename);
         ClientAudioPlayer.play(packet.pos, packet.speakerId, metadata, packet.playbackPositionSeconds, packet.isLooping, packet.maxRange, packet.maxVolume, packet.audioDropoff, packet.getExtras(),
                 packet.getFullStateKey(), packet.getPlaybackGeneration());

@@ -42,6 +42,9 @@ public class PlayAudioPacketS2C implements CustomPacketPayload {
      */
     private String fullStateKey;
     private int playbackGeneration;
+    private BlockPos origin;
+    public BlockPos getOrigin() { return origin; }
+    public PlayAudioPacketS2C withOrigin(BlockPos value) { origin = value; return this; }
     private com.nstut.simplyspeakers.portable.PortableEmitterSnapshot portableEmitter;
 
 
@@ -91,6 +94,7 @@ public class PlayAudioPacketS2C implements CustomPacketPayload {
         }
         buffer.writeBoolean(packet.portableEmitter != null);
         if (packet.portableEmitter != null) PortableEmitterCodec.write(buffer, packet.portableEmitter);
+        if (packet.origin != null) buffer.writeBlockPos(packet.origin);
     }
 
     public static PlayAudioPacketS2C decode(RegistryFriendlyByteBuf buffer) {
@@ -114,6 +118,7 @@ public class PlayAudioPacketS2C implements CustomPacketPayload {
             packet.playbackGeneration = buffer.readVarInt();
         }
         if (buffer.readableBytes() >= 1 && buffer.readBoolean()) packet.portableEmitter = PortableEmitterCodec.read(buffer);
+        if (buffer.readableBytes() > 0) packet.origin = buffer.readBlockPos();
         return packet;
     }
 
@@ -143,6 +148,7 @@ public class PlayAudioPacketS2C implements CustomPacketPayload {
                 packet.pos, packet.speakerId, packet.audioId, packet.audioFilename, packet.playbackPositionSeconds, packet.isLooping, packet.maxRange, packet.maxVolume, packet.audioDropoff);
         if (com.nstut.simplyspeakers.client.ClientPortableSpeakers.isPortableToken(packet.pos)
                 && !com.nstut.simplyspeakers.client.ClientPortableSpeakers.begin(packet.pos, packet.portableEmitter)) return;
+        ClientAudioPlayer.setOrigin(packet.pos, packet.origin);
         AudioFileMetadata metadata = new AudioFileMetadata(packet.audioId, packet.audioFilename);
         ClientAudioPlayer.play(packet.pos, packet.speakerId, metadata, packet.playbackPositionSeconds, packet.isLooping, packet.maxRange, packet.maxVolume, packet.audioDropoff, packet.getExtras(),
                 packet.getFullStateKey(), packet.getPlaybackGeneration());
