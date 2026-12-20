@@ -35,11 +35,15 @@ Simply Speakers adds configurable speaker blocks that play your own MP3, AAC-LC 
 
 Install **Patchouli** for your Minecraft version and loader to enable the Simply Speakers guide and its crafting recipe. Patchouli is optional on clients and servers; audio features work without it.
 
+## Trains and ships
+
+Mount a main speaker, proxy or redstone controller on a Create train. With Valkyrien Skies 2 and Eureka, assemble a playing speaker into a ship to carry the track with you. These integrations are experimental. Update the server and clients together and check the [compatible builds and controls](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/media-and-emitters.md#create-trains).
+
 ## Optional Sable Integration
 
 On builds compatible with **Sable**, installing the matching Sable release enables spatial audio for speakers placed on moving physics bodies. Audio follows moving, rotating, and scaled bodies without restarting playback. Networks can span moving bodies and ordinary world speakers.
 
-Sable is optional. Simply Speakers works normally without it; only moving-body spatial compatibility is unavailable.
+Sable is optional. Stationary speakers, handheld playback and supported Create train integrations work independently of Sable.
 
 **Create Aeronautics is not required by Simply Speakers.** Install Aeronautics and its dependencies only on compatible builds if you want its physics-body blocks and gameplay. Consult each mod release for supported loaders.
 

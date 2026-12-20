@@ -20,7 +20,7 @@ Simply Speakers is a Minecraft mod that allows players to play custom audio file
 * **Sound Physics Remastered**: Mono and stereo playback support wall muffling and reflections on [compatible Minecraft versions and loaders](docs/media-and-emitters.md#client-acoustics). Pack makers can [set processing limits](docs/listener_audio.md#modpack-configuration).
 * **Optional Stereo Playback**: A local listener setting preserves left/right channels while retaining network range and gain. Positional mono remains the default. See [listener audio preferences](docs/listener_audio.md).
 * **Repeat Playback**: Use the player bar to repeat the current track or the active playlist. Queued requests play once and take priority.
-* **Moving Speakers**: With Sable installed, speakers on physics bodies emit audio from their moving and rotating world positions.
+* **Moving Speakers**: Speakers follow moving physics bodies with Sable or Valkyrien Skies 2 on compatible builds. See [ship assembly and compatibility](docs/media-and-emitters.md#ships-and-physics-bodies).
 * **Cross-Platform**: Supports Fabric, Forge, and NeoForge across multiple Minecraft versions.
 * **Playlists & Queues**: Named saved playlists with create, rename, duplicate and delete controls, shuffle, repeat, and a one-shot play-next queue.
 * **Transport Controls**: Pause/resume (position-preserving), seek, restart, next/previous from GUI, redstone, commands, or code.
