@@ -1,5 +1,6 @@
 package com.nstut.simplyspeakers.network;
 
+import com.nstut.simplyspeakers.SpeakerLink;
 import com.nstut.simplyspeakers.SimplySpeakers;
 import com.nstut.simplyspeakers.SpeakerLink;
 import com.nstut.simplyspeakers.SpeakerState;
@@ -77,7 +78,7 @@ public class SpeakerStateUpdatePacketS2C implements CustomPacketPayload {
         buffer.writeUtf(packet.audioFilename);
         buffer.writeLong(packet.playbackStartTick);
         buffer.writeBoolean(packet.isLooping);
-        buffer.writeUtf(packet.fullStateKey, 512);
+        buffer.writeUtf(packet.fullStateKey, SpeakerLink.SAVED_KEY_LIMIT);
         buffer.writeBoolean(packet.settings!=null);if(packet.settings!=null)buffer.writeByteArray(packet.settings.encode());
     }
 
@@ -91,7 +92,7 @@ public class SpeakerStateUpdatePacketS2C implements CustomPacketPayload {
                 buffer.readUtf(),
                 buffer.readLong(),
                 buffer.readBoolean(),
-                buffer.readUtf(512)
+                buffer.readUtf(SpeakerLink.SAVED_KEY_LIMIT)
         );
         if(buffer.readBoolean())packet.settings=com.nstut.simplyspeakers.SpeakerSettingsSnapshot.decode(
             buffer.readByteArray(com.nstut.simplyspeakers.SpeakerSettingsSnapshot.MAX_BYTES));

@@ -14,6 +14,15 @@ class SpeakerLinkTest {
     }
 
     @Test
+    void newNamesFitBothTheIdAndDimensionPrefixedKey() {
+        String id = "x".repeat(256);
+        assertTrue(SpeakerLink.fitsNewLink("d".repeat(251), id));
+        assertFalse(SpeakerLink.fitsNewLink("d".repeat(252), id));
+        assertFalse(SpeakerLink.fitsNewLink("minecraft:overworld", id + "x"));
+        assertFalse(SpeakerLink.reportKey(id + id + "a").equals(SpeakerLink.reportKey(id + id + "b")));
+    }
+
+    @Test
     void nonEmptyIdsCanLink() {
         assertTrue(SpeakerLink.isLinkableId("stage-left"));
     }

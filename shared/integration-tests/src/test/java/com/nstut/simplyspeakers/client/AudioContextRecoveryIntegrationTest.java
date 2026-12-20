@@ -243,8 +243,7 @@ class AudioContextRecoveryIntegrationTest {
         drainTasks();
     }
 
-    @ParameterizedTest @ValueSource(booleans = {false, true})
-    void onlySameOccurrenceReentryReversesTailWithoutAllocatingAnotherSource(boolean restart) throws Exception {
+    @Test void sameOccurrenceReentryReversesTailWithoutAllocatingAnotherSource() throws Exception {
         AudioFileMetadata metadata = missingTrack();
         Object intent = trackedIntent(metadata, 4f);
         Object current = resource(KEY, 17, new int[]{1,2,3});
@@ -254,14 +253,8 @@ class AudioContextRecoveryIntegrationTest {
         field(resourceType, "playbackStarted").setBoolean(current, true);
         resources().put(KEY, current);
         ClientAudioPlayer.stop(first, true);
-        ClientAudioPlayer.play(first, SPEAKER_ID, metadata, restart ? 0f : 4f, false, 16, 1f, 0f,
-                null, "minecraft:overworld/" + KEY, restart ? 8 : 7);
-        if (restart) {
-            assertNotSame(current, resources().get(KEY));
-            assertNotSame(intent, intents().get(KEY));
-            assertTrue(((AtomicBoolean) field(resourceType, "stopFlag").get(current)).get());
-            return;
-        }
+        ClientAudioPlayer.play(first, SPEAKER_ID, metadata, 4f, false, 16, 1f, 0f,
+                null, "minecraft:overworld/" + KEY, 7);
         assertSame(current, resources().get(KEY));
         assertSame(intent, intents().get(KEY));
         assertFalse(field(resourceType, "rangeStopping").getBoolean(current));
@@ -469,7 +462,7 @@ class AudioContextRecoveryIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"track-change", "new-generation"})
+    @ValueSource(strings = {"track-change", "new-generation", "restart-during-fade"})
     void latestPlayReplacesLiveOldResourceAndRejectsItsQueuedStart(String change) throws Exception {
         AudioFileMetadata oldMetadata = missingTrack();
         Object oldIntent = trackedIntent(oldMetadata, 4.0f);
@@ -481,7 +474,12 @@ class AudioContextRecoveryIntegrationTest {
         queueSource(first, oldIntent);
         Runnable oldStart = takeTask();
         AudioFileMetadata latest = change.equals("track-change") ? missingTrack() : oldMetadata;
-        int generation = change.equals("new-generation") ? 8 : 7;
+        int generation = change.equals("track-change") ? 7 : 8;
+        if (change.equals("restart-during-fade")) {
+            field(resourceType, "playbackStarted").setBoolean(old, true);
+            ClientAudioPlayer.stop(first, true);
+            assertTrue(field(resourceType, "rangeStopping").getBoolean(old));
+        }
 
         try (var workers = mockConstruction(Thread.class, (thread, context) -> {
                  AtomicBoolean alive = new AtomicBoolean();

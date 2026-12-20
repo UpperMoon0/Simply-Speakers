@@ -325,6 +325,19 @@ public final class ServerPlaybackManager {
         MinecraftServer server = player.getServer();
         if (server == null) return;
 
+        if (fullStateKey.startsWith("@")) {
+            // Resolve only against the reporter's actual subscriptions. Ambiguous reports are ignored.
+            String match = null;
+            for (SpeakerLocation location : subscriptions.getEmitterLocationsForPlayer(player.getUUID())) {
+                ServerEmitter source = ServerSpeakerRegistry.getEmitter(location);
+                if (source == null || !com.nstut.simplyspeakers.SpeakerLink.reportKey(source.fullStateKey()).equals(fullStateKey))
+                    continue;
+                if (match != null && !match.equals(source.fullStateKey())) return;
+                match = source.fullStateKey();
+            }
+            if (match == null) return;
+            fullStateKey = match;
+        }
         SpeakerState state = ServerSpeakerRegistry.getSpeakerStateByFullKey(fullStateKey);
         if (state == null || !state.isPlaying() || state.isPaused() || state.isPlaybackLooping()) return;
         if (!audioId.equals(state.getAudioId())) return;

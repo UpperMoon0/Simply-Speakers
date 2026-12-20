@@ -1,5 +1,6 @@
 package com.nstut.simplyspeakers.network;
 
+import com.nstut.simplyspeakers.SpeakerLink;
 import com.nstut.simplyspeakers.SimplySpeakers;
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.core.BlockPos;
@@ -41,15 +42,15 @@ public final class OpenPortableSpeakerPacketS2C implements CustomPacketPayload {
     public static void encode(RegistryFriendlyByteBuf buffer, OpenPortableSpeakerPacketS2C packet) {
         buffer.writeBlockPos(packet.pos);
         buffer.writeUUID(packet.identity);
-        buffer.writeUtf(packet.speakerId, 256);
-        buffer.writeUtf(packet.fullStateKey, 512);
+        buffer.writeUtf(packet.speakerId, SpeakerLink.SAVED_ID_LIMIT);
+        buffer.writeUtf(packet.fullStateKey, SpeakerLink.SAVED_KEY_LIMIT);
         buffer.writeByte(packet.kind);
         if (packet.kind != MAIN) buffer.writeNbt(packet.data);
     }
     public static OpenPortableSpeakerPacketS2C decode(RegistryFriendlyByteBuf buffer) {
         var pos = buffer.readBlockPos();
         var id = buffer.readUUID();
-        String link = buffer.readUtf(256), key = buffer.readUtf(512);
+        String link = buffer.readUtf(SpeakerLink.SAVED_ID_LIMIT), key = buffer.readUtf(SpeakerLink.SAVED_KEY_LIMIT);
         int kind = buffer.readUnsignedByte();
         if (kind > CONTROLLER) throw new IllegalArgumentException("Invalid mounted block");
         return new OpenPortableSpeakerPacketS2C(pos, id, link, key, kind, kind == MAIN ? null : buffer.readNbt());

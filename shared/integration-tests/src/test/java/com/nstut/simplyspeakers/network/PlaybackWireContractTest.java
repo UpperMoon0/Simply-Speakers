@@ -207,6 +207,16 @@ class PlaybackWireContractTest {
         } finally { buffer.release(); }
     }
 
+    @Test void longSavedNetworkNamesKeepTheirExactIdentityOnLocalPlaybackAndPlaylistSync() throws Exception {
+        String link = "l".repeat(1024);
+        String key = "minecraft:overworld/net_" + link;
+        var play = roundTrip(new PlayAudioPacketS2C(BlockPos.ZERO, link, "local", "local.wav", 0, false, 16, 1, 1)
+                .withRemoteIdentity(key, 2));
+        assertEquals(key, play.getFullStateKey());
+        var playlist = roundTrip(new PlaylistSyncPacketS2C(BlockPos.ZERO, key, List.of(), List.of(), -1, false, 0, -1, false));
+        assertEquals(key, playlist.getFullStateKey());
+    }
+
     @Test void ordinaryBlockPlaybackDoesNotAcquirePortableIdentity() throws Exception {
         var decoded = roundTrip(new PlayAudioPacketS2C(BlockPos.ZERO, "station", "clip", "clip.wav", 0, false, 16, 1, 1));
         assertNull(decoded.getPortableEmitter());

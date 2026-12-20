@@ -299,6 +299,24 @@ class ServerPlaybackIntegrationTest {
         }
     }
 
+    @Test void compactEofReportForLongSavedNamesRequiresAnActualSubscription() {
+        var listener = player(1);
+        var stranger = player(100);
+        String name = "net_" + "x".repeat(1024);
+        String key = location.dimension() + "/" + name;
+        ServerSpeakerRegistry.updateSpeakerStateByFullKey(key, new SpeakerState(URL, "one.wav", false, false, -1));
+        ServerSpeakerRegistry.upsertEmitter(new ServerEmitter(location, name, 16, 1f, 1f, false, true));
+        assertTrue(ServerSpeakerControlService.play(server, level, key));
+        scan();
+        var current = ServerSpeakerRegistry.getSpeakerStateByFullKey(key);
+        String report = com.nstut.simplyspeakers.SpeakerLink.reportKey(key);
+        int generation = current.getPlaybackSessionGeneration();
+        ServerPlaybackManager.handleRemoteStreamEofReport(stranger, report, generation, URL);
+        assertTrue(current.isPlaying());
+        ServerPlaybackManager.handleRemoteStreamEofReport(listener, report, generation, URL);
+        assertFalse(current.isPlaying());
+    }
+
     @Test void listenerEntryExitAndReentryDispatchExactlyOnceWithLiveSettings() {
         ServerPlayer p = player(10);
         state().setMaxVolume(0.75f);

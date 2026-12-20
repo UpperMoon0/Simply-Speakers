@@ -1,5 +1,6 @@
 package com.nstut.simplyspeakers.network;
 
+import com.nstut.simplyspeakers.SpeakerLink;
 import com.nstut.simplyspeakers.client.screens.SpeakerScreen;
 import com.nstut.simplyspeakers.playlist.Playlist;
 import dev.architectury.networking.NetworkManager;
@@ -102,7 +103,7 @@ public class PlaylistSyncPacketS2C {
 
     public PlaylistSyncPacketS2C(FriendlyByteBuf buf) {
         this.pos = buf.readBlockPos();
-        this.fullStateKey = buf.readUtf(512);
+        this.fullStateKey = buf.readUtf(SpeakerLink.SAVED_KEY_LIMIT);
         this.catalogOnly=buf.readBoolean();this.hasLibrary=buf.readBoolean();
         this.library=com.nstut.simplyspeakers.playlist.PlaylistLibrarySnapshot.decode(buf.readByteArray(com.nstut.simplyspeakers.playlist.PlaylistLibrarySnapshot.MAX_BYTES));
         int count=buf.readVarInt();if(count<0 || count>Playlist.MAX_ENTRIES)throw new IllegalArgumentException("Track count");
@@ -120,7 +121,7 @@ public class PlaylistSyncPacketS2C {
 
     public void encode(FriendlyByteBuf buf) {
         buf.writeBlockPos(this.pos);
-        buf.writeUtf(this.fullStateKey, 512);
+        buf.writeUtf(this.fullStateKey, SpeakerLink.SAVED_KEY_LIMIT);
         buf.writeBoolean(catalogOnly);buf.writeBoolean(hasLibrary);
         buf.writeByteArray(library.encode());
         buf.writeVarInt(audioIds.size());for(int i=0;i<audioIds.size();i++){buf.writeUtf(audioIds.get(i),256);buf.writeUtf(i<filenames.size()?filenames.get(i):"",256);}

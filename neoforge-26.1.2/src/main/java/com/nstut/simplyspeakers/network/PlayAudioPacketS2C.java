@@ -1,5 +1,6 @@
 package com.nstut.simplyspeakers.network;
 
+import com.nstut.simplyspeakers.SpeakerLink;
 import com.nstut.simplyspeakers.SimplySpeakers;
 import com.nstut.simplyspeakers.audio.AudioFileMetadata;
 import com.nstut.simplyspeakers.client.ClientAudioPlayer;
@@ -89,7 +90,7 @@ public class PlayAudioPacketS2C implements CustomPacketPayload {
         boolean hasRemoteIdentity = packet.fullStateKey != null && !packet.fullStateKey.isEmpty();
         buffer.writeBoolean(hasRemoteIdentity);
         if (hasRemoteIdentity) {
-            buffer.writeUtf(packet.fullStateKey, 512);
+            buffer.writeUtf(packet.fullStateKey, SpeakerLink.SAVED_KEY_LIMIT);
             buffer.writeVarInt(packet.playbackGeneration);
         }
         buffer.writeBoolean(packet.portableEmitter != null);
@@ -114,7 +115,7 @@ public class PlayAudioPacketS2C implements CustomPacketPayload {
                     buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readByte());
         }
         if (buffer.readableBytes() >= 1 && buffer.readBoolean()) {
-            packet.fullStateKey = buffer.readUtf(512);
+            packet.fullStateKey = buffer.readUtf(SpeakerLink.SAVED_KEY_LIMIT);
             packet.playbackGeneration = buffer.readVarInt();
         }
         if (buffer.readableBytes() >= 1 && buffer.readBoolean()) packet.portableEmitter = PortableEmitterCodec.read(buffer);

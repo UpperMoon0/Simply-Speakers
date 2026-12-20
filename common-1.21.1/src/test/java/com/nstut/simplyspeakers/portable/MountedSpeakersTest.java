@@ -171,6 +171,21 @@ class MountedSpeakersTest {
         assertNull(MountedSpeakers.snapshot(level, controller.getBlockPos()));
     }
 
+    @Test void longLegacyNamesSurviveMountedScreenPacketsWithoutTruncation() {
+        String prefix = "x".repeat(32766);
+        for (String link : List.of(prefix + "A", prefix + "B")) {
+            var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+            try {
+                String key = "minecraft:overworld/net_" + link;
+                var packet = new OpenPortableSpeakerPacketS2C(new BlockPos(-1, -2048, 0), actor, link, key);
+                OpenPortableSpeakerPacketS2C.encode(buffer, packet);
+                var decoded = OpenPortableSpeakerPacketS2C.decode(buffer);
+                assertEquals(link, decoded.getSpeakerId());
+                assertEquals(key, decoded.getFullStateKey());
+            } finally { buffer.release(); }
+        }
+    }
+
     @Test void mountedScreenWireCarriesTypeAndSettings() {
         data.putString("Network", "music");
         for (int kind : new int[]{OpenPortableSpeakerPacketS2C.PROXY, OpenPortableSpeakerPacketS2C.CONTROLLER}) {
