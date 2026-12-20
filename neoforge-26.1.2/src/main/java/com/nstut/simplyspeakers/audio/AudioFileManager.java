@@ -109,15 +109,19 @@ public class AudioFileManager {
             return;
         }
 
-        try (Reader reader = Files.newBufferedReader(manifestPath)) {
-            Type type = new TypeToken<Map<String, AudioFileMetadata>>() {}.getType();
-            Map<String, AudioFileMetadata> loadedManifest = GSON.fromJson(reader, type);
+        try {
+            // Windows cannot atomically replace an open manifest during migration.
+            Map<String, AudioFileMetadata> loadedManifest;
+            try (Reader reader = Files.newBufferedReader(manifestPath)) {
+                Type type = new TypeToken<Map<String, AudioFileMetadata>>() {}.getType();
+                loadedManifest = GSON.fromJson(reader, type);
+            }
             if (loadedManifest != null) {
                 manifest.clear();
                 boolean manifestModified = false;
                 for (Map.Entry<String, AudioFileMetadata> entry : loadedManifest.entrySet()) {
                     AudioFileMetadata meta = entry.getValue();
-                    if (meta != null && !meta.isRemote() && meta.getDurationSeconds() <= 0.0f) {
+                    if (meta != null && meta.needsDurationScan()) {
                         String extension = FilenameUtils.getExtension(meta.getOriginalFilename());
                         Path filePath = audioDirPath.resolve(meta.getUuid() + (extension.isEmpty() ? "" : "." + extension));
                         if (Files.exists(filePath)) {
@@ -279,7 +283,7 @@ public class AudioFileManager {
         if (stopped) return;
         LOGGER.debug("Handling upload request for transaction ID: {}", transactionId);
 
-        if (Config.disableUpload) {
+        if (!com.nstut.simplyspeakers.MediaPolicy.SERVER.uploads(com.nstut.simplyspeakers.network.SpeakerPacketSecurity.isOperator(player))) {
             NetworkManager.sendToPlayer(player, new RespondUploadAudioPacketS2C(transactionId, false, 0, Component.literal("Audio uploads are disabled on this server.")));
             return;
         }
@@ -347,7 +351,8 @@ public class AudioFileManager {
     public void handleUploadData(ServerPlayer player, UUID transactionId, int index, byte[] data) {
         UploadSession session = activeUploads.get(transactionId);
         if (session == null || !session.ownerUUID.equals(player.getUUID().toString())) return;
-        if (stopped || Config.disableUpload || session.declaredFileSize > Config.maxUploadSize ||
+        if (stopped || !com.nstut.simplyspeakers.MediaPolicy.SERVER.uploads(com.nstut.simplyspeakers.network.SpeakerPacketSecurity.isOperator(player))
+                || session.declaredFileSize > Config.maxUploadSize ||
                 !uploadReceiver.accept(session.key, index, data)) {
             if (!cancelUpload(session)) return;
             NetworkManager.sendToPlayer(player, new RespondUploadAudioPacketS2C(transactionId, false, 0,
@@ -356,7 +361,20 @@ public class AudioFileManager {
     }
 
     private void finishUpload(ServerPlayer player, MinecraftServer server, UUID transactionId, UploadSession session) throws IOException {
-        AudioFileMetadata metadata = publishUpload(session);
+        AudioFileMetadata metadata = publishUpload(session, () -> {
+            java.util.concurrent.CompletableFuture<Boolean> check = new java.util.concurrent.CompletableFuture<>();
+            server.execute(() -> check.complete(server.getPlayerList().getPlayer(player.getUUID()) == player
+                    && com.nstut.simplyspeakers.MediaPolicy.SERVER.uploads(
+                            com.nstut.simplyspeakers.network.SpeakerPacketSecurity.isOperator(player))));
+            try {
+                return check.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return false;
+            } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException failed) {
+                return false;
+            }
+        });
         // Publication has succeeded. A stopped/rejecting notification executor cannot
         // retroactively fail the receiver and delete a file referenced by the manifest.
         try {
@@ -371,11 +389,12 @@ public class AudioFileManager {
         }
     }
 
-    AudioFileMetadata publishUpload(UploadSession session) throws IOException {
+    AudioFileMetadata publishUpload(UploadSession session, java.util.function.BooleanSupplier authorized) throws IOException {
         if (!validateAudioContent(session.tempFilePath, session.fileName))
             throw new IOException("Uploaded file is corrupt or not a valid audio file");
         float duration = AudioDurationCalculator.calculateDurationSeconds(session.tempFilePath);
         beforeUploadCommit();
+        if (!authorized.getAsBoolean()) throw new IOException("Upload permission revoked before publication");
         synchronized (uploadLifecycle) {
             if (stopped || session.committing || activeUploads.get(session.key.transaction()) != session)
                 throw new IOException("Upload cancelled before publication");

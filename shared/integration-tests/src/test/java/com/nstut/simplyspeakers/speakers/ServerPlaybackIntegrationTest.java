@@ -678,6 +678,34 @@ class ServerPlaybackIntegrationTest {
         }
     }
 
+    @Test void untaggedVbrAdvancesAtDecodedEndWithoutVolumeChange(@TempDir Path world) throws Exception {
+        var files = new com.nstut.simplyspeakers.audio.AudioFileManager(world);
+        try {
+            byte[] mp3 = new byte[104 + 99 * 417];
+            for (int i = 0; i < mp3.length; i += i == 0 ? 104 : 417) {
+                mp3[i] = -1;
+                mp3[i + 1] = -5;
+                mp3[i + 2] = (byte) (i == 0 ? 0x10 : 0x90);
+            }
+            var track = files.saveFile(new java.io.ByteArrayInputStream(mp3), "track.mp3", UUID.randomUUID().toString());
+            environment.when(ServerPlaybackEnvironment::audioFiles).thenReturn(files);
+            state().setAudioId(track.getUuid());
+            state().setAudioFilename("track.mp3");
+            state().getPlaylist().add(track.getUuid(), "track.mp3");
+            state().getPlaylist().add(URL, "next.wav");
+            state().getPlaylist().selectIndex(0);
+            player(1);
+            play();
+            tick = 52; // 2.60 seconds, just before 100 * 1152 / 44100.
+            scan();
+            assertEquals(track.getUuid(), state().getAudioId());
+            tick = 60;
+            scan();
+            assertEquals(URL, state().getAudioId());
+            assertEquals(1, Collections.frequency(events, SpeakerEvents.Type.TRACK_CHANGED));
+        } finally { files.shutdown(); }
+    }
+
     @Test void realFileDurationEndsPlaybackAtTickZeroAndLoopOffsetsWrap(@TempDir Path world) throws Exception {
         var files = new com.nstut.simplyspeakers.audio.AudioFileManager(world);
         try {

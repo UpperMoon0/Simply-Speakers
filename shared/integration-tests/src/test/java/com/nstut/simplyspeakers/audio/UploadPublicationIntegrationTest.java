@@ -128,7 +128,24 @@ class UploadPublicationIntegrationTest {
         }
     }
 
+    @Test void revocationAtPublicationRejectsAndRemovesTheCompletedUpload() throws Exception {
+        var manager = new AudioFileManager(world);
+        try {
+            Upload upload = start(manager, UUID.randomUUID(), wav(), () -> false);
+            awaitFinished(upload.receiver);
+            assertEquals(0, upload.successes.get());
+            assertEquals(1, upload.failures.get());
+            assertFalse(Files.exists(upload.session.tempFilePath));
+            assertTrue(manager.getManifest().isEmpty());
+        } finally { manager.shutdown(); }
+    }
+
     private static Upload start(AudioFileManager manager, UUID owner, byte[] bytes) throws Exception {
+        return start(manager, owner, bytes, () -> true);
+    }
+
+    private static Upload start(AudioFileManager manager, UUID owner, byte[] bytes,
+                                java.util.function.BooleanSupplier authorized) throws Exception {
         var session = manager.createUploadSession(UUID.randomUUID(), "test.wav", bytes.length, BlockPos.ZERO, owner);
         assertNotNull(session);
         var field = AudioFileManager.class.getDeclaredField("uploadReceiver");
@@ -139,7 +156,7 @@ class UploadPublicationIntegrationTest {
         assertTrue(receiver.begin(session.key, session.tempFilePath, bytes.length, new BoundedFileReceiver.Listener() {
             public void committed(long count, boolean complete) throws Exception {
                 committed.set(count);
-                if (complete) { manager.publishUpload(session); upload.successes.incrementAndGet(); }
+                if (complete) { manager.publishUpload(session, authorized); upload.successes.incrementAndGet(); }
             }
             public void failed(Exception error) { upload.failures.incrementAndGet(); }
         }));

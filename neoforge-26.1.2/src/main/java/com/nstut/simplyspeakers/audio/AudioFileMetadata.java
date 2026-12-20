@@ -13,6 +13,13 @@ public class AudioFileMetadata {
     private final String originalFilename;
     private final String ownerUUID;
     private final float durationSeconds;
+    // Manifest only. Gson leaves this false on pre-frame-count entries.
+    private boolean countedFrames;
+
+    boolean needsDurationScan() {
+        return !isRemote() && (durationSeconds <= 0 || (!countedFrames && originalFilename != null
+                && originalFilename.toLowerCase(java.util.Locale.ROOT).endsWith(".mp3")));
+    }
     /** Empty for uploaded files; URL entries retain a normal owned library UUID. */
     private String remoteUrl = "";
 
@@ -32,6 +39,7 @@ public class AudioFileMetadata {
         this.originalFilename = originalFilename;
         this.ownerUUID = ownerUUID;
         this.durationSeconds = durationSeconds;
+        this.countedFrames = durationSeconds > 0;
     }
 
     public String getRemoteUrl() { return remoteUrl == null ? "" : remoteUrl; }
@@ -113,6 +121,7 @@ public class AudioFileMetadata {
     private AudioFileMetadata copy() {
         AudioFileMetadata clone = new AudioFileMetadata(uuid, originalFilename, ownerUUID, durationSeconds);
         clone.library = library().copy();
+        clone.countedFrames = countedFrames;
         clone.remoteUrl = getRemoteUrl();
         return clone;
     }

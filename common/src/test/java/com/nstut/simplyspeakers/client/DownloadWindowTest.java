@@ -51,4 +51,26 @@ class DownloadWindowTest {
         assertThrows(IllegalArgumentException.class, () ->
                 window.submit(1, 2, 4, 5, true, Runnable::run, forbidden, forbidden));
     }
+
+    @Test void repeatedSlowReceiverCyclesStayBoundedAndDeliverEveryByteOnce() {
+        DownloadWindow window = new DownloadWindow();
+        ArrayDeque<Runnable> disk = new ArrayDeque<>();
+        int[] written = {0};
+        long[] receipt = {0};
+        int total = 4096 * 256 + 17;
+        for (int i = 0; i <= 256; i++) {
+            int start = i * 4096;
+            int end = Math.min(start + 4096, total);
+            assertEquals(start, receipt[0]);
+            long credit = window.submit(i, end - start, 4096, total, end == total, disk::add,
+                    () -> { assertEquals(start, written[0]); written[0] = end; },
+                    () -> { assertEquals(end, written[0]); receipt[0] = end; });
+            assertTrue(disk.size() <= 4);
+            if (credit > 0) receipt[0] = credit;
+            else while (!disk.isEmpty()) disk.remove().run();
+        }
+        assertEquals(total, receipt[0]);
+        assertEquals(total, written[0]);
+        assertTrue(disk.isEmpty());
+    }
 }

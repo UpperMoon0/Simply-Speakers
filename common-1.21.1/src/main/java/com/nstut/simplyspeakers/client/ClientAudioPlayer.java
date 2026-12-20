@@ -266,8 +266,13 @@ public class ClientAudioPlayer {
         void queueBuffer(int buffer) { al(() -> AL10.alSourceQueueBuffers(sourceID, buffer)); }
         int unqueueBuffer() { return al(() -> AL10.alSourceUnqueueBuffers(sourceID)); }
         void unqueueBuffers(int[] buffers) { al(() -> AL10.alSourceUnqueueBuffers(sourceID, buffers)); }
+        private final SoundPhysicsBridge.Emitter acoustics = new SoundPhysicsBridge.Emitter();
+
         void position(float x, float y, float z) {
-            al(() -> AL10.alSource3f(sourceID, AL10.AL_POSITION, stereo ? 0f : x, stereo ? 0f : y, stereo ? 0f : z));
+            al(() -> {
+                AL10.alSource3f(sourceID, AL10.AL_POSITION, stereo ? 0f : x, stereo ? 0f : y, stereo ? 0f : z);
+                if (playbackStarted) acoustics.update(stereo, sourceID, x, y, z);
+            });
         }
         void gain(float gain) { al(() -> AL10.alSourcef(sourceID, AL10.AL_GAIN, gain)); }
         void restartLoopTimeline() {

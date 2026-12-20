@@ -69,14 +69,17 @@ public final class AudioDurationCalculator {
     public static float calculateMp3Duration(File file) {
         try (InputStream in = new BufferedInputStream(new FileInputStream(file))) {
             Bitstream bitstream = new Bitstream(in);
-            Header firstHeader = bitstream.readFrame();
-            if (firstHeader != null) {
-                float totalMs = firstHeader.total_ms((int) file.length());
-                bitstream.close();
-                if (totalMs > 0) {
-                    return totalMs / 1000.0f;
-                }
+            // The first bitrate is not representative for VBR files without a Xing table.
+            // Count samples, not bytes (tags and padding are not playable time).
+            double seconds = 0;
+            Header frame;
+            while ((frame = bitstream.readFrame()) != null) {
+                int samples = frame.layer() == 1 ? 384 :
+                        frame.layer() == 3 && frame.version() != Header.MPEG1 ? 576 : 1152;
+                seconds += (double) samples / frame.frequency();
+                bitstream.closeFrame();
             }
+            return (float) seconds;
         } catch (Exception e) {
             LOGGER.debug("Could not determine MP3 duration for {}: {}", file.getName(), e.getMessage());
         }

@@ -29,6 +29,7 @@ dependencies {
 
     // JLayer for MP3 decoding (compile-time only, platforms bundle it)
     compileOnly "javazoom:jlayer:1.0.1"
+    testRuntimeOnly "javazoom:jlayer:1.0.1"
 
     // OpenUI MC — compile against the matching 1.21.1 API; loaders provide the runtime mod.
     modCompileOnly "com.nstut:openui-mc-fabric-1.21.1:${project.openui_version}"
