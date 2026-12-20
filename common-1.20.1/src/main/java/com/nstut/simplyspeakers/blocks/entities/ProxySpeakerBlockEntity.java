@@ -298,6 +298,13 @@ public class ProxySpeakerBlockEntity extends BlockEntity {
     @Override
     public void load(@NotNull CompoundTag tag) {
         super.load(tag);
+        // VS clears the source with an empty tag after copying its NBT. Treating
+        // that as legacy data would re-key the live transport before removal.
+        if (tag.isEmpty() && level != null && !level.isClientSide() && !registeredId.isEmpty()) {
+            ServerSpeakerRegistry.unregisterProxySpeaker(level, worldPosition);
+            registeredId = "";
+            return;
+        }
 
         speakerId = tag.contains(NBT_SPEAKER_ID) ? tag.getString(NBT_SPEAKER_ID) : "";
         isProxyPlaying = true; // Loaded controller inputs re-establish their own output intent.
