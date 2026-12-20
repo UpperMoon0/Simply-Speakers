@@ -41,7 +41,9 @@ final class SoundPhysicsBridge {
             if (method == null || stereo || source <= 0 || (nextUpdate != 0 && now - nextUpdate < 0)) return;
             nextUpdate = now + 250_000_000L;
             try {
-                method.invoke(null, source, (double) x, (double) y, (double) z, SoundSource.RECORDS, AUDIO);
+                // We update these emitters ourselves. Sound Physics bypasses RECORDS
+                // when update_moving_sounds is off, even for stationary speakers.
+                method.invoke(null, source, (double) x, (double) y, (double) z, SoundSource.BLOCKS, AUDIO);
             } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
                 bridge.process = null;
                 com.nstut.simplyspeakers.SimplySpeakers.LOGGER.warn(
