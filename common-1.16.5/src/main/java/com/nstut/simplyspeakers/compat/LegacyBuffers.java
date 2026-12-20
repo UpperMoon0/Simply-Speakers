@@ -11,7 +11,9 @@ public final class LegacyBuffers {
     private LegacyBuffers() {}
     public static FriendlyByteBuf writeUtf(FriendlyByteBuf buffer,String value) { return writeUtf(buffer,value,32767); }
     public static FriendlyByteBuf writeUtf(FriendlyByteBuf buffer,String value,int maxCharacters) {
-        if(maxCharacters<0 || maxCharacters>32767 || value.length()>maxCharacters)
+        // A legacy network name may fill the vanilla UTF field before adding its dimension.
+        if (maxCharacters < 0 || maxCharacters > com.nstut.simplyspeakers.SpeakerLink.SAVED_KEY_LIMIT
+                || value.length() > maxCharacters)
             throw new io.netty.handler.codec.EncoderException("String exceeds character bound");
         // 1.16's writer bounds encoded bytes, while modern callers bound UTF-16 characters.
         return buffer.writeUtf(value,Math.multiplyExact(maxCharacters,3));
