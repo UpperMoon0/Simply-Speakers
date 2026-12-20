@@ -17,6 +17,7 @@ Simply Speakers is a Minecraft mod that allows players to play custom audio file
 * **In-Game Guide**: An optional Patchouli book in the Simply Speakers creative tab documents setup, playback, automation, permissions, and integrations.
 * **Distance fade (%)**: The existing per-speaker setting lowers volume as you move farther away.
 * **Timed entry/exit fades (ms)**: New local listener settings control how long volume takes to ramp up when entering audible range and down when leaving. They work independently of Distance fade (%). See [listener audio preferences](docs/listener_audio.md).
+* **Sound Physics Remastered**: Positional mono playback supports wall muffling and reflections on [compatible Minecraft versions and loaders](docs/listener_audio.md#sound-physics-remastered).
 * **Optional Stereo Playback**: A local listener setting preserves left/right channels while retaining network range and gain. Positional mono remains the default. See [listener audio preferences](docs/listener_audio.md).
 * **Repeat Playback**: Use the player bar to repeat the current track or the active playlist. Queued requests play once and take priority.
 * **Moving Speakers**: With Sable installed, speakers on physics bodies emit audio from their moving and rotating world positions.

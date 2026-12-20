@@ -52,6 +52,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class ClientAudioPlayer {
+    static final SoundPhysicsBridge PHYSICS = SoundPhysicsBridge.discover(
+            net.minecraft.sounds.SoundSource.BLOCKS,
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("simplyspeakers", "speaker"));
+
 
     private static final PlaybackMembership<BlockPos> membership = new PlaybackMembership<>();
     private static final AudioContextGate audioContext = new AudioContextGate();
@@ -266,7 +270,7 @@ public class ClientAudioPlayer {
         void queueBuffer(int buffer) { al(() -> AL10.alSourceQueueBuffers(sourceID, buffer)); }
         int unqueueBuffer() { return al(() -> AL10.alSourceUnqueueBuffers(sourceID)); }
         void unqueueBuffers(int[] buffers) { al(() -> AL10.alSourceUnqueueBuffers(sourceID, buffers)); }
-        private final SoundPhysicsBridge.Emitter acoustics = new SoundPhysicsBridge.Emitter();
+        private final SoundPhysicsBridge.Emitter acoustics = PHYSICS.new Emitter();
 
         void position(float x, float y, float z) {
             al(() -> {

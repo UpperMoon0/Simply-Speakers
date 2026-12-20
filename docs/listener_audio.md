@@ -34,3 +34,11 @@ Positional mono remains the default, including the existing stereo/surround down
 Streaming, cache identity, seek and loop positions are unchanged: seek uses decoded frame sizes, including four-byte stereo frames. Downloaded files remain the original encoded audio and can be used in either mode. Stereo preference changes take effect on the next source allocation, not halfway through queued OpenAL buffers.
 
 The range-exit stop packet now includes an explicit reason flag; update the server and clients together when the packet protocol changes.
+
+## Sound Physics Remastered
+
+Install [Sound Physics Remastered](https://modrinth.com/mod/sound-physics-remastered/versions) on the listening client and leave **Stereo playback** off. If you changed that setting, stop and restart the track. Placed and portable speakers use their world position for muffling and reflections. The **Jukebox/Note Blocks** volume slider still controls playback.
+
+Choose a build matching your Minecraft version and loader. See the [compatibility table](../changelog/unreleased.md#sound-physics-remastered).
+
+The integration is optional. Stereo playback skips the effect. Without a compatible Sound Physics API, playback continues with the usual distance and direction controls.
