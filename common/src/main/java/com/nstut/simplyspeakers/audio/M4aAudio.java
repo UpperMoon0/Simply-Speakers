@@ -123,9 +123,19 @@ public final class M4aAudio extends InputStream {
             ByteBuffer edits = find(track.duplicate(), "edts");
             if (edits != null) {
                 ByteBuffer list = box(edits, "elst", 0);
-                require(list.getInt(4) == 1);
-                start = list.get(0) == 1 ? list.getLong(16) : list.getInt(12);
-                require(start >= 0 && start < end && start <= 8192);
+                ByteBuffer mvhd = box(movie, "mvhd", 0);
+                require((mvhd.get(0) == 0 || mvhd.get(0) == 1) && list.getInt(4) == 1);
+                long timescale = Integer.toUnsignedLong(mvhd.getInt(mvhd.get(0) == 1 ? 20 : 12));
+                require(timescale > 0 && (list.get(0) == 0 || list.get(0) == 1));
+                boolean wideEdit = list.get(0) == 1;
+                long segment = wideEdit ? list.getLong(8) : Integer.toUnsignedLong(list.getInt(8));
+                start = wideEdit ? list.getLong(16) : list.getInt(12);
+                require(start >= 0 && start < end && start <= 8192 && segment > 0);
+                require(list.getInt(wideEdit ? 24 : 16) == 0x10000); // normal playback speed
+                // Segment duration uses movie ticks, unlike media_time which uses samples.
+                long frames = Math.round((double) segment * rate / timescale);
+                require(frames > 0);
+                end = start + Math.min(end - start, frames);
             }
             return;
         }

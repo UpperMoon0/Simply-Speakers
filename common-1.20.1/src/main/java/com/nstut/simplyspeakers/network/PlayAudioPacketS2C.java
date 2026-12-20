@@ -29,8 +29,8 @@ public class PlayAudioPacketS2C {
     private com.nstut.simplyspeakers.audio.DirectionalAudio.Extras extras;
 
     /**
-     * Authoritative shared-state identity for remote-EOF reporting, attached by
-     * the server for URL tracks; empty/0 for packets without remote identity.
+     * Playback identity distinguishes restarts during a fade. It is attached by
+     * the server for local files and URL tracks. Only URL tracks report EOF.
      */
     private String fullStateKey;
     private int playbackGeneration;
@@ -223,8 +223,7 @@ public class PlayAudioPacketS2C {
     }
 
     /**
-     * Attaches the authoritative shared-state identity used for remote-EOF
-     * reporting. Only meaningful for URL tracks.
+     * Attaches the playback identity for local restarts and remote EOF reports.
      */
     public PlayAudioPacketS2C withRemoteIdentity(String remoteFullStateKey, int remotePlaybackGeneration) {
         this.fullStateKey = remoteFullStateKey;
@@ -232,12 +231,12 @@ public class PlayAudioPacketS2C {
         return this;
     }
 
-    /** Server-provided shared-state key for EOF reporting; empty when absent. */
+    /** Server-provided playback key, empty when absent. */
     public String getFullStateKey() {
         return fullStateKey != null ? fullStateKey : "";
     }
 
-    /** Playback generation for EOF reporting; 0 when absent. */
+    /** Playback generation for fade reentry and remote EOF reporting, zero when absent. */
     public int getPlaybackGeneration() {
         return playbackGeneration;
     }

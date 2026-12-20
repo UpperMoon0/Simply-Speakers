@@ -89,9 +89,11 @@ class MountedSpeakersTest {
 
     @Test void onlyNearbyPermittedPlayersCanUseLiveCarriageAndTokensExpire() {
         data.putString("SpeakerID", "station");
-        assertNull(MountedSpeakers.update(level, null, train, actor, data, center, 0));
+        for (int tick = 0; tick < 10; tick++)
+            assertNull(MountedSpeakers.update(level, null, train, actor, data, center, 0));
         ServerSpeakerRegistry.updateSpeakerState(level, "net_station", new SpeakerState());
         var token = MountedSpeakers.update(level, null, train, actor, data, center, 0);
+        assertEquals(-1, token.getX(), "Retries must not consume session tokens");
         var player = mock(ServerPlayer.class);
         when(player.level()).thenReturn(level);
         when(player.isAlive()).thenReturn(true);
@@ -192,5 +194,41 @@ class MountedSpeakersTest {
         var block = mock(com.nstut.simplyspeakers.blocks.ProxySpeakerBlock.class, CALLS_REAL_METHODS);
         block.onRemove(Blocks.IRON_BLOCK.defaultBlockState(), level, pos, Blocks.AIR.defaultBlockState(), true);
         assertTrue(ServerSpeakerRegistry.getProxySpeakerPositions(level, "station").isEmpty());
+    }
+
+    @Test void portalDetachesDimensionScopedLinksAndPreservesStandalonePlayback() {
+        var source = new SpeakerState();
+        source.setOwnerUuid(actor);
+        source.setAudioId("original");
+        source.startPlaybackAt(0, 9);
+        ServerSpeakerRegistry.updateSpeakerState(level, "net_music", source);
+        data.putString("SpeakerID", "music");
+        var token = MountedSpeakers.update(level, null, train, actor, data, center, 0);
+        var destination = mock(ServerLevel.class);
+        when(destination.dimension()).thenReturn(Level.NETHER);
+        when(destination.getServer()).thenReturn(server);
+        when(server.getAllLevels()).thenReturn(List.of(level, destination));
+        var other = new SpeakerState();
+        other.setAudioId("unrelated");
+        ServerSpeakerRegistry.updateSpeakerState(destination, "net_music", other);
+        var moved = MountedSpeakers.update(destination, token, train, actor, data, center, 0);
+        assertNotNull(moved);
+        assertNotEquals(token, moved);
+        assertNull(MountedSpeakers.snapshot(level, token));
+        assertEquals("", data.getString("SpeakerID"));
+        var standalone = ServerSpeakerRegistry.getSpeakerState(destination, "internal_" + actor);
+        assertEquals(actor, standalone.getOwnerUuid());
+        assertEquals(9, standalone.getPlaybackPositionSeconds(0));
+        assertEquals("original", standalone.getAudioId());
+        assertEquals("unrelated", ServerSpeakerRegistry.getSpeakerState(destination, "net_music").getAudioId());
+        for (var kind : List.of(MountedSpeakers.Kind.PROXY, MountedSpeakers.Kind.CONTROLLER)) {
+            var saved = new CompoundTag();
+            saved.putString(MountedSpeakers.DIMENSION, "minecraft:overworld");
+            saved.putString("Network", "music");
+            saved.putString("SpeakerID", "music");
+            MountedSpeakers.prepareDimension(destination, saved, kind, actor);
+            assertFalse(saved.contains("SpeakerID"));
+            if (kind == MountedSpeakers.Kind.CONTROLLER) assertFalse(saved.contains("Network"));
+        }
     }
 }

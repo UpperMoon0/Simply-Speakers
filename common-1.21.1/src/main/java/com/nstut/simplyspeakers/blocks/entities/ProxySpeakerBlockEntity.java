@@ -330,6 +330,8 @@ public class ProxySpeakerBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider lookupProvider) {
         super.saveAdditional(tag, lookupProvider);
+        if (level instanceof ServerLevel)
+            tag.putString(com.nstut.simplyspeakers.portable.MountedSpeakers.DIMENSION, ServerSpeakerRegistry.getDimension(level));
 
         if (!speakerId.isEmpty()) {
             tag.putString(NBT_SPEAKER_ID, speakerId);

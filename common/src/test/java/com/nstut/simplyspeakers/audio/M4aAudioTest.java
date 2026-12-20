@@ -69,6 +69,30 @@ class M4aAudioTest {
         }
     }
 
+    @Test void editDurationTrimsTheEndInMovieTimeForBothFieldWidths() throws Exception {
+        Path file = fixture("tone");
+        byte[] bytes = Files.readAllBytes(file);
+        String atoms = new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1);
+        int edit = atoms.indexOf("elst");
+        ByteBuffer.wrap(bytes).putInt(edit + 12, 250);
+        Files.write(file, bytes);
+        assertEquals(.25, M4aAudio.duration(file.toFile()), .0001);
+        // This fixture has moov after mdat. Expanding elst leaves the chunk offsets intact.
+        ByteBuffer wide = ByteBuffer.allocate(bytes.length + 8);
+        wide.put(bytes, 0, edit + 12);
+        wide.putLong(250).putLong(1024).put(bytes, edit + 20, bytes.length - edit - 20);
+        wide.put(edit + 4, (byte) 1);
+        for (String name : new String[]{"moov", "trak", "edts", "elst"}) {
+            int pos = atoms.indexOf(name) - 4;
+            wide.putInt(pos, wide.getInt(pos) + 8);
+        }
+        Files.write(file, wide.array());
+        try (var stream = IncrementalAudioDecoders.openPcmStream(file.toFile())) {
+            assertEquals(11025, stream.getFrameLength());
+            assertEquals(22050, readAll(stream).length);
+        }
+    }
+
     @Test void rejectsTruncationUnsupportedCodecAndOversizedTables() throws Exception {
         Path file = fixture("tone");
         byte[] data = Files.readAllBytes(file);

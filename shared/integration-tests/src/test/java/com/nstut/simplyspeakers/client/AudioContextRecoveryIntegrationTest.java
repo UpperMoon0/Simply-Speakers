@@ -243,7 +243,8 @@ class AudioContextRecoveryIntegrationTest {
         drainTasks();
     }
 
-    @Test void sameOccurrenceReentryReversesTailWithoutAllocatingAnotherSource() throws Exception {
+    @ParameterizedTest @ValueSource(booleans = {false, true})
+    void onlySameOccurrenceReentryReversesTailWithoutAllocatingAnotherSource(boolean restart) throws Exception {
         AudioFileMetadata metadata = missingTrack();
         Object intent = trackedIntent(metadata, 4f);
         Object current = resource(KEY, 17, new int[]{1,2,3});
@@ -253,8 +254,14 @@ class AudioContextRecoveryIntegrationTest {
         field(resourceType, "playbackStarted").setBoolean(current, true);
         resources().put(KEY, current);
         ClientAudioPlayer.stop(first, true);
-        ClientAudioPlayer.play(first, SPEAKER_ID, metadata, 4f, false, 16, 1f, 0f,
-                null, "minecraft:overworld/" + KEY, 7);
+        ClientAudioPlayer.play(first, SPEAKER_ID, metadata, restart ? 0f : 4f, false, 16, 1f, 0f,
+                null, "minecraft:overworld/" + KEY, restart ? 8 : 7);
+        if (restart) {
+            assertNotSame(current, resources().get(KEY));
+            assertNotSame(intent, intents().get(KEY));
+            assertTrue(((AtomicBoolean) field(resourceType, "stopFlag").get(current)).get());
+            return;
+        }
         assertSame(current, resources().get(KEY));
         assertSame(intent, intents().get(KEY));
         assertFalse(field(resourceType, "rangeStopping").getBoolean(current));

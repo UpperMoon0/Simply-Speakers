@@ -33,6 +33,8 @@ Use unencrypted, non-fragmented M4A files with one mono or stereo AAC-LC audio t
 
 Assemble a main speaker, proxy or redstone controller on a Create train. Right-click it while nearby to open the corresponding screen. The server checks the live carriage position, interaction rights and current network permissions. You can change a link while assembled. Reopen the controller screen to refresh its signal and status.
 
+Named networks are dimension-specific. When a carriage crosses a portal, its main speaker takes a standalone copy of its previous playback, settings and permissions. Proxies and controllers disconnect from the old network. Relink them in the destination dimension.
+
 Controllers sample adjacent power on the carriage and in the world at their current position. For a proxy on the same carriage, use its coordinates from before assembly. Those coordinates stay in the saved configuration. After disassembling at a different location, update the target to its new world coordinates. The mod does not simulate a ticking redstone circuit inside a contraption.
 
 ## Map emitters

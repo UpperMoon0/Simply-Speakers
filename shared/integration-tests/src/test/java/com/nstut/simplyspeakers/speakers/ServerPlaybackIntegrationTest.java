@@ -238,7 +238,12 @@ class ServerPlaybackIntegrationTest {
         assertFalse(plays.get(plays.size()-1).isLooping(),"Request must not be starved by decoder loop");
     }
 
-    @Test void configuredOriginReachesListenersAndOnlyRewindAnEmptyLoop() {
+    @ParameterizedTest @ValueSource(booleans = {false, true})
+    void configuredOriginReachesListenersAndOnlyRewindsAnEmptyLoop(boolean local) {
+        if (local) {
+            state().setAudioId("local-track");
+            state().setAudioFilename("track.wav");
+        }
         var origin = new SpeakerLocation(location.dimension(), 60, 64, 0);
         var profile = new EmitterProfile(origin, true);
         try (var profiles = mockStatic(EmitterProfile.class, CALLS_REAL_METHODS)) {
@@ -263,6 +268,34 @@ class ServerPlaybackIntegrationTest {
             tick = 100;
             move(second, 65); scan();
             assertEquals(0f, state().getPlaybackPositionSeconds(tick));
+            var last = packets.stream().filter(PlayAudioPacketS2C.class::isInstance)
+                    .map(PlayAudioPacketS2C.class::cast).reduce((a, b) -> b).orElseThrow();
+            assertEquals(KEY, last.getFullStateKey());
+            assertNotEquals(packet.getPlaybackGeneration(), last.getPlaybackGeneration(),
+                    "A returning listener must not reuse the fading decoder from the old loop");
+        }
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"quit", "dimension", "seek"})
+    void localLoopDepartureRespectsExplicitSeekAndLifecycle(String cause) {
+        var profile = new EmitterProfile(null, true);
+        try (var profiles = mockStatic(EmitterProfile.class, CALLS_REAL_METHODS)) {
+            profiles.when(() -> EmitterProfile.at(location)).thenReturn(profile);
+            var listener = player(1);
+            state().setAudioId("local-track");
+            state().setAudioFilename("track.wav");
+            state().setLooping(true);
+            play(); scan();
+            tick = 60;
+            if ("quit".equals(cause)) ServerPlaybackManager.handlePlayerQuit(server, listener.getUUID());
+            else if ("dimension".equals(cause)) ServerPlaybackManager.handlePlayerDimensionChange(server, listener.getUUID());
+            else {
+                move(listener, 100); scan();
+                assertTrue(ServerSpeakerControlService.seek(server, level, KEY, 17f));
+                move(listener, 1);
+            }
+            scan();
+            assertEquals("seek".equals(cause) ? 17f : 0f, state().getPlaybackPositionSeconds(tick));
         }
     }
 

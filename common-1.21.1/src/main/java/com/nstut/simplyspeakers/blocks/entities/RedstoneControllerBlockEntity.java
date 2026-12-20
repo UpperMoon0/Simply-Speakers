@@ -188,6 +188,8 @@ public class RedstoneControllerBlockEntity extends BlockEntity {
     }
     @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
         super.saveAdditional(tag, lookup);
+        if (level instanceof ServerLevel)
+            tag.putString(com.nstut.simplyspeakers.portable.MountedSpeakers.DIMENSION, ServerSpeakerRegistry.getDimension(level));
         tag.putString("Network", networkId); tag.putBoolean("Proxy", proxyTarget);
         tag.putInt("TargetX", proxyPos.getX()); tag.putInt("TargetY", proxyPos.getY()); tag.putInt("TargetZ", proxyPos.getZ());
         tag.putString("Action", action.id()); tag.putString("Audio", audioId); tag.putString("AudioName", audioName);

@@ -36,6 +36,39 @@ public final class MountedSpeakers {
 
     static void reset() { mounts.clear(); next = 1; }
 
+    public static final String DIMENSION = "SimplySpeakersDimension";
+
+    // Train actors can be recreated in a new dimension without a block-placement callback.
+    // A saved link only identifies a network in its own dimension.
+    static void prepareDimension(ServerLevel level, CompoundTag data, Kind kind, UUID identity) {
+        String dimension = ServerSpeakerRegistry.getDimension(level);
+        String source = data.getString(DIMENSION);
+        if (!source.isEmpty() && !dimension.equals(source)) {
+            if (kind == Kind.MAIN) {
+                String link = data.getString("SpeakerID");
+                String standalone = "internal_" + identity;
+                String key = SpeakerLink.isLinkableId(link) ? "net_" + link.trim() : standalone;
+                var previous = ServerSpeakerRegistry.getSpeakerStateByFullKey(
+                        ServerSpeakerRegistry.getRegistryKey(source, key));
+                if (previous != null) {
+                    var snapshot = previous.copy();
+                    snapshot.setControllerVolume(null);
+                    ServerSpeakerRegistry.updateSpeakerState(level, standalone, snapshot);
+                } else {
+                    ServerSpeakerRegistry.getOrCreateSpeakerState(level, standalone);
+                }
+            }
+            data.remove("SpeakerID");
+            if (kind == Kind.CONTROLLER) {
+                data.remove("Network");
+                data.remove("Actor");
+                data.putBoolean("Proxy", false);
+                data.putString("Status", "unlinked");
+            }
+        }
+        data.putString(DIMENSION, dimension);
+    }
+
     public static BlockPos update(ServerLevel level, BlockPos previous, UUID carriage, UUID identity,
                                   CompoundTag data, Vec3 center, float yaw) {
         return tick(level, previous, carriage, identity, data, center, yaw, null, null, Kind.MAIN, 0);
@@ -45,12 +78,16 @@ public final class MountedSpeakers {
                                 CompoundTag data, Vec3 center, float yaw, BlockState state, BlockPos assemblyPos,
                                 Kind kind, int signal) {
         Mount old = mounts.get(previous);
-        if (old != null && (!old.pose.holderId().equals(carriage) || !old.pose.identity().equals(identity)
-                || old.endpoint.getLevel() != level)) return null;
+        if (old != null && (!old.pose.holderId().equals(carriage) || !old.pose.identity().equals(identity))) return null;
+        if (old != null && old.endpoint.getLevel() != level) {
+            remove(previous);
+            old = null;
+        }
         BlockEntity endpoint;
         if (old == null) {
             if (next > 0x1ffffff) return null;
-            BlockPos token = new BlockPos(-next++, PortableSpeakerManager.TOKEN_Y, 0);
+            prepareDimension(level, data, kind, identity);
+            BlockPos token = new BlockPos(-next, PortableSpeakerManager.TOKEN_Y, 0);
             if (kind == Kind.MAIN) {
                 String link = data.getString("SpeakerID");
                 String key = SpeakerLink.isLinkableId(link) ? "net_" + link.trim() : "internal_" + identity;
@@ -62,6 +99,7 @@ public final class MountedSpeakers {
                 endpoint.loadWithComponents(data.copy(), level.registryAccess());
             }
             endpoint.setLevel(level);
+            next++;
         } else endpoint = old.endpoint;
         return publish(level, endpoint, carriage, identity, data, center, yaw, assemblyPos, signal, old == null);
     }

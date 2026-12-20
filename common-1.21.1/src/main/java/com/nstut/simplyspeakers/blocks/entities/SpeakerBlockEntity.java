@@ -524,6 +524,8 @@ public class SpeakerBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider lookupProvider) {
         super.saveAdditional(tag, lookupProvider);
+        if (level instanceof ServerLevel)
+            tag.putString(com.nstut.simplyspeakers.portable.MountedSpeakers.DIMENSION, ServerSpeakerRegistry.getDimension(level));
 
         tag.putUUID(NBT_INTERNAL_ID, internalStateId);
 
