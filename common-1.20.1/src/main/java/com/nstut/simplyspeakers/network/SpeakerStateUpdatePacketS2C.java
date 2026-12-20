@@ -1,7 +1,6 @@
 package com.nstut.simplyspeakers.network;
 
 import com.nstut.simplyspeakers.SpeakerLink;
-import com.nstut.simplyspeakers.SpeakerLink;
 import com.nstut.simplyspeakers.SpeakerState;
 import com.nstut.simplyspeakers.blocks.entities.SpeakerBlockEntity;
 import com.nstut.simplyspeakers.client.ClientAudioPlayer;

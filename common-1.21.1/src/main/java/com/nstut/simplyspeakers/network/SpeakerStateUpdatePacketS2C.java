@@ -1,6 +1,5 @@
 package com.nstut.simplyspeakers.network;
 
-import com.nstut.simplyspeakers.SpeakerLink;
 import com.nstut.simplyspeakers.SimplySpeakers;
 import com.nstut.simplyspeakers.SpeakerLink;
 import com.nstut.simplyspeakers.SpeakerState;
