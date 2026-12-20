@@ -55,7 +55,7 @@ The `AudioFileManager` handles all audio file operations:
 The `ClientAudioPlayer` manages client-side audio playback:
 - Uses OpenAL for audio streaming
 - Implements buffered streaming for continuous playback
-- Handles MP3/WAV decoding
+- Handles local MP3, WAV and AAC-LC M4A decoding
 - Manages audio caching
 - Controls volume based on player distance
 
@@ -114,16 +114,20 @@ The mod uses a packet-based communication system with both client-to-server (C2S
 1. Audio files are stored in a world-specific directory: `simply_speakers_audios`
 2. Each file is renamed with a UUID for internal reference
 3. A manifest file (`audio_manifest.json`) tracks file metadata
-4. Files are validated for MP3/WAV format support
+4. Uploaded files are validated for MP3, WAV or AAC-LC M4A format support
 
 ### Client-Side Playback
 1. Audio files are cached in a client directory: `simply_speakers_cache`
 2. OpenAL is used for audio streaming with buffered playback
 3. MP3 files are decoded using the JLayer library
 4. WAV files are processed through Java's AudioSystem
-5. Audio is converted to PCM format for OpenAL compatibility
+5. Local M4A files are demultiplexed and decoded as AAC-LC. Decoders supply PCM to OpenAL.
 6. Volume is adjusted based on player distance from speakers
 7. Volume is further adjusted based on speaker settings (maxVolume, maxRange, audioDropoff)
+
+### Optional Sound Physics processing
+
+The client ranks audible mono networks by the distance to their blended world position. Each playback resource owns its update deadline. The client releases direct filters, air absorption and reverb sends before reassigning a slot. Context and ownership checks prevent queued updates from affecting a reused OpenAL source. See [pack defaults](listener_audio.md#modpack-configuration).
 
 ### Synchronization System
 1. Speakers and proxy speakers are linked via shared speaker IDs

@@ -39,7 +39,7 @@ public class DeleteAudioPacketC2S implements CustomPacketPayload {
             SimplySpeakers.getAudioFileManager().deleteAudioFile(packet.audioId, player.getUUID().toString(), player.getServer());
             List<AudioFileMetadata> audioList = SimplySpeakers.getAudioFileManager()
                 .getAudioListForPlayer(player.getUUID().toString());
-            NetworkManager.sendToPlayer(player, new SendAudioListPacketS2C(audioList));
+            NetworkManager.sendToPlayer(player, new SendAudioListPacketS2C(audioList, player));
         });
     }
 

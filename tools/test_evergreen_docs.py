@@ -90,6 +90,20 @@ class EvergreenDocumentationTest(unittest.TestCase):
             self.assertRegex(properties, rf"(?m)^{key}_version *= *{re.escape(pin)}$")
             self.assertRegex(notes, dependency_pattern(name, pin))
 
+    def test_map_examples_follow_the_emitter_csv_schema(self):
+        guide = (ROOT / "docs/media-and-emitters.md").read_text(encoding="utf-8")
+        rows = guide.split("```csv", 1)[1].split("```", 1)[0].strip().splitlines()
+        self.assertGreater(len(rows), 1)
+        for row in rows[1:]:
+            dimension, x, y, z, ox, oy, oz, restart = row.split(",")
+            self.assertTrue(dimension)
+            for coordinate in (x, y, z):
+                int(coordinate)
+            if any((ox, oy, oz)):
+                for coordinate in (ox, oy, oz):
+                    int(coordinate)
+            self.assertIn(restart, ("true", "false"))
+
     def test_dependency_version_must_match_in_full(self):
         pattern = dependency_pattern("PacketWeave", "0.1.7")
         self.assertRegex("Install PacketWeave 0.1.7 or newer.", pattern)

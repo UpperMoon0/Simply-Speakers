@@ -138,6 +138,7 @@ public final class SpeakerPacketSecurity {
             return false;
         }
         String newId = newSpeakerId == null ? "" : newSpeakerId.trim();
+        if (!SpeakerLink.fitsNewLink(ServerSpeakerRegistry.getDimension(player.level()), newId)) return false;
         if (be instanceof com.nstut.simplyspeakers.portable.PortableSpeakerEndpoint
                 && newId.length() > com.nstut.simplyspeakers.portable.PortableSpeakerEndpoint.MAX_SPEAKER_ID_LENGTH) return false;
         if (SpeakerLink.isLinkableId(newId)) {
@@ -174,7 +175,7 @@ public final class SpeakerPacketSecurity {
             return null;
         }
         if (StreamTracks.isHttpAudioUrl(audioId)) {
-            if (!Config.isRemoteStreamingAllowed()
+            if (!com.nstut.simplyspeakers.MediaPolicy.SERVER.links(isOperator(player))
                     || !StreamTracks.hasSupportedExtension(audioId)
                     || !StreamTracks.isRemoteStreamUrlAllowed(audioId, false)) {
                 return null;

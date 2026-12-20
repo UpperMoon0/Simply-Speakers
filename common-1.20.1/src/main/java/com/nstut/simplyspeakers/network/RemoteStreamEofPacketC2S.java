@@ -20,7 +20,7 @@ public class RemoteStreamEofPacketC2S {
     private final String audioId;
 
     public RemoteStreamEofPacketC2S(String fullStateKey, int playbackGeneration, String audioId) {
-        this.fullStateKey = fullStateKey != null ? fullStateKey : "";
+        this.fullStateKey = fullStateKey != null ? com.nstut.simplyspeakers.SpeakerLink.reportKey(fullStateKey) : "";
         this.playbackGeneration = playbackGeneration;
         this.audioId = audioId != null ? audioId : "";
     }

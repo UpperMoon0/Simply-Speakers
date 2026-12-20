@@ -32,8 +32,7 @@ public static ConfigureControllerPacketC2S decode(RegistryFriendlyByteBuf buffer
 
         if (!(context.getPlayer() instanceof ServerPlayer player)) return;
         context.queue(() -> {
-            if (!player.level().hasChunkAt(packet.pos)) return;
-            if (player.level().getBlockEntity(packet.pos) instanceof RedstoneControllerBlockEntity controller) {
+            if (SpeakerPacketSecurity.resolveTarget(player, packet.pos) instanceof RedstoneControllerBlockEntity controller) {
                 boolean valid = java.util.Arrays.stream(ControllerAction.values()).anyMatch(a -> a.id().equals(packet.action));
                 if (valid) controller.configure(player, packet.network, packet.proxy, packet.proxyPos,
                     ControllerAction.byId(packet.action), packet.audioId, packet.restart, packet.ceiling);

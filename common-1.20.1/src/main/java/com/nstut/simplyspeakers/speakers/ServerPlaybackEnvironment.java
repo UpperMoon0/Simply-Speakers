@@ -15,8 +15,8 @@ final class ServerPlaybackEnvironment {
     static Vec3 emitterPosition(ServerLevel level, BlockPos pos) {
         if (com.nstut.simplyspeakers.portable.PortableSpeakerManager.isPortablePosition(pos))
             return com.nstut.simplyspeakers.portable.PortableSpeakerManager.emitterPosition(level, pos);
-        return Vec3.atCenterOf(pos); }
-    static Vec3 listenerPosition(ServerLevel level, ServerPlayer player) { return player.position(); }
+        return ShipCoordinates.world(level, Vec3.atCenterOf(pos)); }
+    static Vec3 listenerPosition(ServerLevel level, ServerPlayer player) { return ShipCoordinates.world(level, player.position()); }
     static void sendPlay(ServerPlayer player, PlayAudioPacketS2C packet) { com.nstut.simplyspeakers.network.PacketRegistries.CHANNEL.sendToPlayer(player, packet); }
     static void sendPortablePosition(ServerPlayer player, PortableSpeakerPositionPacketS2C packet) { com.nstut.simplyspeakers.network.PacketRegistries.CHANNEL.sendToPlayer(player, packet); }
     static void sendStop(ServerPlayer player, StopAudioPacketS2C packet) { com.nstut.simplyspeakers.network.PacketRegistries.CHANNEL.sendToPlayer(player, packet); }

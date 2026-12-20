@@ -62,4 +62,29 @@ class LegacyMetadataMigrationTest {
         assertEquals(2,new AudioFileManager(world).getManifest().size());
         try(var entries=Files.list(dir)){assertFalse(entries.anyMatch(file -> file.getFileName().toString().contains(".corrupt.")));}
     }
+
+    @Test void stalePositiveMp3TimeIsRepairedOnceWithoutChangingLibraryOwnership() throws Exception {
+        Path dir = Files.createDirectories(world.resolve("simply_speakers_audios"));
+        Path file = dir.resolve("old.mp3");
+        byte[] frames = new byte[417 * 100];
+        for (int i = 0; i < frames.length; i += 417) {
+            frames[i] = -1;
+            frames[i+1] = -5;
+            frames[i+2] = (byte) 0x90;
+        }
+        Files.write(file, frames);
+        Path manifest = dir.resolve("audio_manifest.json");
+        Files.writeString(manifest, """
+                {"old":{"uuid":"old","originalFilename":"playlist.mp3","ownerUUID":"who",
+                 "durationSeconds":123,"library":{"category":"Mix"}}}
+                """);
+        var fixed = new AudioFileManager(world).getManifest().get("old");
+        assertEquals(115200.0 / 44100, fixed.getDurationSeconds(), .001);
+        assertEquals("who", fixed.getOwnerUUID());
+        assertEquals("Mix", fixed.getCategory());
+        var stored = new Gson().fromJson(Files.readString(manifest), com.google.gson.JsonObject.class);
+        var entry = new Gson().fromJson(stored.get("old"), AudioFileMetadata.class);
+        assertFalse(entry.withDisplayName("Example").needsDurationScan());
+        assertEquals(fixed.getDurationSeconds(), entry.getDurationSeconds());
+    }
 }

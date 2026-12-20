@@ -1,5 +1,6 @@
 package com.nstut.simplyspeakers.network;
 
+import com.nstut.simplyspeakers.SpeakerLink;
 import com.nstut.simplyspeakers.SimplySpeakers;
 import com.nstut.simplyspeakers.audio.AudioFileMetadata;
 import com.nstut.simplyspeakers.client.ClientAudioPlayer;
@@ -29,11 +30,14 @@ public class PlayAudioPacketS2C {
     private com.nstut.simplyspeakers.audio.DirectionalAudio.Extras extras;
 
     /**
-     * Authoritative shared-state identity for remote-EOF reporting, attached by
-     * the server for URL tracks; empty/0 for packets without remote identity.
+     * Playback identity distinguishes restarts during a fade. It is attached by
+     * the server for local files and URL tracks. Only URL tracks report EOF.
      */
     private String fullStateKey;
     private int playbackGeneration;
+    private BlockPos origin;
+    public BlockPos getOrigin() { return origin; }
+    public PlayAudioPacketS2C withOrigin(BlockPos value) { origin = value; return this; }
     private com.nstut.simplyspeakers.portable.PortableEmitterSnapshot portableEmitter;
 
 
@@ -74,10 +78,11 @@ public class PlayAudioPacketS2C {
         }
 
         if (buf.readableBytes() >= 1 && buf.readBoolean()) {
-            this.fullStateKey = buf.readUtf(512);
+            this.fullStateKey = buf.readUtf(SpeakerLink.SAVED_KEY_LIMIT);
             this.playbackGeneration = buf.readVarInt();
         }
         if (buf.readableBytes() >= 1 && buf.readBoolean()) portableEmitter = PortableEmitterCodec.read(buf);
+        if (buf.readableBytes() > 0) origin = buf.readBlockPos();
     }
 
     public static void encode(PlayAudioPacketS2C pkt, FriendlyByteBuf buf) {
@@ -101,11 +106,12 @@ public class PlayAudioPacketS2C {
         boolean hasRemoteIdentity = pkt.fullStateKey != null && !pkt.fullStateKey.isEmpty();
         buf.writeBoolean(hasRemoteIdentity);
         if (hasRemoteIdentity) {
-            buf.writeUtf(pkt.fullStateKey, 512);
+            buf.writeUtf(pkt.fullStateKey, SpeakerLink.SAVED_KEY_LIMIT);
             buf.writeVarInt(pkt.playbackGeneration);
         }
         buf.writeBoolean(pkt.portableEmitter != null);
         if (pkt.portableEmitter != null) PortableEmitterCodec.write(buf, pkt.portableEmitter);
+        if (pkt.origin != null) buf.writeBlockPos(pkt.origin);
     }
 
     public static void handle(PlayAudioPacketS2C pkt, Supplier<NetworkManager.PacketContext> ctxSupplier) {
@@ -135,6 +141,7 @@ public class PlayAudioPacketS2C {
                 packet.pos, packet.speakerId, packet.audioId, packet.audioFilename, packet.playbackPositionSeconds, packet.isLooping, packet.maxRange, packet.maxVolume, packet.audioDropoff);
         if (com.nstut.simplyspeakers.client.ClientPortableSpeakers.isPortableToken(packet.pos)
                 && !com.nstut.simplyspeakers.client.ClientPortableSpeakers.begin(packet.pos, packet.portableEmitter)) return;
+        ClientAudioPlayer.setOrigin(packet.pos, packet.origin);
         AudioFileMetadata metadata = new AudioFileMetadata(packet.audioId, packet.audioFilename);
         ClientAudioPlayer.play(packet.pos, packet.speakerId, metadata, packet.playbackPositionSeconds, packet.isLooping, packet.maxRange, packet.maxVolume, packet.audioDropoff, packet.getExtras(),
                 packet.getFullStateKey(), packet.getPlaybackGeneration());
@@ -217,8 +224,7 @@ public class PlayAudioPacketS2C {
     }
 
     /**
-     * Attaches the authoritative shared-state identity used for remote-EOF
-     * reporting. Only meaningful for URL tracks.
+     * Attaches the playback identity for local restarts and remote EOF reports.
      */
     public PlayAudioPacketS2C withRemoteIdentity(String remoteFullStateKey, int remotePlaybackGeneration) {
         this.fullStateKey = remoteFullStateKey;
@@ -226,12 +232,12 @@ public class PlayAudioPacketS2C {
         return this;
     }
 
-    /** Server-provided shared-state key for EOF reporting; empty when absent. */
+    /** Server-provided playback key, empty when absent. */
     public String getFullStateKey() {
         return fullStateKey != null ? fullStateKey : "";
     }
 
-    /** Playback generation for EOF reporting; 0 when absent. */
+    /** Playback generation for fade reentry and remote EOF reporting, zero when absent. */
     public int getPlaybackGeneration() {
         return playbackGeneration;
     }

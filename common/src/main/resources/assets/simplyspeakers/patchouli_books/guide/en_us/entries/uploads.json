@@ -7,7 +7,7 @@
     {
       "type": "patchouli:text",
       "title": "Supported files",
-      "text": "Upload MP3 or WAV audio.$(br2)Renaming another format to .mp3 or .wav does not convert it.$(br2)The server validates content and enforces its upload limit."
+      "text": "Upload MP3, AAC-LC M4A or WAV audio.$(br2)Renaming another format to .mp3 or .wav does not convert it.$(br2)The server validates content and enforces its upload limit."
     },
     {
       "type": "patchouli:text",

@@ -1,6 +1,6 @@
 # Simply Speakers
 
-Simply Speakers adds configurable speaker blocks that play your own MP3 and WAV audio in Minecraft. Upload files in game, build synchronized speaker networks across large areas, and control playback with redstone.
+Simply Speakers adds configurable speaker blocks that play your own MP3, AAC-LC M4A and WAV audio in Minecraft. Upload files in game, build synchronized speaker networks across large areas, and control playback with redstone.
 
 ![Simply Speakers speaker block](https://media.forgecdn.net/attachments/1856/970/thumbnail-png.png)
 
@@ -11,15 +11,16 @@ Simply Speakers adds configurable speaker blocks that play your own MP3 and WAV 
 - **Playlists and queue:** Create named playlists, repeat or shuffle, queue tracks, pause/resume, seek and play announcements.
 - **Ownership and access:** Restrict playback control to trusted players, owners or operators. Hearing remains range-based.
 - **Directional audio and listening preferences:** Adjust the sound cone, personal stereo playback, entry/exit fades and local cache budget. See the [listener settings guide](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/listener_audio.md).
+- **Sound Physics Remastered** adds optional muffling and reflections to positional mono playback on compatible loaders. Pack makers can [configure client processing limits](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/listener_audio.md#modpack-configuration).
 - **Proxy speakers:** Link multiple locations with the same Speaker ID and keep playback synchronized.
-- **MP3 and WAV support:** Upload local audio files directly through the speaker interface or install them manually in the world save.
+- **MP3, AAC-LC M4A and WAV support:** Upload local audio files directly through the speaker interface or install them manually in the world save.
 - **Per-speaker controls:** Configure volume, audible range, distance dropoff, and looping.
 - **Redstone controllers:** Link a dedicated Speaker Controller by Speaker ID, then choose one job such as pulse playback, lever playback, announcement, or analog volume. Speakers and proxies ignore direct redstone input.
 - **Zone preview:** Inspect world-space range and attenuation guides alongside the HUD. Shader and moving-body support depends on the target and shader pack; see the [validation record](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/zone-preview-validation.md).
 - **Optional CC:Tweaked:** Use compatible main speakers as permission-checked peripherals; see the [Lua API](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/cc_api.md).
 - **Multiplayer synchronization:** Nearby players hear the same playback position while the server remains authoritative.
 - **Moving-body audio (compatible builds):** When Sable is installed, speakers mounted on physics bodies follow their actual moving and rotating positions.
-- **Internet streams:** When the server enables `allowRemoteStreams`, direct `http(s)` MP3/WAV URLs can be selected as tracks and are streamed live by clients without caching. Private/internal network addresses are always rejected.
+- **Internet streams:** When server policy allows remote streams, direct `http(s)` MP3/WAV URLs can be selected as tracks and are streamed live by clients without caching. Private/internal network addresses are always rejected.
 
 ## Getting Started
 
@@ -49,7 +50,7 @@ Sable Companion is already bundled with Simply Speakers, and Sable's official ja
 Audio files are stored in `simply_speakers_audios` inside the world's save directory. To add one manually:
 
 1. Generate a UUID, such as with [uuidgenerator.net](https://www.uuidgenerator.net/).
-2. Rename the file to `<your-uuid>.mp3` or `<your-uuid>.wav` and place it in `simply_speakers_audios`.
+2. Rename the file to `<your-uuid>.mp3`, `<your-uuid>.m4a` or `<your-uuid>.wav` and place it in `simply_speakers_audios`.
 3. Add an entry to `audio_manifest.json`:
 
 ```json
@@ -81,7 +82,9 @@ only on compatible builds. See the [native target guide](https://github.com/Uppe
 
 ## Configuration
 
-- `speakerRange`: Default range for new speakers, from 1 to 512 blocks (default: 64)
+Explicit [upload and URL import policies](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/media-and-emitters.md#restrict-imports) in `config/simplyspeakers-media.properties` override `disableUpload` and `allowRemoteStreams`.
+
+- `speakerRange`: Server ceiling for per-speaker range, from 1 to 512 blocks (default: 64)
 - `disableUpload`: Disable in-game uploads
 - `allowRemoteStreams`: Whether clients may stream direct `http(s)` MP3/WAV URLs through this server (independent of `disableUpload`, default: off)
 - `maxUploadSize`: Maximum upload size in bytes
@@ -103,3 +106,6 @@ jars for your Minecraft version and loader. When media packet or receipt
 formats change, update clients and server together. Mixed protocol
 generations may be incompatible. Existing libraries and completed audio
 caches remain usable unless the release notes state otherwise.
+
+
+Servers can restrict file uploads and new audio URLs independently. Library contents belong to each player. The built-in AAC-LC decoder plays supported M4A uploads without conversion. See the [configuration guide](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/media-and-emitters.md).

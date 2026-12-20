@@ -31,7 +31,7 @@ public class DeleteAudioPacketC2S {
             SimplySpeakers.getAudioFileManager().deleteAudioFile(pkt.audioId, player.getUUID().toString(), player.getServer());
             List<AudioFileMetadata> audioList = SimplySpeakers.getAudioFileManager()
                     .getAudioListForPlayer(player.getUUID().toString());
-            PacketRegistries.CHANNEL.sendToPlayer(player, new SendAudioListPacketS2C(audioList));
+            PacketRegistries.CHANNEL.sendToPlayer(player, new SendAudioListPacketS2C(audioList, player));
         });
     }
 }

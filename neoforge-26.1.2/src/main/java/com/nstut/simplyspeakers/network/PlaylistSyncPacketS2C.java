@@ -1,5 +1,6 @@
 package com.nstut.simplyspeakers.network;
 
+import com.nstut.simplyspeakers.SpeakerLink;
 import com.nstut.simplyspeakers.SimplySpeakers;
 import com.nstut.simplyspeakers.client.screens.SpeakerScreen;
 import com.nstut.simplyspeakers.playlist.Playlist;
@@ -112,7 +113,7 @@ public class PlaylistSyncPacketS2C implements CustomPacketPayload {
 
     public static void encode(RegistryFriendlyByteBuf buffer, PlaylistSyncPacketS2C packet) {
         buffer.writeBlockPos(packet.pos);
-        buffer.writeUtf(packet.fullStateKey, 512);
+        buffer.writeUtf(packet.fullStateKey, SpeakerLink.SAVED_KEY_LIMIT);
         buffer.writeBoolean(packet.catalogOnly);buffer.writeBoolean(packet.hasLibrary);
         buffer.writeByteArray(packet.library.encode());
         buffer.writeVarInt(packet.audioIds.size());for(int i=0;i<packet.audioIds.size();i++){buffer.writeUtf(packet.audioIds.get(i),256);buffer.writeUtf(i<packet.filenames.size()?packet.filenames.get(i):"",256);}
@@ -127,7 +128,7 @@ public class PlaylistSyncPacketS2C implements CustomPacketPayload {
 
     public static PlaylistSyncPacketS2C decode(RegistryFriendlyByteBuf buffer) {
         BlockPos pos = buffer.readBlockPos();
-        String fullStateKey = buffer.readUtf(512);
+        String fullStateKey = buffer.readUtf(SpeakerLink.SAVED_KEY_LIMIT);
         boolean catalogOnly=buffer.readBoolean(),hasLibrary=buffer.readBoolean();
         var library=com.nstut.simplyspeakers.playlist.PlaylistLibrarySnapshot.decode(buffer.readByteArray(com.nstut.simplyspeakers.playlist.PlaylistLibrarySnapshot.MAX_BYTES));
         int count=buffer.readVarInt();if(count<0 || count>Playlist.MAX_ENTRIES)throw new IllegalArgumentException("Track count");

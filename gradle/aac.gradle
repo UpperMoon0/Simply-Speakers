@@ -1,0 +1,13 @@
+// JAAD's Java Sound service probes every WAV on the classpath. Embed only the
+// decoder, never register its global SPI or invoke its general-purpose MP4 reader.
+configurations { aacDecoder }
+dependencies {
+    aacDecoder 'com.tianscar.javasound:jaad:0.9.4'
+    compileOnly files(configurations.aacDecoder)
+}
+tasks.named('processResources') {
+    from({ zipTree(configurations.aacDecoder.singleFile) }) {
+        include 'net/sourceforge/jaad/aac/**', 'net/sourceforge/jaad/util/**'
+    }
+    from(file('../gradle/JAAD-LICENSE.txt')) { into 'META-INF' }
+}

@@ -1,5 +1,6 @@
 package com.nstut.simplyspeakers.network;
 
+import com.nstut.simplyspeakers.SpeakerLink;
 import com.nstut.simplyspeakers.SimplySpeakers;
 import com.nstut.simplyspeakers.audio.AudioFileMetadata;
 import com.nstut.simplyspeakers.client.ClientAudioPlayer;
@@ -37,11 +38,14 @@ public class PlayAudioPacketS2C implements CustomPacketPayload {
     private com.nstut.simplyspeakers.audio.DirectionalAudio.Extras extras;
 
     /**
-     * Authoritative shared-state identity for remote-EOF reporting, attached by
-     * the server for URL tracks; empty/0 for packets without remote identity.
+     * Playback identity distinguishes restarts during a fade. It is attached by
+     * the server for local files and URL tracks. Only URL tracks report EOF.
      */
     private String fullStateKey;
     private int playbackGeneration;
+    private BlockPos origin;
+    public BlockPos getOrigin() { return origin; }
+    public PlayAudioPacketS2C withOrigin(BlockPos value) { origin = value; return this; }
     private com.nstut.simplyspeakers.portable.PortableEmitterSnapshot portableEmitter;
 
 
@@ -86,11 +90,12 @@ public class PlayAudioPacketS2C implements CustomPacketPayload {
         boolean hasRemoteIdentity = packet.fullStateKey != null && !packet.fullStateKey.isEmpty();
         buffer.writeBoolean(hasRemoteIdentity);
         if (hasRemoteIdentity) {
-            buffer.writeUtf(packet.fullStateKey, 512);
+            buffer.writeUtf(packet.fullStateKey, SpeakerLink.SAVED_KEY_LIMIT);
             buffer.writeVarInt(packet.playbackGeneration);
         }
         buffer.writeBoolean(packet.portableEmitter != null);
         if (packet.portableEmitter != null) PortableEmitterCodec.write(buffer, packet.portableEmitter);
+        if (packet.origin != null) buffer.writeBlockPos(packet.origin);
     }
 
     public static PlayAudioPacketS2C decode(RegistryFriendlyByteBuf buffer) {
@@ -110,10 +115,11 @@ public class PlayAudioPacketS2C implements CustomPacketPayload {
                     buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readByte());
         }
         if (buffer.readableBytes() >= 1 && buffer.readBoolean()) {
-            packet.fullStateKey = buffer.readUtf(512);
+            packet.fullStateKey = buffer.readUtf(SpeakerLink.SAVED_KEY_LIMIT);
             packet.playbackGeneration = buffer.readVarInt();
         }
         if (buffer.readableBytes() >= 1 && buffer.readBoolean()) packet.portableEmitter = PortableEmitterCodec.read(buffer);
+        if (buffer.readableBytes() > 0) packet.origin = buffer.readBlockPos();
         return packet;
     }
 
@@ -143,6 +149,7 @@ public class PlayAudioPacketS2C implements CustomPacketPayload {
                 packet.pos, packet.speakerId, packet.audioId, packet.audioFilename, packet.playbackPositionSeconds, packet.isLooping, packet.maxRange, packet.maxVolume, packet.audioDropoff);
         if (com.nstut.simplyspeakers.client.ClientPortableSpeakers.isPortableToken(packet.pos)
                 && !com.nstut.simplyspeakers.client.ClientPortableSpeakers.begin(packet.pos, packet.portableEmitter)) return;
+        ClientAudioPlayer.setOrigin(packet.pos, packet.origin);
         AudioFileMetadata metadata = new AudioFileMetadata(packet.audioId, packet.audioFilename);
         ClientAudioPlayer.play(packet.pos, packet.speakerId, metadata, packet.playbackPositionSeconds, packet.isLooping, packet.maxRange, packet.maxVolume, packet.audioDropoff, packet.getExtras(),
                 packet.getFullStateKey(), packet.getPlaybackGeneration());
@@ -227,8 +234,7 @@ public class PlayAudioPacketS2C implements CustomPacketPayload {
     }
 
     /**
-     * Attaches the authoritative shared-state identity used for remote-EOF
-     * reporting. Only meaningful for URL tracks.
+     * Attaches the playback identity for local restarts and remote EOF reports.
      */
     public PlayAudioPacketS2C withRemoteIdentity(String remoteFullStateKey, int remotePlaybackGeneration) {
         this.fullStateKey = remoteFullStateKey;
@@ -236,12 +242,12 @@ public class PlayAudioPacketS2C implements CustomPacketPayload {
         return this;
     }
 
-    /** Server-provided shared-state key for EOF reporting; empty when absent. */
+    /** Server-provided playback key, empty when absent. */
     public String getFullStateKey() {
         return fullStateKey != null ? fullStateKey : "";
     }
 
-    /** Playback generation for EOF reporting; 0 when absent. */
+    /** Playback generation for fade reentry and remote EOF reporting, zero when absent. */
     public int getPlaybackGeneration() {
         return playbackGeneration;
     }

@@ -29,6 +29,8 @@ public class AddRemoteAudioPacketC2S implements CustomPacketPayload {
         context.queue(() -> {
             if (!SpeakerPacketSecurity.canControlSpeaker(player,packet.pos)) return;
             try {
+                if (!com.nstut.simplyspeakers.MediaPolicy.SERVER.links(SpeakerPacketSecurity.isOperator(player)))
+                    throw new IllegalArgumentException("Audio link imports are restricted");
                 var manager=SimplySpeakers.getAudioFileManager();
                 if(manager==null)return;
                 manager.addRemoteAudio(packet.url,packet.name,player.getUUID().toString());

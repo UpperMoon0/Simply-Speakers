@@ -35,6 +35,13 @@ public class RedstoneControllerScreen extends SimplySpeakersUiScreen {
     private boolean fetched;
     private Subscription ceilingUpdates;
     private final Signal<Boolean> invalidCoordinates=Signals.of(false);
+    private RedstoneControllerBlockEntity mounted;
+
+    public RedstoneControllerScreen(RedstoneControllerBlockEntity mounted) {
+        this(mounted.getBlockPos());
+        this.mounted = mounted;
+    }
+
     public RedstoneControllerScreen(BlockPos pos) {
         super(text("title")); this.pos=pos;
         ceilingUpdates=ceiling.subscribe(value -> { if (fetched) saveConfiguration(); });
@@ -47,7 +54,7 @@ public class RedstoneControllerScreen extends SimplySpeakersUiScreen {
     private static Component text(String key) { return Component.translatable("gui.simplyspeakers.controller."+key); }
     @Override protected void init() {
         if (!fetched && Minecraft.getInstance().level != null
-            && Minecraft.getInstance().level.getBlockEntity(pos) instanceof RedstoneControllerBlockEntity controller) {
+            && (mounted != null ? mounted : Minecraft.getInstance().level.getBlockEntity(pos)) instanceof RedstoneControllerBlockEntity controller) {
             network.set(controller.getNetworkId()); proxy.set(controller.isProxyTarget());
             BlockPos p=controller.getProxyPos(); proxyCoordinates.set(p.getX()+" "+p.getY()+" "+p.getZ());
             action.set(controller.getAction()); clip.set(controller.getAudioId()); restart.set(controller.isRestartAnnouncement());
@@ -189,7 +196,7 @@ public class RedstoneControllerScreen extends SimplySpeakersUiScreen {
     private void readLiveStatus() {
         int next=-1;
         String status="missing_target";
-        if (Minecraft.getInstance().level != null && Minecraft.getInstance().level.getBlockEntity(pos) instanceof RedstoneControllerBlockEntity c) {
+        if (Minecraft.getInstance().level != null && (mounted != null ? mounted : Minecraft.getInstance().level.getBlockEntity(pos)) instanceof RedstoneControllerBlockEntity c) {
             next=Math.max(0,Math.min(15,c.getLastSignal()));
             status=c.getStatus();
         }

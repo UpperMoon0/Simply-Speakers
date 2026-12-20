@@ -49,7 +49,7 @@ public final class SpeakerApi {
     public static @Nullable com.nstut.simplyspeakers.audio.AudioFileMetadata resolveAutomationTrack(Level level, BlockPos pos, String id) {
         if (!authorized(level,pos,false) || id == null || id.isEmpty() || id.length()>256) return null;
         if (com.nstut.simplyspeakers.audio.StreamTracks.isHttpAudioUrl(id)) {
-            if (!com.nstut.simplyspeakers.Config.isRemoteStreamingAllowed()
+            if (!com.nstut.simplyspeakers.MediaPolicy.SERVER.links(false)
                     || !com.nstut.simplyspeakers.audio.StreamTracks.hasSupportedExtension(id)
                     || !com.nstut.simplyspeakers.audio.StreamTracks.isRemoteStreamUrlAllowed(id,false)) return null;
             return new com.nstut.simplyspeakers.audio.AudioFileMetadata(id,id);

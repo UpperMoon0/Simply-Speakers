@@ -22,21 +22,39 @@ public class SendAudioListPacketS2C implements CustomPacketPayload {
 
     private final List<AudioFileMetadata> audioList;
 
-    public SendAudioListPacketS2C(List<AudioFileMetadata> audioList) {
-        this.audioList = audioList;
+    private final int importFlags;
+
+    public SendAudioListPacketS2C(List<AudioFileMetadata> audioList, net.minecraft.server.level.ServerPlayer player) {
+        this(audioList, capabilities(SpeakerPacketSecurity.isOperator(player)));
     }
+
+    static int capabilities(boolean operator) {
+        var policy = com.nstut.simplyspeakers.MediaPolicy.SERVER;
+        return (policy.uploads(operator) ? 1 : 0) | (policy.links(operator) ? 2 : 0);
+    }
+
+    SendAudioListPacketS2C(List<AudioFileMetadata> audioList, int flags) {
+        this.audioList = audioList;
+        this.importFlags = flags;
+    }
+
+    public boolean uploadsAllowed() { return (importFlags & 1) != 0; }
+    public boolean linksAllowed() { return (importFlags & 2) != 0; }
 
     public static void encode(RegistryFriendlyByteBuf buffer, SendAudioListPacketS2C packet) {
         buffer.writeCollection(packet.audioList, (b, data) -> data.encode(b));
+        buffer.writeByte(packet.importFlags);
     }
 
     public static SendAudioListPacketS2C decode(RegistryFriendlyByteBuf buffer) {
-        return new SendAudioListPacketS2C(buffer.readList(AudioFileMetadata::decode));
+        return new SendAudioListPacketS2C(buffer.readList(AudioFileMetadata::decode),
+                buffer.readableBytes() > 0 ? buffer.readUnsignedByte() : 0);
     }
 
     public static void handle(SendAudioListPacketS2C packet, NetworkManager.PacketContext context) {
         context.queue(() -> {
             if (Minecraft.getInstance().screen instanceof SpeakerScreen screen) {
+                screen.updateImportPermissions(packet.uploadsAllowed(), packet.linksAllowed());
                 screen.updateAudioList(packet.audioList);
             } else if (Minecraft.getInstance().screen instanceof com.nstut.simplyspeakers.client.screens.RedstoneControllerScreen controller) {
                 controller.updateAudioList(packet.audioList);

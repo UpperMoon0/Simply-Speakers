@@ -208,6 +208,18 @@ class AccessButtonLayoutTest {
                         com.nstut.simplyspeakers.SpeakerAccess.PUBLIC,java.util.List.of(),true,true,true));
                 runtime.flushFrameTasks();body.layoutTree(font,0,0,320,240);
                 assertNotNull(findKey(body,"library.direct_url"));
+                screen.updateImportPermissions(false, true);
+                runtime.flushFrameTasks();body.layoutTree(font,0,0,320,240);
+                assertNull(findKey(body,"library.upload_file"));
+                assertNotNull(findKey(body,"library.direct_url"));
+                screen.updateImportPermissions(false, false);
+                runtime.flushFrameTasks();body.layoutTree(font,0,0,320,240);
+                assertNull(findKey(body,"library.add_audio"));
+                assertNull(findKey(body,"library.direct_url"));
+                screen.updateImportPermissions(true, true);
+                runtime.flushFrameTasks();body.layoutTree(font,0,0,320,240);
+                assertNotNull(findKey(body,"library.upload_file"));
+                assertNotNull(findKey(body,"library.direct_url"));
                 screen.updateAccessModel(com.nstut.simplyspeakers.permissions.AccessViewSnapshot.EMPTY);
                 runtime.flushFrameTasks();body.layoutTree(font,0,0,320,240);
                 assertNull(findKey(body,"library.direct_url"),"Revoking stream policy hides the URL option immediately");

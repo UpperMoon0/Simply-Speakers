@@ -462,7 +462,7 @@ class AudioContextRecoveryIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"track-change", "new-generation"})
+    @ValueSource(strings = {"track-change", "new-generation", "restart-during-fade"})
     void latestPlayReplacesLiveOldResourceAndRejectsItsQueuedStart(String change) throws Exception {
         AudioFileMetadata oldMetadata = missingTrack();
         Object oldIntent = trackedIntent(oldMetadata, 4.0f);
@@ -474,7 +474,12 @@ class AudioContextRecoveryIntegrationTest {
         queueSource(first, oldIntent);
         Runnable oldStart = takeTask();
         AudioFileMetadata latest = change.equals("track-change") ? missingTrack() : oldMetadata;
-        int generation = change.equals("new-generation") ? 8 : 7;
+        int generation = change.equals("track-change") ? 7 : 8;
+        if (change.equals("restart-during-fade")) {
+            field(resourceType, "playbackStarted").setBoolean(old, true);
+            ClientAudioPlayer.stop(first, true);
+            assertTrue(field(resourceType, "rangeStopping").getBoolean(old));
+        }
 
         try (var workers = mockConstruction(Thread.class, (thread, context) -> {
                  AtomicBoolean alive = new AtomicBoolean();

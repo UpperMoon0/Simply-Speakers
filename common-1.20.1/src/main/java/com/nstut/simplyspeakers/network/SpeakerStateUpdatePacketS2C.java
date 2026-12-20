@@ -68,7 +68,7 @@ public class SpeakerStateUpdatePacketS2C {
         this.audioFilename = buf.readUtf();
         this.playbackStartTick = buf.readLong();
         this.isLooping = buf.readBoolean();
-        this.fullStateKey = buf.readUtf(512);
+        this.fullStateKey = buf.readUtf(SpeakerLink.SAVED_KEY_LIMIT);
         if(buf.readBoolean())settings=com.nstut.simplyspeakers.SpeakerSettingsSnapshot.decode(
             buf.readByteArray(com.nstut.simplyspeakers.SpeakerSettingsSnapshot.MAX_BYTES));
     }
@@ -82,7 +82,7 @@ public class SpeakerStateUpdatePacketS2C {
         buf.writeUtf(pkt.audioFilename);
         buf.writeLong(pkt.playbackStartTick);
         buf.writeBoolean(pkt.isLooping);
-        buf.writeUtf(pkt.fullStateKey, 512);
+        buf.writeUtf(pkt.fullStateKey, SpeakerLink.SAVED_KEY_LIMIT);
         buf.writeBoolean(pkt.settings!=null);if(pkt.settings!=null)buf.writeByteArray(pkt.settings.encode());
     }
 

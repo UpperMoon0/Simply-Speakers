@@ -238,6 +238,85 @@ class ServerPlaybackIntegrationTest {
         assertFalse(plays.get(plays.size()-1).isLooping(),"Request must not be starved by decoder loop");
     }
 
+    @ParameterizedTest @ValueSource(booleans = {false, true})
+    void configuredOriginReachesListenersAndOnlyRewindsAnEmptyLoop(boolean local) {
+        if (local) {
+            state().setAudioId("local-track");
+            state().setAudioFilename("track.wav");
+        }
+        var origin = new SpeakerLocation(location.dimension(), 60, 64, 0);
+        var profile = new EmitterProfile(origin, true);
+        try (var profiles = mockStatic(EmitterProfile.class, CALLS_REAL_METHODS)) {
+            profiles.when(() -> EmitterProfile.at(location)).thenReturn(profile);
+            var first = player(73);
+            var second = player(61);
+            state().setMaxVolume(.5f);
+            state().setLooping(true);
+            play();
+            scan();
+            assertEquals(2, packets(PlayAudioPacketS2C.class));
+            var packet = (PlayAudioPacketS2C) packets.stream().filter(PlayAudioPacketS2C.class::isInstance)
+                    .findFirst().orElseThrow();
+            assertEquals(16, packet.getMaxRange());
+            assertEquals(.5f, packet.getMaxVolume());
+            assertEquals(60, packet.getOrigin().getX());
+            tick = 60;
+            move(first, 120); scan();
+            move(first, 65); scan();
+            assertEquals(3f, state().getPlaybackPositionSeconds(tick));
+            move(first, 120); move(second, 120); scan();
+            tick = 100;
+            move(second, 65); scan();
+            assertEquals(0f, state().getPlaybackPositionSeconds(tick));
+            var last = packets.stream().filter(PlayAudioPacketS2C.class::isInstance)
+                    .map(PlayAudioPacketS2C.class::cast).reduce((a, b) -> b).orElseThrow();
+            assertEquals(KEY, last.getFullStateKey());
+            assertNotEquals(packet.getPlaybackGeneration(), last.getPlaybackGeneration(),
+                    "A returning listener must not reuse the fading decoder from the old loop");
+        }
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"quit", "dimension", "seek"})
+    void localLoopDepartureRespectsExplicitSeekAndLifecycle(String cause) {
+        var profile = new EmitterProfile(null, true);
+        try (var profiles = mockStatic(EmitterProfile.class, CALLS_REAL_METHODS)) {
+            profiles.when(() -> EmitterProfile.at(location)).thenReturn(profile);
+            var listener = player(1);
+            state().setAudioId("local-track");
+            state().setAudioFilename("track.wav");
+            state().setLooping(true);
+            play(); scan();
+            tick = 60;
+            if ("quit".equals(cause)) ServerPlaybackManager.handlePlayerQuit(server, listener.getUUID());
+            else if ("dimension".equals(cause)) ServerPlaybackManager.handlePlayerDimensionChange(server, listener.getUUID());
+            else {
+                move(listener, 100); scan();
+                assertTrue(ServerSpeakerControlService.seek(server, level, KEY, 17f));
+                move(listener, 1);
+            }
+            scan();
+            assertEquals("seek".equals(cause) ? 17f : 0f, state().getPlaybackPositionSeconds(tick));
+        }
+    }
+
+    @Test void compactEofReportForLongSavedNamesRequiresAnActualSubscription() {
+        var listener = player(1);
+        var stranger = player(100);
+        String name = "net_" + "x".repeat(1024);
+        String key = location.dimension() + "/" + name;
+        ServerSpeakerRegistry.updateSpeakerStateByFullKey(key, new SpeakerState(URL, "one.wav", false, false, -1));
+        ServerSpeakerRegistry.upsertEmitter(new ServerEmitter(location, name, 16, 1f, 1f, false, true));
+        assertTrue(ServerSpeakerControlService.play(server, level, key));
+        scan();
+        var current = ServerSpeakerRegistry.getSpeakerStateByFullKey(key);
+        String report = com.nstut.simplyspeakers.SpeakerLink.reportKey(key);
+        int generation = current.getPlaybackSessionGeneration();
+        ServerPlaybackManager.handleRemoteStreamEofReport(stranger, report, generation, URL);
+        assertTrue(current.isPlaying());
+        ServerPlaybackManager.handleRemoteStreamEofReport(listener, report, generation, URL);
+        assertFalse(current.isPlaying());
+    }
+
     @Test void listenerEntryExitAndReentryDispatchExactlyOnceWithLiveSettings() {
         ServerPlayer p = player(10);
         state().setMaxVolume(0.75f);
@@ -676,6 +755,34 @@ class ServerPlaybackIntegrationTest {
         } finally {
             files.shutdown();
         }
+    }
+
+    @Test void untaggedVbrAdvancesAtDecodedEndWithoutVolumeChange(@TempDir Path world) throws Exception {
+        var files = new com.nstut.simplyspeakers.audio.AudioFileManager(world);
+        try {
+            byte[] mp3 = new byte[104 + 99 * 417];
+            for (int i = 0; i < mp3.length; i += i == 0 ? 104 : 417) {
+                mp3[i] = -1;
+                mp3[i + 1] = -5;
+                mp3[i + 2] = (byte) (i == 0 ? 0x10 : 0x90);
+            }
+            var track = files.saveFile(new java.io.ByteArrayInputStream(mp3), "track.mp3", UUID.randomUUID().toString());
+            environment.when(ServerPlaybackEnvironment::audioFiles).thenReturn(files);
+            state().setAudioId(track.getUuid());
+            state().setAudioFilename("track.mp3");
+            state().getPlaylist().add(track.getUuid(), "track.mp3");
+            state().getPlaylist().add(URL, "next.wav");
+            state().getPlaylist().selectIndex(0);
+            player(1);
+            play();
+            tick = 52; // 2.60 seconds, just before 100 * 1152 / 44100.
+            scan();
+            assertEquals(track.getUuid(), state().getAudioId());
+            tick = 60;
+            scan();
+            assertEquals(URL, state().getAudioId());
+            assertEquals(1, Collections.frequency(events, SpeakerEvents.Type.TRACK_CHANGED));
+        } finally { files.shutdown(); }
     }
 
     @Test void realFileDurationEndsPlaybackAtTickZeroAndLoopOffsetsWrap(@TempDir Path world) throws Exception {

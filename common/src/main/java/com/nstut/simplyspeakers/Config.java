@@ -89,8 +89,8 @@ public class Config {
      */
     public static void setLocalConfig(int range, boolean disableUp, int maxUpSize, boolean allowRemote) {
         localSpeakerRange = Math.max(MIN_RANGE, Math.min(MAX_RANGE, range));
-        localDisableUpload = disableUp;
-        localAllowRemoteStreams = allowRemote;
+        localDisableUpload = MediaPolicy.SERVER.uploadDisabled(disableUp);
+        localAllowRemoteStreams = MediaPolicy.SERVER.streamingEnabled(allowRemote);
         localMaxUploadSize = Math.max(MIN_UPLOAD_SIZE, Math.min(MAX_UPLOAD_SIZE, maxUpSize));
 
         if (!isRemoteServerActive) {

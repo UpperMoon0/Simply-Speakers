@@ -67,7 +67,7 @@ public class UpdateAudioMetaPacketC2S implements CustomPacketPayload {
                             .withCategory(packet.category)
                             .withTags(tags));
             NetworkManager.sendToPlayer(player, new SendAudioListPacketS2C(
-                    fileManager.getAudioListForPlayer(player.getUUID().toString())));
+                    fileManager.getAudioListForPlayer(player.getUUID().toString()), player));
         });
     }
 

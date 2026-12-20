@@ -34,6 +34,7 @@ public final class ServerPlaybackManager {
     private static final int SCAN_INTERVAL_TICKS = 4;
 
     private static final PlaybackSubscriptions subscriptions = new PlaybackSubscriptions();
+    private static final java.util.Map<SpeakerState, Integer> departedLoops = new java.util.WeakHashMap<>();
     private static final RangeFadeAudience rangeFadeAudience = new RangeFadeAudience();
 
     /**
@@ -67,6 +68,7 @@ public final class ServerPlaybackManager {
     public static synchronized void resetForWorld() {
         com.nstut.simplyspeakers.blocks.entities.ControllerCoordinator.reset();
         subscriptions.clear();
+        departedLoops.clear();
         rangeFadeAudience.clear();
         pendingRemoteEof.clear();
     }
@@ -74,6 +76,16 @@ public final class ServerPlaybackManager {
     // ------------------------------------------------------------------
     // Player lifecycle
     // ------------------------------------------------------------------
+
+    private static void removeListener(UUID playerId) {
+        for (SpeakerLocation location : subscriptions.removePlayer(playerId)) {
+            if (!subscriptions.getSubscribers(location).isEmpty() || !EmitterProfile.at(location).restartLoop()) continue;
+            ServerEmitter emitter = ServerSpeakerRegistry.getEmitter(location);
+            if (emitter == null) continue;
+            SpeakerState state = ServerSpeakerRegistry.getSpeakerStateByFullKey(emitter.fullStateKey());
+            if (state != null && state.isPlaybackLooping()) departedLoops.put(state, state.getPlaybackSessionGeneration());
+        }
+    }
 
     /**
      * Drops every subscription of a disconnecting player. No stop packets are sent
@@ -84,7 +96,7 @@ public final class ServerPlaybackManager {
      */
     public static void handlePlayerQuit(MinecraftServer server, UUID playerId) {
         com.nstut.simplyspeakers.portable.PortableSpeakerManager.handlePlayerUnavailable(server, playerId);
-        subscriptions.removePlayer(playerId);
+        removeListener(playerId);
         rangeFadeAudience.removePlayer(playerId);
         reevaluateAllPendingRemoteEof(server);
     }
@@ -99,7 +111,7 @@ public final class ServerPlaybackManager {
      */
     public static void handlePlayerDimensionChange(MinecraftServer server, UUID playerId) {
         com.nstut.simplyspeakers.portable.PortableSpeakerManager.handlePlayerUnavailable(server, playerId);
-        subscriptions.removePlayer(playerId);
+        removeListener(playerId);
         rangeFadeAudience.removePlayer(playerId);
         reevaluateAllPendingRemoteEof(server);
     }
@@ -311,6 +323,19 @@ public final class ServerPlaybackManager {
         MinecraftServer server = player.getServer();
         if (server == null) return;
 
+        if (fullStateKey.startsWith("@")) {
+            // Resolve only against the reporter's actual subscriptions. Ambiguous reports are ignored.
+            String match = null;
+            for (SpeakerLocation location : subscriptions.getEmitterLocationsForPlayer(player.getUUID())) {
+                ServerEmitter source = ServerSpeakerRegistry.getEmitter(location);
+                if (source == null || !com.nstut.simplyspeakers.SpeakerLink.reportKey(source.fullStateKey()).equals(fullStateKey))
+                    continue;
+                if (match != null && !match.equals(source.fullStateKey())) return;
+                match = source.fullStateKey();
+            }
+            if (match == null) return;
+            fullStateKey = match;
+        }
         SpeakerState state = ServerSpeakerRegistry.getSpeakerStateByFullKey(fullStateKey);
         if (state == null || !state.isPlaying() || state.isPaused() || state.isPlaybackLooping()) return;
         if (!audioId.equals(state.getAudioId())) return;
@@ -398,6 +423,8 @@ public final class ServerPlaybackManager {
         // the old streams must not advance a partially rebuilt audience.
         pendingRemoteEof.remove(fullStateKey);
         SpeakerState state = ServerSpeakerRegistry.getSpeakerStateByFullKey(fullStateKey);
+        // An explicit seek or resync supersedes any scheduled loop rewind.
+        departedLoops.remove(state);
         if (state != null && state.isPlaying() && !state.isPaused()
                 && com.nstut.simplyspeakers.audio.StreamTracks.isHttpAudioUrl(state.getAudioId())) {
             state.renewPlaybackReportIdentity();
@@ -453,8 +480,11 @@ public final class ServerPlaybackManager {
         float maxVolume = emitter.proxy() ? emitter.maxVolume() : state.getMaxVolume();
         float dropoff = emitter.proxy() ? emitter.dropoff() : state.getAudioDropoff();
 
+        EmitterProfile profile = EmitterProfile.at(emitter.location());
         double effectiveRange = SpeakerSettings.effectiveRange(maxRange);
         Vec3 emitterPos = ServerPlaybackEnvironment.emitterPosition(level, new BlockPos(emitter.location().getX(), emitter.location().getY(), emitter.location().getZ()));
+        SpeakerLocation origin = profile.origin();
+        if (origin != null) emitterPos = new Vec3(origin.getX() + .5, origin.getY() + .5, origin.getZ() + .5);
         if (emitterPos == null) {
             stopEmitter(server, emitter.location());
             return;
@@ -474,6 +504,23 @@ public final class ServerPlaybackManager {
         ServerPlaybackPlanner.ScanPlan plan = ServerPlaybackPlanner.plan(
                 new ServerPlaybackPlanner.EmitterObservation(emitter.active(), playing, effectiveRange, subscribed),
                 observations);
+
+        // Only rewind a configured loop when its entire audience has left.
+        // A seek or track change while empty invalidates the earlier departure.
+        if (!plan.startListeners().isEmpty()) {
+            Integer departed = departedLoops.remove(state);
+            if (departed != null && departed == state.getPlaybackSessionGeneration() && state.isPlaybackLooping()) {
+                StateQuorum audience = computeStateQuorum(server, emitter.fullStateKey());
+                if (audience != null && audience.quorum().isEmpty()) {
+                    state.startPlaybackAt(level.getGameTime(), 0);
+                    ServerSpeakerRegistry.markDirty();
+                    beginNewPlaybackSession(emitter.fullStateKey());
+                }
+            }
+        } else if (profile.restartLoop() && state.isPlaybackLooping() && !plan.stopListeners().isEmpty()
+                && plan.stopListeners().containsAll(subscribed)) {
+            departedLoops.put(state, state.getPlaybackSessionGeneration());
+        }
 
         AudioFileManager audioFileManager = ServerPlaybackEnvironment.audioFiles();
         // A deferred transfer may outlast the initial grant. Refresh only listeners
@@ -579,13 +626,18 @@ public final class ServerPlaybackManager {
             if (pending != null && !pending.matches(generation, state.getAudioId())) {
                 pendingRemoteEof.remove(emitter.fullStateKey(), pending);
             }
-            packet.withRemoteIdentity(emitter.fullStateKey(), generation);
         } else {
             pendingRemoteEof.remove(emitter.fullStateKey());
         }
+        // A local loop can restart while the previous client source is still fading.
+        packet.withRemoteIdentity(emitter.fullStateKey(), state.ensurePlaybackSessionGeneration());
         var portablePose = com.nstut.simplyspeakers.portable.PortableSpeakerManager.snapshot(level,
                 new BlockPos(emitter.location().getX(), emitter.location().getY(), emitter.location().getZ()));
         if (portablePose != null) packet.withPortableEmitter(portablePose);
+        else {
+            SpeakerLocation origin = EmitterProfile.at(emitter.location()).origin();
+            if (origin != null) packet.withOrigin(new BlockPos(origin.getX(), origin.getY(), origin.getZ()));
+        }
         return packet;
     }
 

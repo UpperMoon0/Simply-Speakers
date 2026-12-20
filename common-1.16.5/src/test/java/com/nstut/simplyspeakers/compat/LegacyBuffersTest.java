@@ -20,6 +20,17 @@ class LegacyBuffersTest {
             assertThrows(io.netty.handler.codec.EncoderException.class,()->LegacyBuffers.writeUtf(buffer,text+"x",256));
         } finally {buffer.release();}
     }
+    @Test void dimensionPrefixedLegacyNameUsesTheFullSavedKeyBound() {
+        int limit = com.nstut.simplyspeakers.SpeakerLink.SAVED_KEY_LIMIT;
+        String name = com.nstut.simplyspeakers.compat.Java8.repeat("k", limit);
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            LegacyBuffers.writeUtf(buffer, name, limit);
+            assertEquals(name, buffer.readUtf(limit));
+            assertThrows(io.netty.handler.codec.EncoderException.class, () -> LegacyBuffers.writeUtf(buffer, name + "x", limit));
+            assertThrows(io.netty.handler.codec.EncoderException.class, () -> LegacyBuffers.writeUtf(buffer, name, limit + 1));
+        } finally { buffer.release(); }
+    }
     @Test void rejectsNegativeOversizedAndTruncatedCountsBeforeAllocation() {
         for(int size:new int[]{-1,LegacyBuffers.MAX_ENTRIES+1,100}) {
             FriendlyByteBuf buffer=new FriendlyByteBuf(Unpooled.buffer());
