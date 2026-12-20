@@ -7,7 +7,7 @@
     {
       "type": "patchouli:text",
       "title": "First playback",
-      "text": "Speakers play uploaded MP3 or WAV files.$(br2)Stay within their audible range.$(br2)Speakers and proxies ignore direct redstone; use a linked Speaker Controller for automation."
+      "text": "Speakers play uploaded MP3, AAC-LC M4A or WAV files.$(br2)Stay within their audible range.$(br2)Speakers and proxies ignore direct redstone; use a linked Speaker Controller for automation."
     },
     {
       "type": "patchouli:text",

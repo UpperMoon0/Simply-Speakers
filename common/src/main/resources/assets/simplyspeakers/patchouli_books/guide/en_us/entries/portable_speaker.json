@@ -16,7 +16,7 @@
     {
       "type": "patchouli:text",
       "title": "Player controls",
-      "text": "Use Library, Playlist, Queue and Settings just like a placed Speaker.$(br2)Upload MP3/WAV, choose recordings or direct stream URLs, and control transport, repeat, range, volume and dropoff."
+      "text": "Use Library, Playlist, Queue and Settings just like a placed Speaker.$(br2)Upload MP3/WAV/M4A, choose recordings or direct stream URLs, and control transport, repeat, range, volume and dropoff."
     },
     {
       "type": "patchouli:text",

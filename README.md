@@ -1,6 +1,6 @@
 # Simply Speakers
 
-See [media and emitter configuration](docs/media-and-emitters.md) for operator-only imports, empty libraries, map audio, optional M4A conversion and moving speakers.
+See [media and emitter configuration](docs/media-and-emitters.md) for operator-only imports, empty libraries, map audio, native AAC-LC M4A playback and moving speakers.
 
 CurseForge: https://www.curseforge.com/minecraft/mc-mods/simply-speakers
 
@@ -11,7 +11,7 @@ Simply Speakers is a Minecraft mod that allows players to play custom audio file
 * **Portable Speaker**: Carry custom spatial audio in your inventory using the same Library, Playlist, Queue, transport, Settings and access controls. Nearby players hear the moving source. See [portable speaker behavior](docs/portable_speaker.md).
 * **Speaker Block**: Plays custom audio with configurable range, volume and direction.
 * **Proxy Speaker Block**: Sync audio playback across multiple locations by linking to a main Speaker.
-* **Custom Audio**: Upload or manually add .mp3 and .wav files.
+* **Custom Audio**: Upload or manually add MP3, WAV and AAC-LC M4A files.
 * **Per-Speaker Audio Settings**: Fine-tune max volume (0-100%), max range (1-512 blocks), and audio dropoff (0-100%) per speaker.
 * **Speaker Controllers**: Link dedicated controllers by Speaker ID for buttons, announcements, lever playback, and analog volume. Each controller has one job and accepts input from any side.
 * **In-Game Guide**: An optional Patchouli book in the Simply Speakers creative tab documents setup, playback, automation, permissions, and integrations.
@@ -75,20 +75,20 @@ playback control. Owners still retain access management and can change the mode 
 Screens applies these same rules separately to viewing and content control; speaker hearing
 remains range-based and unrestricted by the control mode.
 
-Use **+ Add audio** in Library to upload an MP3/WAV file or add a **Direct audio URL**. The URL option appears only when remote streams are enabled by the server. Enter a public HTTP(S) MP3/WAV file URL (up to 256 characters) and an optional name, then select **Add to Library**. YouTube and Spotify page links are not supported.
+Use **+ Add audio** in Library to upload an MP3, WAV or AAC-LC M4A file or add a **Direct audio URL**. The URL option appears only when remote streams are enabled by the server. Enter a public HTTP(S) MP3/WAV file URL (up to 256 characters) and an optional name, then select **Add to Library**. YouTube and Spotify page links are not supported.
 
 Saved links belong to your server-side Library and use the same Play, Queue and playlist actions as uploaded files. Importing never starts playback. Each listener connects directly to the URL when played. Removing a link only removes your Library bookmark; saved playlists and running playback remain intact. Upload permission is independent of remote-stream policy.
 
 ## Adding Audio Files
 
 ### In-Game Upload
-Right-click a Speaker, click the upload button, and select an audio file. Use MP3 or WAV files within the server upload limit.
+Right-click a Speaker, click the upload button, and select an audio file. Use MP3, WAV or AAC-LC M4A files within the server upload limit. See [media settings and Create trains](docs/media-and-emitters.md).
 
 ### Manual Installation
 Audio files are stored in `simply_speakers_audios/` inside your world's save folder.
 
 1. Generate a UUID (e.g. from [uuidgenerator.net](https://www.uuidgenerator.net/)).
-2. Rename your `.mp3` or `.wav` file to `<your-uuid>.mp3` and place it in the `simply_speakers_audios/` folder.
+2. Keep the original extension and rename your file to `<your-uuid>.mp3`, `<your-uuid>.wav` or `<your-uuid>.m4a` and place it in the `simply_speakers_audios/` folder.
 3. Add an entry to `audio_manifest.json`:
 ```json
 {

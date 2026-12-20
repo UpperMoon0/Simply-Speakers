@@ -134,7 +134,7 @@ public class ClientAudioPlayer {
             for (var entry : activeUploads.entrySet()) {
                 UploadProcess process = entry.getValue();
                 if (System.nanoTime() - process.activity < 60_000_000_000L) continue;
-                if (releaseUpload(entry.getKey(), process))
+                if (activeUploads.remove(entry.getKey(), process))
                     com.nstut.packetweave.api.OutboundTransfers.shared().cancel(process.peer, entry.getKey());
             }
             for (DownloadProcess process : activeDownloads.values()) {
@@ -1122,7 +1122,7 @@ public class ClientAudioPlayer {
         deferredDownloads.clear();
         busyRetryCounts.clear();
         for (var upload : activeUploads.entrySet()) com.nstut.packetweave.api.OutboundTransfers.shared().cancel(upload.getValue().peer, upload.getKey());
-        activeUploads.forEach(ClientAudioPlayer::releaseUpload);
+        activeUploads.clear();
 
         List<StreamingAudioResource> resourcesToStop = new ArrayList<>(networkResources.values());
         membership.clear();
@@ -1297,20 +1297,6 @@ public class ClientAudioPlayer {
                 ? ClientPortableSpeakers.resolveFacing(pos) : ClientSpeakerSpatialResolver.resolveRenderFacing(mc.level, pos, ordinal);
     }
 
-    private static boolean releaseUpload(UUID id, UploadProcess upload) {
-        if (!activeUploads.remove(id, upload)) return false;
-        if (upload.temporary) com.nstut.simplyspeakers.audio.M4aImport.discard(upload.file);
-        return true;
-    }
-
-    public static UUID startConvertedUpload(File converted) {
-        UUID id = UUID.randomUUID();
-        UploadProcess upload = new UploadProcess(converted);
-        upload.temporary = true;
-        activeUploads.put(id, upload);
-        return id;
-    }
-
     public static UUID startUpload(File file) {
         UUID transactionId = UUID.randomUUID();
         SimplySpeakers.LOGGER.debug("Starting upload process for file: {} with transaction ID: {}", file.getName(), transactionId);
@@ -1322,7 +1308,7 @@ public class ClientAudioPlayer {
         UploadProcess process = activeUploads.get(transactionId);
         if (process == null) return;
         if (process.peer != Minecraft.getInstance().getConnection()) {
-            releaseUpload(transactionId, process);
+            activeUploads.remove(transactionId, process);
             com.nstut.packetweave.api.OutboundTransfers.shared().cancel(process.peer, transactionId);
             return;
         }
@@ -1332,7 +1318,7 @@ public class ClientAudioPlayer {
         } else {
             LiveUploadClientProbe.acknowledged(transactionId, false);
             com.nstut.packetweave.api.OutboundTransfers.shared().cancel(process.peer, transactionId);
-            releaseUpload(transactionId, process);
+            activeUploads.remove(transactionId, process);
             Screen currentScreen = Minecraft.getInstance().screen;
             if (currentScreen instanceof SpeakerScreen) {
                 ((SpeakerScreen) currentScreen).setStatusMessage(message);
@@ -1352,7 +1338,7 @@ public class ClientAudioPlayer {
         UploadProcess process = activeUploads.get(transactionId);
         if (process == null) return;
         if (process.peer != Minecraft.getInstance().getConnection()) {
-            releaseUpload(transactionId, process);
+            activeUploads.remove(transactionId, process);
             com.nstut.packetweave.api.OutboundTransfers.shared().cancel(process.peer, transactionId);
             return;
         }
@@ -1361,7 +1347,7 @@ public class ClientAudioPlayer {
         if (success) {
             NetworkManager.sendToServer(new RequestAudioListPacketC2S(blockPos));
         }
-        releaseUpload(transactionId, process);
+        activeUploads.remove(transactionId, process);
         Screen currentScreen = Minecraft.getInstance().screen;
         if (currentScreen instanceof SpeakerScreen) {
             ((SpeakerScreen) currentScreen).setStatusMessage(message);
@@ -1472,12 +1458,11 @@ public class ClientAudioPlayer {
         private final Object peer = Minecraft.getInstance().getConnection();
         private boolean started;
         private volatile long activity = System.nanoTime();
-        private boolean temporary;
         UploadProcess(File file) { this.file = file; }
         public synchronized void start(UUID transactionId, int chunkSize) {
             if (started) return;
             if (peer == null || chunkSize < com.nstut.packetweave.api.OutboundTransfers.CHUNK_BYTES) {
-                releaseUpload(transactionId, this);
+                activeUploads.remove(transactionId, this);
                 if (Minecraft.getInstance().screen instanceof SpeakerScreen screen)
                     screen.setStatusMessage(Component.literal("Server offered an unsupported audio chunk size. Please retry."));
                 return;
@@ -1491,12 +1476,12 @@ public class ClientAudioPlayer {
                         NetworkManager.sendToServer(new UploadAudioDataPacketC2S(transactionId, index, chunk));
                     }, error -> {
                         if (error != null) Minecraft.getInstance().execute(() -> {
-                            if (releaseUpload(transactionId, this) && Minecraft.getInstance().getConnection() == peer && Minecraft.getInstance().screen instanceof SpeakerScreen screen)
+                            if (activeUploads.remove(transactionId, this) && Minecraft.getInstance().getConnection() == peer && Minecraft.getInstance().screen instanceof SpeakerScreen screen)
                                 screen.setStatusMessage(Component.literal("Upload failed or timed out. Please retry."));
                         });
                     });
             if (!admitted) {
-                releaseUpload(transactionId, this);
+                activeUploads.remove(transactionId, this);
                 if (Minecraft.getInstance().screen instanceof SpeakerScreen screen)
                     screen.setStatusMessage(Component.literal("Other media transfers are busy. Please retry."));
             }
@@ -1509,7 +1494,7 @@ public class ClientAudioPlayer {
                 || audioId.matches("(?i)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])") || filename == null)
             throw new IOException("Invalid cached audio identity");
         String extension = com.google.common.io.Files.getFileExtension(filename);
-        if (!extension.equalsIgnoreCase("wav") && !extension.equalsIgnoreCase("mp3"))
+        if (!extension.equalsIgnoreCase("wav") && !extension.equalsIgnoreCase("mp3") && !extension.equalsIgnoreCase("m4a"))
             throw new IOException("Invalid cached audio format");
         return new File(CACHE_DIR, audioId + "." + extension);
     }

@@ -60,6 +60,7 @@ test {
     systemProperty 'simplyspeakers.testMainClasses', sourceSets.main.output.classesDirs.asPath
 }
 
+sourceSets.test.resources.srcDir('../common/src/test/resources')
 sourceSets.test.java.srcDir('../shared/integration-tests/src/test/java')
 sourceSets.main.java.srcDir('../shared/runtime-verification/src/main/java')
 

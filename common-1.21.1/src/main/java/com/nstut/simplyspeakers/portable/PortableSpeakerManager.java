@@ -92,7 +92,8 @@ public final class PortableSpeakerManager {
     /** Never resolve a client-selected token without checking current physical possession. */
     public static PortableSpeakerEndpoint resolve(ServerPlayer player, BlockPos token) {
         Entry entry = tokens.get(token);
-        if (MountedSpeakers.isMounted(token)) return eligible(player) ? MountedSpeakers.resolve(player, token) : null;
+        if (MountedSpeakers.isMounted(token))
+            return MountedSpeakers.resolve(player, token) instanceof PortableSpeakerEndpoint main ? main : null;
         return entry != null && stillCarries(entry, player) ? entry.endpoint : null;
     }
     public static UUID holderId(Level level, BlockPos token) {

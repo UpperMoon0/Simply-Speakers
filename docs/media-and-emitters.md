@@ -21,29 +21,37 @@ Check that the server and client both have the same mod build and PacketWeave. T
 
 ## Pack audio
 
-For a map with existing recording IDs, distribute `config/simplyspeakers-audio/<uuid>.mp3` or `<uuid>.wav` alongside the instance. Copy the UUID from the map's manifest. The server seeds missing files when it first loads the world. Existing files and manifest entries take precedence. New entries are ownerless so they can back preconfigured playback without being assigned to an arbitrary player's library. To allow manual selection, provision an owner in the world manifest as described in the README.
+For a map with existing recording IDs, distribute `config/simplyspeakers-audio/<uuid>.mp3`, `<uuid>.m4a` or `<uuid>.wav` alongside the instance. Copy the UUID from the map's manifest. The server seeds missing files when it first loads the world. Existing files and manifest entries take precedence. New entries are ownerless so they can back preconfigured playback without being assigned to an arbitrary player's library. To allow manual selection, provision an owner in the world manifest as described in the README.
 
 ## M4A files
 
-To opt in, install FFmpeg with libmp3lame on the client and pass the absolute path to its executable in the JVM argument `-Dsimplyspeakers.ffmpeg=/absolute/path/to/ffmpeg`. Select an M4A file through Add audio. The client converts the first audio track to a temporary 128 kbps stereo MP3. The limit applies to the converted file. Conversion is limited to one at a time and two minutes per file. This is lossy conversion. The original stays on disk. Remote streams still require direct MP3 or WAV links.
+Select an M4A file in **Add audio**. Simply Speakers uploads the original file and decodes AAC-LC directly during playback. The server upload limit applies to the original bytes. No external executable or JVM option is required.
+
+Use unencrypted, non-fragmented M4A files with one mono or stereo AAC-LC audio track. The reader supports a single media data box and a single optional trim edit, up to 500,000 AAC frames and 16 MiB of movie metadata. ALAC, protected files and direct M4A URLs are unsupported. Remote streams still require direct MP3 or WAV links.
+
+## Create trains on NeoForge 1.21.1
+
+Assemble a main speaker, proxy or redstone controller on a Create train. Right-click it while nearby to open the corresponding screen. The server checks the live carriage position, interaction rights and current network permissions. You can change a link while assembled. Reopen the controller screen to refresh its signal and status.
+
+Controllers sample adjacent power on the carriage and in the world at their current position. For a proxy on the same carriage, use its coordinates from before assembly. Those coordinates stay in the saved configuration. After disassembling at a different location, update the target to its new world coordinates. The mod does not simulate a ticking redstone circuit inside a contraption.
 
 ## Map emitters
 
 Create `config/simplyspeakers-emitters.csv` on the server. Use one row per speaker or proxy. Lines beginning with # are comments.
 
 ```csv
-# dimension,blockX,blockY,blockZ,soundX,soundY,soundZ,extraRange,volumeMultiplier,restartLoop
-minecraft:overworld,10,64,12,80,70,-3,16,1.5,true
+# dimension,blockX,blockY,blockZ,soundX,soundY,soundZ,restartLoop
+minecraft:overworld,10,64,12,80,70,-3,true
 minecraft:the_nether,2,64,0,,,,0,1,true
 ```
 
-The first row projects sound from the center of block (80, 70, -3). The physical block at (10, 64, 12) keeps the controls and permissions. Leave all three sound coordinates blank to use the normal position. A boost adds 0–512 blocks and multiplies volume by 1–4, capped at the server range and full volume. These are map settings. No new item is required.
+The first row projects sound from the center of block (80, 70, -3). The physical block at (10, 64, 12) keeps the controls and permissions. Leave all three sound coordinates blank to use the normal position.
 
 Enable restartLoop for a looping speaker to rewind when the next listener enters after the audience empties. Another current listener prevents a rewind. A new track or seek supersedes the pending restart.
 
 ## Compatibility checks before release
 
-- NeoForge 1.21.1 with Create 6.0.10. Assemble a playing main speaker on a train. Check movement, right-click interaction near and far, disassembly, unloading, portals and restart. Relink while stationary and disassembled. Mounted proxies and controllers still require separate integration.
+- NeoForge 1.21.1 with Create 6.0.10. Assemble a playing main speaker on a train. Check movement, right-click interaction near and far, disassembly, unloading, portals and restart. Relink the main and proxy while assembled, run a controller over a powered block, and verify its saved settings after reload and disassembly. Check for stale audio at the assembly point.
 - Minecraft 1.21.1 with Sound Physics Remastered. Use positional mono. Compare occlusion with a solid wall and an open passage. Check that stereo stays centered. Verify the installed version supports processing moving record sources.
 - Minecraft 1.20.1 with Valkyrien Skies 2. Compare position and direction on a rotating ship on the client and server. Check the ordinary world fallback without VS2.
 - Forge 1.12.2. Play an untagged VBR MP3 followed by another track on a main speaker and proxies. Let the first track end without changing volume. Confirm the next track starts at the expected time. Check the saved duration again after restarting.

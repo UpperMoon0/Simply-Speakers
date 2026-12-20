@@ -18,7 +18,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * On-demand incremental audio decoders for streaming MP3 and WAV files without
+ * On-demand incremental audio decoders for streaming MP3, AAC M4A and WAV files without
  * accumulating hundreds of megabytes of decoded PCM into RAM.
  */
 public final class IncrementalAudioDecoders {
@@ -27,13 +27,7 @@ public final class IncrementalAudioDecoders {
     }
 
     public static AudioInputStream createMonoPcmStream(File audioFile) throws UnsupportedAudioFileException, IOException {
-        String name = audioFile.getName().toLowerCase();
-        if (name.endsWith(".mp3")) {
-            return new IncrementalMp3AudioInputStream(audioFile);
-        } else {
-            AudioInputStream initialStream = AudioSystem.getAudioInputStream(audioFile);
-            return createIncrementalMonoWavStream(initialStream);
-        }
+        return openPcmStream(audioFile, false);
     }
 
     public static AudioInputStream openPcmStream(File audioFile) throws UnsupportedAudioFileException, IOException {
@@ -42,6 +36,8 @@ public final class IncrementalAudioDecoders {
 
     /** Stereo preserves two-channel input; mono and surround retain the positional downmix. */
     public static AudioInputStream openPcmStream(File audioFile, boolean stereo) throws UnsupportedAudioFileException, IOException {
+        if (audioFile.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".m4a"))
+            return M4aAudio.open(audioFile, stereo);
         if (audioFile.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".mp3")) {
             return new IncrementalMp3AudioInputStream(new BufferedInputStream(new FileInputStream(audioFile)), stereo);
         }
@@ -67,10 +63,6 @@ public final class IncrementalAudioDecoders {
         java.io.InputStream buffered = new BufferedInputStream(rawStream);
         AudioInputStream source = AudioSystem.getAudioInputStream(buffered);
         return createIncrementalWavStream(source, stereo);
-    }
-
-    private static AudioInputStream createIncrementalMonoWavStream(AudioInputStream sourceStream) throws UnsupportedAudioFileException, IOException {
-        return createIncrementalWavStream(sourceStream, false);
     }
 
     private static AudioInputStream createIncrementalWavStream(AudioInputStream sourceStream, boolean stereo) throws UnsupportedAudioFileException, IOException {

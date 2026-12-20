@@ -45,7 +45,6 @@ import com.nstut.simplyspeakers.network.UpdateAudioDropoffPacketC2S;
 import com.nstut.simplyspeakers.network.UpdateMaxRangePacketC2S;
 import com.nstut.simplyspeakers.network.UpdateMaxVolumePacketC2S;
 import net.minecraft.client.Minecraft;
-import com.nstut.simplyspeakers.audio.M4aImport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -869,7 +868,7 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
     private UIComponent buildAddAudioOptions(Runnable close) {
         var options=Ui.column(Ui.heading(libraryText("add_audio"))).gap(8);
         options.child(Ui.switcher(localImportVisible).when(true, () ->
-                SpeakerButtonWidget.button(libraryText(M4aImport.available() ? "upload_converted" : "upload_file"),
+                SpeakerButtonWidget.button(libraryText("upload_file"),
                         () -> { close.run(); openUpload(); }).primary()
                         .enabledWhen(() -> localImportVisible.get() && accessView.get().canControl()).key("library.upload_file"))
                 .when(false, () -> Ui.spacer().height(0)));
@@ -1024,30 +1023,10 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
     }
 
     private void openUpload() {
-        Services.CLIENT.openFileDialog(M4aImport.available() ? "mp3,wav,m4a" : "mp3,wav", file -> {
+        Services.CLIENT.openFileDialog("mp3,wav,m4a", file -> {
             if (file == null) return;
             String name = file.getName().toLowerCase(Locale.ROOT);
-            if (name.endsWith(".m4a") && M4aImport.available()) {
-                Minecraft client = Minecraft.getInstance();
-                Object connection = client.getConnection();
-                int limit = Config.maxUploadSize;
-                java.util.concurrent.CompletableFuture.supplyAsync(() -> {
-                    try { return M4aImport.convert(file, limit); }
-                    catch (java.io.IOException failure) { throw new java.util.concurrent.CompletionException(failure); }
-                }).whenComplete((converted, failure) -> client.execute(() -> {
-                    if (Minecraft.getInstance().screen != this || connection == null || client.getConnection() != connection) {
-                        if (converted != null) M4aImport.discard(converted);
-                    } else if (failure != null) {
-                        setStatusMessage(Component.translatable("gui.simplyspeakers.upload.conversion_failed"));
-                    } else {
-                        String title = file.getName().substring(0, file.getName().length() - 4) + ".mp3";
-                        UUID id = ClientAudioPlayer.startConvertedUpload(converted);
-                        sendToServer(new RequestUploadAudioPacketC2S(blockEntityPos, id, title, converted.length()));
-                    }
-                }));
-                return;
-            }
-            if (!name.endsWith(".mp3") && !name.endsWith(".wav")) {
+            if (!name.endsWith(".mp3") && !name.endsWith(".wav") && !name.endsWith(".m4a")) {
                 setStatusMessage(Component.translatable("gui.simplyspeakers.upload.invalid_type"));
                 Toast.show(uiRuntime().overlays(),
                         Toast.error(Component.translatable("gui.simplyspeakers.upload").getString(),

@@ -146,7 +146,44 @@ class UploadPublicationIntegrationTest {
 
     private static Upload start(AudioFileManager manager, UUID owner, byte[] bytes,
                                 java.util.function.BooleanSupplier authorized) throws Exception {
-        var session = manager.createUploadSession(UUID.randomUUID(), "test.wav", bytes.length, BlockPos.ZERO, owner);
+        return start(manager, owner, bytes, authorized, "test.wav");
+    }
+
+    @Test void nativeM4aSurvivesPublicationAndReloadWithoutConversion() throws Exception {
+        UUID owner = UUID.randomUUID();
+        byte[] bytes;
+        try (var input = getClass().getResourceAsStream("/audio/tone.m4a")) {
+            assertNotNull(input);
+            bytes = input.readAllBytes();
+        }
+        AudioFileManager manager = new AudioFileManager(world);
+        String id;
+        try {
+            assertTrue(manager.validateFile("track.M4A"));
+            Upload upload = start(manager, owner, bytes, () -> true, "track.M4A");
+            awaitFinished(upload.receiver);
+            assertEquals(1, upload.successes.get());
+            id = upload.session.audioId;
+            Upload invalid = start(manager, UUID.randomUUID(), wav(), () -> true, "disguised.m4a");
+            awaitFinished(invalid.receiver);
+            assertEquals(1, invalid.failures.get());
+            assertFalse(Files.exists(invalid.session.tempFilePath));
+        } finally { manager.shutdown(); }
+        AudioFileManager reloaded = new AudioFileManager(world);
+        try {
+            assertEquals(1, reloaded.getManifest().size());
+            var stored = reloaded.getAudioFilePath(id);
+            assertArrayEquals(bytes, Files.readAllBytes(stored));
+            assertEquals(.5, reloaded.getManifest().get(id).getDurationSeconds(), .001);
+            try (var stream = IncrementalAudioDecoders.openPcmStream(stored.toFile())) {
+                assertEquals(22050, stream.getFrameLength());
+            }
+        } finally { reloaded.shutdown(); }
+    }
+
+    private static Upload start(AudioFileManager manager, UUID owner, byte[] bytes,
+                                java.util.function.BooleanSupplier authorized, String filename) throws Exception {
+        var session = manager.createUploadSession(UUID.randomUUID(), filename, bytes.length, BlockPos.ZERO, owner);
         assertNotNull(session);
         var field = AudioFileManager.class.getDeclaredField("uploadReceiver");
         field.setAccessible(true);

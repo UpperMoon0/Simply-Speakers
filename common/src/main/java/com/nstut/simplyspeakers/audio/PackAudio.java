@@ -25,7 +25,7 @@ public final class PackAudio {
         try (var entries = Files.newDirectoryStream(pack)) {
             for (Path source : entries) {
                 String name = source.getFileName().toString().toLowerCase(Locale.ROOT);
-                if (!name.matches("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}[.](wav|mp3)")) continue;
+                if (!name.matches("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}[.](wav|mp3|m4a)")) continue;
                 String id = UUID.fromString(name.substring(0, 36)).toString();
                 if (known.test(id) || !Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) continue;
                 Path target = library.resolve(name);

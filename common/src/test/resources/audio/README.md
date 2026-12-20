@@ -1,1 +1,3 @@
 `asymmetric.mp3` is a generated 0.2-second stereo test signal, not a recording. Left: 440 Hz at amplitude 0.25. Right: 880 Hz at amplitude 0.125. Generated using FFmpeg/libmp3lame at 22050 Hz with quality 4. It tests the real JLayer stereo decoder against its default mono downmix.
+
+The AAC-LC M4A fixtures are generated test tones. `tone.m4a` is 0.5 seconds of mono at 44100 Hz with the movie metadata after the audio. `stereo.m4a` has a 680 Hz left channel and a silent right channel at 48000 Hz for 0.4 seconds, with the metadata first. Both include encoder delay. Tests read the files directly without an external player.

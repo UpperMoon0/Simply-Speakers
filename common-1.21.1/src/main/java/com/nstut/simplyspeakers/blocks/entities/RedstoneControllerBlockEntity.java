@@ -1,5 +1,6 @@
 package com.nstut.simplyspeakers.blocks.entities;
 
+import com.nstut.simplyspeakers.portable.MountedSpeakers;
 import com.nstut.simplyspeakers.*;
 import com.nstut.simplyspeakers.control.ControllerAction;
 import com.nstut.simplyspeakers.network.SpeakerPacketSecurity;
@@ -54,8 +55,9 @@ public class RedstoneControllerBlockEntity extends BlockEntity {
     public void claim(UUID player) { if (owner == null) { owner = player; setChanged(); } }
     public boolean canConfigure(ServerPlayer player) {
         return player != null && !player.isRemoved() && level == player.level()
-            && player.distanceToSqr(worldPosition.getX()+0.5, worldPosition.getY()+0.5, worldPosition.getZ()+0.5) <= 64
-            && level.hasChunkAt(worldPosition) && level.mayInteract(player, worldPosition)
+            && (MountedSpeakers.isMounted(worldPosition) ? MountedSpeakers.resolve(player, worldPosition) == this
+                : player.distanceToSqr(worldPosition.getX()+0.5, worldPosition.getY()+0.5, worldPosition.getZ()+0.5) <= 64
+            && level.hasChunkAt(worldPosition) && level.mayInteract(player, worldPosition))
             && (owner == null || owner.equals(player.getUUID()) || player.hasPermissions(2));
     }
     public boolean configure(ServerPlayer player, String id, boolean proxy, BlockPos target,
@@ -67,7 +69,8 @@ public class RedstoneControllerBlockEntity extends BlockEntity {
         if (!trimmed.isEmpty() && (state == null || !SpeakerPermissions.canControl(state, player.getUUID(), player.hasPermissions(2))))
             return reject(player, "denied");
         if (proxy && !trimmed.isEmpty()) {
-            if (!level.hasChunkAt(target) || !(level.getBlockEntity(target) instanceof ProxySpeakerBlockEntity speaker)
+            if (MountedSpeakers.isMounted(target)
+                || !(MountedSpeakers.lookup(level, MountedSpeakers.target(worldPosition, target)) instanceof ProxySpeakerBlockEntity speaker)
                 || !trimmed.equals(speaker.getSpeakerId())) return reject(player, "missing_proxy");
         }
         String approvedId = "", approvedName = "";
@@ -87,7 +90,7 @@ public class RedstoneControllerBlockEntity extends BlockEntity {
         audioId = approvedId; audioName = approvedName;
         restartAnnouncement = restart;
         volumeCeiling = Float.isFinite(ceiling) ? Math.max(0, Math.min(1, ceiling)) : 1;
-        lastSignal = ControllerAction.clamp(level.getBestNeighborSignal(worldPosition));
+        if (!MountedSpeakers.isMounted(worldPosition)) lastSignal = ControllerAction.clamp(level.getBestNeighborSignal(worldPosition));
         initialized = true; awaitingFirstObservation = false;
         status = networkId.isEmpty() ? "unlinked" : "ready";
         ControllerCoordinator.register(this);
@@ -98,7 +101,13 @@ public class RedstoneControllerBlockEntity extends BlockEntity {
         player.displayClientMessage(Component.translatable("gui.simplyspeakers.controller.status." + reason), false);
         return false;
     }
+    BlockPos resolvedTarget() { return MountedSpeakers.target(worldPosition, proxyPos); }
+
     private void sync() {
+        if (MountedSpeakers.isMounted(worldPosition)) {
+            MountedSpeakers.save(this);
+            return;
+        }
         setChanged();
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
     }
@@ -124,7 +133,7 @@ public class RedstoneControllerBlockEntity extends BlockEntity {
         SpeakerState state=ServerSpeakerRegistry.getSpeakerState(level,"net_"+networkId);
         if(state==null) { setStatus("missing_target"); return false; }
         if(actor==null || !SpeakerPermissions.canControl(state,actor,false)) { setStatus("denied"); return false; }
-        if(proxyTarget && (!level.hasChunkAt(proxyPos) || !(level.getBlockEntity(proxyPos) instanceof ProxySpeakerBlockEntity proxy)
+        if(proxyTarget && (!(MountedSpeakers.lookup(level, resolvedTarget()) instanceof ProxySpeakerBlockEntity proxy)
             || !networkId.equals(proxy.getSpeakerId()))) { setStatus("missing_proxy"); return false; }
         return true;
     }
@@ -138,8 +147,7 @@ public class RedstoneControllerBlockEntity extends BlockEntity {
         // Re-check current permissions on every signal; revocation invalidates old links.
         if (actor == null || !SpeakerPermissions.canControl(state, actor, false)) { setStatus("denied"); return false; }
         if (proxyTarget) {
-            if (!action.supportsProxy() || !level.hasChunkAt(proxyPos)
-                || !(level.getBlockEntity(proxyPos) instanceof ProxySpeakerBlockEntity proxy)
+            if (!action.supportsProxy() || !(MountedSpeakers.lookup(level, resolvedTarget()) instanceof ProxySpeakerBlockEntity proxy)
                 || !networkId.equals(proxy.getSpeakerId())) { setStatus("missing_proxy"); return false; }
             if (action == ControllerAction.ENABLED) proxy.setControllerPlaying(signal > 0);
             else proxy.setControllerVolume(requestedVolume != null ? requestedVolume : ControllerAction.volume(signal, volumeCeiling));

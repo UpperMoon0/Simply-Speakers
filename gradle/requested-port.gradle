@@ -80,3 +80,5 @@ test {
 }
 
 sourceSets.test.resources.srcDir '../common/src/test/resources'
+
+apply from: file('../gradle/aac.gradle')

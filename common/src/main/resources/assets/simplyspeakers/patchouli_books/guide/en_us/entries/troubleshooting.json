@@ -12,7 +12,7 @@
     {
       "type": "patchouli:text",
       "title": "Files and streams",
-      "text": "Use real MP3/WAV data within the upload limit.$(br2)Streams need a direct public URL and server permission.$(br2)Check matching mod versions and required dependencies if playback fails."
+      "text": "Use real MP3/WAV/M4A data within the upload limit.$(br2)Streams need a direct public URL and server permission.$(br2)Check matching mod versions and required dependencies if playback fails."
     }
   ]
 }

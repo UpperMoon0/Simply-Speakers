@@ -47,3 +47,5 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 apply from: file('../gradle/packetweave.gradle')
+
+apply from: file('../gradle/aac.gradle')

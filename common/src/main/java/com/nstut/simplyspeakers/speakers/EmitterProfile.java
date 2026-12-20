@@ -1,6 +1,5 @@
 package com.nstut.simplyspeakers.speakers;
 
-import com.nstut.simplyspeakers.SpeakerSettings;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,8 +8,8 @@ import java.util.Map;
 import org.slf4j.LoggerFactory;
 
 /** Operator-provisioned emitter overrides. Network identity remains at the physical block. */
-public record EmitterProfile(SpeakerLocation origin, int extraRange, float volumeMultiplier, boolean restartLoop) {
-    private static final EmitterProfile DEFAULT = new EmitterProfile(null, 0, 1, false);
+public record EmitterProfile(SpeakerLocation origin, boolean restartLoop) {
+    private static final EmitterProfile DEFAULT = new EmitterProfile(null, false);
     private static final Map<SpeakerLocation, EmitterProfile> PROFILES =
             load(java.nio.file.Paths.get("config", "simplyspeakers-emitters.csv"));
 
@@ -30,16 +29,13 @@ public record EmitterProfile(SpeakerLocation origin, int extraRange, float volum
                 try {
                     String[] values = line.split(",", -1);
                     for (int i = 0; i < values.length; i++) values[i] = values[i].trim();
-                    if (values.length != 10 || values[0].isEmpty()) throw new IllegalArgumentException();
+                    if (values.length != 8 || values[0].isEmpty()) throw new IllegalArgumentException();
                     SpeakerLocation source = location(values, 1);
                     SpeakerLocation target = values[4].isEmpty() && values[5].isEmpty() && values[6].isEmpty()
                             ? null : location(values, 4);
-                    int extra = Integer.parseInt(values[7]);
-                    float gain = Float.parseFloat(values[8]);
-                    if (extra < 0 || extra > 512 || !(gain >= 1 && gain <= 4)
-                            || !(values[9].equals("true") || values[9].equals("false")))
+                    if (!values[7].equals("true") && !values[7].equals("false"))
                         throw new IllegalArgumentException();
-                    profiles.put(source, new EmitterProfile(target, extra, gain, Boolean.parseBoolean(values[9])));
+                    profiles.put(source, new EmitterProfile(target, Boolean.parseBoolean(values[7])));
                 } catch (IllegalArgumentException error) {
                     LoggerFactory.getLogger("simplyspeakers").warn("Ignoring invalid emitter profile at line {}", number);
                 }
@@ -59,7 +55,4 @@ public record EmitterProfile(SpeakerLocation origin, int extraRange, float volum
             throw new IllegalArgumentException();
         return new SpeakerLocation(row[0], x, y, z);
     }
-
-    public int range(int base) { return SpeakerSettings.effectiveRange(SpeakerSettings.effectiveRange(base) + extraRange); }
-    public float volume(float base) { return Math.min(1f, base * volumeMultiplier); }
 }

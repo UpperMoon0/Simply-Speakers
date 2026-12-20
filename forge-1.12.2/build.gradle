@@ -190,3 +190,5 @@ tasks.withType(JavaExec).all {
 tasks.withType(JavaExec).configureEach {
     if(name == 'runLegacyRuntimeServer') standardInput = System.in
 }
+
+apply from: file('../gradle/aac.gradle')

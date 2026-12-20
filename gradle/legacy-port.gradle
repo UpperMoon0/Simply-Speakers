@@ -87,3 +87,5 @@ test {
         if(agent!=null)jvmArgs "-javaagent:${agent.absolutePath}"
     }
 }
+
+apply from: file('../gradle/aac.gradle')

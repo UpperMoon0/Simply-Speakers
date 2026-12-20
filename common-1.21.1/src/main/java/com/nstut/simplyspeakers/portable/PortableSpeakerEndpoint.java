@@ -58,7 +58,6 @@ public final class PortableSpeakerEndpoint extends SpeakerBlockEntity {
     }
 
     @Override public void setSpeakerId(String speakerId) {
-        if (MountedSpeakers.isMounted(getBlockPos())) return;
         String next = speakerId == null ? "" : speakerId.trim();
         if (next.length() > MAX_SPEAKER_ID_LENGTH || next.equals(portableSpeakerId)) return;
         if (level == null || level.isClientSide()) { portableSpeakerId = next; return; }
@@ -68,7 +67,10 @@ public final class PortableSpeakerEndpoint extends SpeakerBlockEntity {
         detachEmitterForPowerOff();
         portableSpeakerId = next;
         ServerSpeakerRegistry.updateSpeakerKey(level, getBlockPos(), oldKey, getStateKey());
-        PortableSpeakerManager.linkChanged(this);
+        if (MountedSpeakers.isMounted(getBlockPos())) {
+            MountedSpeakers.save(this);
+            ServerSpeakerRegistry.markDirty();
+        } else PortableSpeakerManager.linkChanged(this);
         updateEmitterSnapshot();
     }
 

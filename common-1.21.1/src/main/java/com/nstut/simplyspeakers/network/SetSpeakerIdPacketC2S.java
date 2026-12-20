@@ -1,5 +1,6 @@
 package com.nstut.simplyspeakers.network;
 
+import com.nstut.simplyspeakers.portable.MountedSpeakers;
 import com.nstut.simplyspeakers.SimplySpeakers;
 import com.nstut.simplyspeakers.blocks.entities.SpeakerBlockEntity;
 import com.nstut.simplyspeakers.blocks.entities.ProxySpeakerBlockEntity;
@@ -48,6 +49,7 @@ public class SetSpeakerIdPacketC2S implements CustomPacketPayload {
             // Handle both speaker block entity types
             if (SpeakerPacketSecurity.resolveTarget(player, packet.blockPos) instanceof SpeakerBlockEntity speaker) {
                 speaker.setSpeakerId(packet.speakerId);
+                if (MountedSpeakers.isMounted(packet.blockPos)) MountedSpeakers.open(player, packet.blockPos);
             } else if (SpeakerPacketSecurity.resolveTarget(player, packet.blockPos) instanceof ProxySpeakerBlockEntity proxySpeaker) {
                 proxySpeaker.setSpeakerId(packet.speakerId);
             }

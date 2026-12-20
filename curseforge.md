@@ -1,6 +1,6 @@
 # Simply Speakers
 
-Simply Speakers adds configurable speaker blocks that play your own MP3 and WAV audio in Minecraft. Upload files in game, build synchronized speaker networks across large areas, and control playback with redstone.
+Simply Speakers adds configurable speaker blocks that play your own MP3, AAC-LC M4A and WAV audio in Minecraft. Upload files in game, build synchronized speaker networks across large areas, and control playback with redstone.
 
 ![Simply Speakers speaker block](https://media.forgecdn.net/attachments/1856/970/thumbnail-png.png)
 
@@ -12,7 +12,7 @@ Simply Speakers adds configurable speaker blocks that play your own MP3 and WAV 
 - **Ownership and access:** Restrict playback control to trusted players, owners or operators. Hearing remains range-based.
 - **Directional audio and listening preferences:** Adjust the sound cone, personal stereo playback, entry/exit fades and local cache budget. See the [listener settings guide](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/listener_audio.md).
 - **Proxy speakers:** Link multiple locations with the same Speaker ID and keep playback synchronized.
-- **MP3 and WAV support:** Upload local audio files directly through the speaker interface or install them manually in the world save.
+- **MP3, AAC-LC M4A and WAV support:** Upload local audio files directly through the speaker interface or install them manually in the world save.
 - **Per-speaker controls:** Configure volume, audible range, distance dropoff, and looping.
 - **Redstone controllers:** Link a dedicated Speaker Controller by Speaker ID, then choose one job such as pulse playback, lever playback, announcement, or analog volume. Speakers and proxies ignore direct redstone input.
 - **Zone preview:** Inspect world-space range and attenuation guides alongside the HUD. Shader and moving-body support depends on the target and shader pack; see the [validation record](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/zone-preview-validation.md).
@@ -49,7 +49,7 @@ Sable Companion is already bundled with Simply Speakers, and Sable's official ja
 Audio files are stored in `simply_speakers_audios` inside the world's save directory. To add one manually:
 
 1. Generate a UUID, such as with [uuidgenerator.net](https://www.uuidgenerator.net/).
-2. Rename the file to `<your-uuid>.mp3` or `<your-uuid>.wav` and place it in `simply_speakers_audios`.
+2. Rename the file to `<your-uuid>.mp3`, `<your-uuid>.m4a` or `<your-uuid>.wav` and place it in `simply_speakers_audios`.
 3. Add an entry to `audio_manifest.json`:
 
 ```json
@@ -105,4 +105,4 @@ generations may be incompatible. Existing libraries and completed audio
 caches remain usable unless the release notes state otherwise.
 
 
-Servers can restrict file uploads and new audio URLs independently. Library contents belong to each player. Optional local M4A import uses a client-configured FFmpeg executable to convert to MP3. See the [configuration guide](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/media-and-emitters.md).
+Servers can restrict file uploads and new audio URLs independently. Library contents belong to each player. The built-in AAC-LC decoder plays supported M4A uploads without conversion. See the [configuration guide](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/media-and-emitters.md).

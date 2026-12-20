@@ -386,8 +386,8 @@ public final class ServerPlaybackManager {
             scanEmitter(server, level, emitter); // Reconcile actual range exits/entries only.
             if (!state.isPlaying() || state.isPaused() || !emitter.active()) continue;
             PlayAudioPacketS2C packet = buildPlayPacket(emitter, state, level,
-                    EmitterProfile.at(emitter.location()).range(emitter.proxy() ? emitter.maxRange() : state.getMaxRange()),
-                    EmitterProfile.at(emitter.location()).volume(emitter.proxy() ? emitter.maxVolume() : state.getMaxVolume()),
+                    SpeakerSettings.effectiveRange(emitter.proxy() ? emitter.maxRange() : state.getMaxRange()),
+                    emitter.proxy() ? emitter.maxVolume() : state.getMaxVolume(),
                     emitter.proxy() ? emitter.dropoff() : state.getAudioDropoff());
             for (UUID id : subscriptions.getSubscribers(emitter.location())) {
                 ServerPlayer player = server.getPlayerList().getPlayer(id);
@@ -458,8 +458,7 @@ public final class ServerPlaybackManager {
         float dropoff = emitter.proxy() ? emitter.dropoff() : state.getAudioDropoff();
 
         EmitterProfile profile = EmitterProfile.at(emitter.location());
-        double effectiveRange = profile.range(maxRange);
-        maxVolume = profile.volume(maxVolume);
+        double effectiveRange = SpeakerSettings.effectiveRange(maxRange);
         Vec3 emitterPos = ServerPlaybackEnvironment.emitterPosition(level, new BlockPos(emitter.location().getX(), emitter.location().getY(), emitter.location().getZ()));
         SpeakerLocation origin = profile.origin();
         if (origin != null) emitterPos = new Vec3(origin.getX() + .5, origin.getY() + .5, origin.getZ() + .5);

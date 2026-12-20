@@ -7,7 +7,7 @@
     {
       "type": "patchouli:text",
       "title": "World storage",
-      "text": "Files live in the world’s simply_speakers_audios folder as UUID.mp3 or UUID.wav.$(br2)Back up the folder and stop the server before editing its manifest."
+      "text": "Files live in the world’s simply_speakers_audios folder as UUID.mp3, UUID.m4a or UUID.wav.$(br2)Back up the folder and stop the server before editing its manifest."
     },
     {
       "type": "patchouli:text",

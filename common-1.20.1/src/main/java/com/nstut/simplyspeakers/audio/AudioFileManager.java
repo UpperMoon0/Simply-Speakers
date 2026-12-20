@@ -199,11 +199,12 @@ public class AudioFileManager {
     public boolean validateFile(String filename) {
         if (filename == null) return false;
         String extension = FilenameUtils.getExtension(filename).toLowerCase();
-        return extension.equals("mp3") || extension.equals("wav");
+        return extension.equals("mp3") || extension.equals("m4a") || extension.equals("wav");
     }
 
     public static boolean validateAudioContent(Path filePath, String originalFilename) {
         String extension = FilenameUtils.getExtension(originalFilename).toLowerCase();
+        if (extension.equals("m4a")) return M4aAudio.duration(filePath.toFile()) > 0;
         if (extension.equals("mp3")) {
             try (InputStream in = Files.newInputStream(filePath)) {
                 Bitstream bitstream = new Bitstream(in);
@@ -312,7 +313,7 @@ public class AudioFileManager {
         }
 
         if (!validateFile(fileName)) {
-            PacketRegistries.CHANNEL.sendToPlayer(player, new RespondUploadAudioPacketS2C(transactionId, false, 0, Component.literal("Invalid file type. Only MP3 and WAV files are supported.")));
+            PacketRegistries.CHANNEL.sendToPlayer(player, new RespondUploadAudioPacketS2C(transactionId, false, 0, Component.literal("Invalid file type. Only MP3, AAC M4A and WAV files are supported.")));
             return;
         }
 

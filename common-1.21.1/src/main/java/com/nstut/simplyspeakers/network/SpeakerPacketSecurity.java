@@ -1,5 +1,6 @@
 package com.nstut.simplyspeakers.network;
 
+import com.nstut.simplyspeakers.portable.MountedSpeakers;
 import com.nstut.simplyspeakers.Config;
 import com.nstut.simplyspeakers.SimplySpeakers;
 import com.nstut.simplyspeakers.SpeakerLink;
@@ -27,6 +28,7 @@ public final class SpeakerPacketSecurity {
     /** Resolve a physical block or an inventory-authorized portable session token. */
     public static BlockEntity resolveTarget(ServerPlayer player, BlockPos pos) {
         if (player == null || pos == null || player.isRemoved() || player.level() == null) return null;
+        if (MountedSpeakers.isMounted(pos)) return MountedSpeakers.resolve(player, pos);
         if (com.nstut.simplyspeakers.portable.PortableSpeakerManager.isPortablePosition(pos))
             return com.nstut.simplyspeakers.portable.PortableSpeakerManager.resolve(player, pos);
         return player.level().hasChunkAt(pos) ? player.level().getBlockEntity(pos) : null;
@@ -46,7 +48,8 @@ public final class SpeakerPacketSecurity {
         }
 
         if (com.nstut.simplyspeakers.portable.PortableSpeakerManager.isPortablePosition(pos)) {
-            return com.nstut.simplyspeakers.portable.PortableSpeakerManager.resolve(player, pos) != null;
+            var target = resolveTarget(player, pos);
+            return target instanceof SpeakerBlockEntity || target instanceof ProxySpeakerBlockEntity;
         }
 
         // Distance validation
@@ -125,7 +128,6 @@ public final class SpeakerPacketSecurity {
      * unlinked block or creating a brand-new network remains allowed.
      */
     public static boolean canRelinkSpeaker(ServerPlayer player, BlockPos pos, String newSpeakerId) {
-        if (com.nstut.simplyspeakers.portable.MountedSpeakers.isMounted(pos)) return false;
         if (!canModify(player, pos)) {
             return false;
         }

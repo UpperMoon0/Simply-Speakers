@@ -238,12 +238,12 @@ class ServerPlaybackIntegrationTest {
         assertFalse(plays.get(plays.size()-1).isLooping(),"Request must not be starved by decoder loop");
     }
 
-    @Test void configuredOriginAndBoostReachListenersAndOnlyRewindAnEmptyLoop() {
+    @Test void configuredOriginReachesListenersAndOnlyRewindAnEmptyLoop() {
         var origin = new SpeakerLocation(location.dimension(), 60, 64, 0);
-        var profile = new EmitterProfile(origin, 12, 1.5f, true);
+        var profile = new EmitterProfile(origin, true);
         try (var profiles = mockStatic(EmitterProfile.class, CALLS_REAL_METHODS)) {
             profiles.when(() -> EmitterProfile.at(location)).thenReturn(profile);
-            var first = player(85);
+            var first = player(73);
             var second = player(61);
             state().setMaxVolume(.5f);
             state().setLooping(true);
@@ -252,8 +252,8 @@ class ServerPlaybackIntegrationTest {
             assertEquals(2, packets(PlayAudioPacketS2C.class));
             var packet = (PlayAudioPacketS2C) packets.stream().filter(PlayAudioPacketS2C.class::isInstance)
                     .findFirst().orElseThrow();
-            assertEquals(28, packet.getMaxRange());
-            assertEquals(.75f, packet.getMaxVolume());
+            assertEquals(16, packet.getMaxRange());
+            assertEquals(.5f, packet.getMaxVolume());
             assertEquals(60, packet.getOrigin().getX());
             tick = 60;
             move(first, 120); scan();

@@ -71,6 +71,7 @@ sourceSets.main.java.srcDir('../shared/runtime-verification/src/main/java')
 sourceSets.main.java.exclude('**/CcLuaServerProbe.java')
 sourceSets.main.java.srcDir('../shared/minecraft-1.21plus/src/main/java')
 sourceSets.main.java.srcDir('../shared/loader-neoforge/src/main/java')
+sourceSets.test.resources.srcDir('../common/src/test/resources')
 sourceSets.test.java.srcDir('../shared/integration-tests/src/test/java')
 // The 26.x packet and registry tests run on both native generations.
 sourceSets.test.java.srcDir('../common-26.2/src/test/java')
@@ -321,3 +322,5 @@ idea {
 
 apply from: file('../gradle/packetweave.gradle')
 dependencies { localRuntime files(packetweaveNative(project.name)) }
+
+apply from: file('../gradle/aac.gradle')

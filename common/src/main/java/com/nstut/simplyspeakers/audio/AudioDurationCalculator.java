@@ -23,7 +23,7 @@ public final class AudioDurationCalculator {
     }
 
     /**
-     * Calculates duration in seconds for an MP3 or WAV file.
+     * Calculates duration in seconds for an MP3, AAC M4A or WAV file.
      * Returns 0.0f if duration cannot be determined.
      */
     public static float calculateDurationSeconds(File file) {
@@ -32,6 +32,7 @@ public final class AudioDurationCalculator {
         }
 
         String name = file.getName().toLowerCase();
+        if (name.endsWith(".m4a")) return M4aAudio.duration(file);
         if (name.endsWith(".wav")) {
             return calculateWavDuration(file);
         } else if (name.endsWith(".mp3")) {
