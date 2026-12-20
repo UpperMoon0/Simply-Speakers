@@ -30,7 +30,7 @@ TYPES={
 'dev.architectury.networking.NetworkManager':P+'LegacyNetwork','dev.architectury.networking.NetworkChannel':P+'LegacyChannel',
 'dev.architectury.platform.Platform':P+'LegacyPlatform','com.mojang.logging.LogUtils':P+'LogUtils',
 }
-OVERRIDES={'SimplySpeakers.java','ClientEvents.java','SpeakerBlock.java','ProxySpeakerBlock.java','RedstoneControllerBlock.java','BlockRegistries.java','BlockEntityRegistries.java','ItemRegistries.java','Services.java','SoundEngineMixin.java'}
+OVERRIDES={'MountedBlockData.java','SimplySpeakers.java','ClientEvents.java','SpeakerBlock.java','ProxySpeakerBlock.java','RedstoneControllerBlock.java','BlockRegistries.java','BlockEntityRegistries.java','ItemRegistries.java','Services.java','SoundEngineMixin.java'}
 
 def types(text):
     aliases={}
@@ -59,6 +59,14 @@ def split_arguments(text):
     parts.append(text[start:]);return parts
 
 def convert(text,name):
+    if name=='OpenPortableSpeakerPacketS2C.java':
+        # This port has only the original handheld packet, without a carriage NBT extension.
+        start=text.index('        kind = buffer.isReadable()')
+        end=text.index('    }',start)
+        text=text[:start]+'        kind = MAIN;\n        data = null;\n'+text[end:]
+        start=text.index('        if (packet.kind != MAIN) {')
+        end=end_pair(text,text.index('{',start),'{','}')
+        text=text[:start]+'        if (packet.kind != MAIN) throw new IllegalArgumentException("Expected handheld speaker");'+text[end+1:]
     text=java8(text)
     text=text.replace('Component.literal(',P+'LegacyText.literal(').replace('Component.translatable(',P+'LegacyText.translatable(').replace('Component.empty()',P+'LegacyText.literal("")')
     text=text.replace('net.minecraft.network.chat.'+P,P)
@@ -238,7 +246,7 @@ def generate(output):
             target=output/path.relative_to(source);target.parent.mkdir(parents=True,exist_ok=True)
             value=path.read_text(encoding='utf-8')
             if folder=='common/src/main/java':value=java8(value)
-            elif not folder.startswith(('forge-1.12.2','common-legacy')):value=convert(value,path.name)
+            elif path.name=='MountedSpeakers.java' or not folder.startswith(('forge-1.12.2','common-legacy')):value=convert(value,path.name)
             if folder=='shared/runtime-verification/src/main/java':
                 value=value.replace('LivePlaybackServerProbe.enabled()', 'Boolean.getBoolean("simplyspeakers.livePlaybackTest")').replace('import com.nstut.simplyspeakers.testing.LivePlaybackServerProbe;', '')
                 value=value.replace('.blockPosition()', '.getPosition()').replace('.offset(2, 1, 0)', '.add(2, 1, 0)')
