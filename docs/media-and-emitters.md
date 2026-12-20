@@ -1,6 +1,6 @@
 # Media and emitter configuration
 
-These draft features require matching Simply Speakers builds on both sides. The Library response adds permission flags and the play packet can include a world origin. Restart the game or dedicated server after editing the files below.
+These features require matching Simply Speakers builds on both sides. The Library response adds permission flags and the play packet can include a world origin. Restart the game or dedicated server after editing the files below.
 
 ## Restrict imports
 
@@ -21,7 +21,12 @@ Check that the server and client both have the same mod build and PacketWeave. T
 
 ## Pack audio
 
-For a map with existing recording IDs, distribute `config/simplyspeakers-audio/<uuid>.mp3`, `<uuid>.m4a` or `<uuid>.wav` alongside the instance. Copy the UUID from the map's manifest. The server seeds missing files when it first loads the world. Existing files and manifest entries take precedence. New entries are ownerless so they can back preconfigured playback without being assigned to an arbitrary player's library. To allow manual selection, provision an owner in the world manifest as described in the README.
+Use one of these layouts for a preconfigured map.
+
+- To retain ownership and Library entries, ship the world's `simply_speakers_audios` directory with its manifest and matching media together.
+- To seed ownerless tracks, put `<uuid>.mp3`, `<uuid>.m4a` or `<uuid>.wav` in `config/simplyspeakers-audio/` on the server or in the single-player pack. Match each UUID to the map's saved speaker or playlist. In the distribution copy, omit both the corresponding world media file and its manifest entry. Keep the original world intact.
+
+Seeding skips IDs already in the manifest, even if the media file is missing. It also skips files already in the world library. An ownerless track can play from an existing selection but does not appear in a player's personal Library. See the [manual import instructions](../README.md) for assigning ownership.
 
 ## M4A files
 
@@ -44,12 +49,16 @@ Create `config/simplyspeakers-emitters.csv` on the server. Use one row per speak
 ```csv
 # dimension,blockX,blockY,blockZ,soundX,soundY,soundZ,restartLoop
 minecraft:overworld,10,64,12,80,70,-3,true
-minecraft:the_nether,2,64,0,,,,0,1,true
+minecraft:the_nether,2,64,0,,,,true
 ```
 
 The first row projects sound from the center of block (80, 70, -3). The physical block at (10, 64, 12) keeps the controls and permissions. Leave all three sound coordinates blank to use the normal position.
 
 Enable restartLoop for a looping speaker to rewind when the next listener enters after the audience empties. Another current listener prevents a rewind. A new track or seek supersedes the pending restart.
+
+## Client acoustics
+
+Pack makers can [configure Sound Physics Remastered](listener_audio.md#modpack-configuration) independently of the server media policies. Check the [loader matrix](../changelog/0.11.0.md#sound-physics-remastered) before bundling the optional mod.
 
 ## Compatibility checks before release
 

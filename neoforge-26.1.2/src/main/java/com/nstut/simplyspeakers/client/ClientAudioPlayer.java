@@ -54,8 +54,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class ClientAudioPlayer {
     static final SoundPhysicsBridge PHYSICS = SoundPhysicsBridge.discover(
             net.minecraft.sounds.SoundSource.BLOCKS,
-            net.minecraft.resources.Identifier.fromNamespaceAndPath("simplyspeakers", "speaker"));
-
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("simplyspeakers", "speaker"),
+            new File(Minecraft.getInstance().gameDirectory, "config").toPath(), SoundPhysicsEffects.INSTANCE);
 
     private static final PlaybackMembership<BlockPos> membership = new PlaybackMembership<>();
     private static final AudioContextGate audioContext = new AudioContextGate();
@@ -235,6 +235,7 @@ public class ClientAudioPlayer {
             this.networkKey = networkKey;
             this.intent = playbackIntents.get(networkKey);
             this.sourceID = sourceID;
+            this.acoustics = PHYSICS.new Emitter(sourceID, this::al);
             this.bufferIDs = bufferIDs;
             this.streamingThread = streamingThread;
             this.isLooping.set(initialLooping);
@@ -270,12 +271,11 @@ public class ClientAudioPlayer {
         void queueBuffer(int buffer) { al(() -> AL10.alSourceQueueBuffers(sourceID, buffer)); }
         int unqueueBuffer() { return al(() -> AL10.alSourceUnqueueBuffers(sourceID)); }
         void unqueueBuffers(int[] buffers) { al(() -> AL10.alSourceUnqueueBuffers(sourceID, buffers)); }
-        private final SoundPhysicsBridge.Emitter acoustics = PHYSICS.new Emitter();
+        private final SoundPhysicsBridge.Emitter acoustics;
 
         void position(float x, float y, float z) {
             al(() -> {
                 AL10.alSource3f(sourceID, AL10.AL_POSITION, stereo ? 0f : x, stereo ? 0f : y, stereo ? 0f : z);
-                if (playbackStarted) acoustics.update(stereo, sourceID, x, y, z);
             });
         }
         void gain(float gain) { al(() -> AL10.alSourcef(sourceID, AL10.AL_GAIN, gain)); }
@@ -1161,6 +1161,7 @@ public class ClientAudioPlayer {
         float masterVolume = mc.options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.MASTER);
         float recordVolume = mc.options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.RECORDS);
 
+        SoundPhysicsBridge.Frame physics = PHYSICS.new Frame(playerPos.x, playerPos.y, playerPos.z);
         for (Map.Entry<String, StreamingAudioResource> entry : new ArrayList<>(networkResources.entrySet())) {
             String networkKey = entry.getKey();
             StreamingAudioResource resource = entry.getValue();
@@ -1171,6 +1172,7 @@ public class ClientAudioPlayer {
 
             Set<BlockPos> positions = membership.getPositions(networkKey);
             if (positions.isEmpty()) {
+                physics.exclude(resource.acoustics);
                 if (resource.rangeStopping) {
                     float tailGain = resource.boundaryFade.gain(false, 0f, System.nanoTime(), Config.rangeFadeInMillis, Config.rangeFadeOutMillis);
                     try { resource.gain(AudioGain.applyGameVolume(tailGain, masterVolume, recordVolume)); }
@@ -1184,6 +1186,9 @@ public class ClientAudioPlayer {
             }
 
             List<SpatialAudioCalculator.SpeakerEmitter> emitters = new ArrayList<>();
+            // Linked speakers share a single OpenAL source. Respect a disabled
+            // speaker type whenever it contributes to the audible mix.
+            boolean physicsAllowed = true;
             boolean inRange = false;
             boolean unresolvedEmitter = false;
 
@@ -1207,7 +1212,12 @@ public class ClientAudioPlayer {
                                         cone.directionality(), cone.coneAngleDegrees(), cone.rearAttenuation()));
                         effectiveVolume = cached.maxVolume() > 1.0E-6f ? adjusted : 0.0f;
                     }
-                    if (playerPos.distanceToSqr(renderPosition) < (double) cached.maxRange() * cached.maxRange()) inRange = true;
+                    if (playerPos.distanceToSqr(renderPosition) < (double) cached.maxRange() * cached.maxRange()) {
+                        inRange = true;
+                        if (effectiveVolume > 0) {
+                            physicsAllowed &= PHYSICS.settings.allows(ClientPortableSpeakers.isPortableToken(speakerPos));
+                        }
+                    }
                     emitters.add(new SpatialAudioCalculator.SpeakerEmitter(
                             renderPosition.x,
                             renderPosition.y,
@@ -1220,6 +1230,7 @@ public class ClientAudioPlayer {
             }
 
             if (emitters.isEmpty()) {
+                physics.exclude(resource.acoustics);
                 resource.boundaryFade.reset();
                 if (positions.isEmpty()) {
                     resource.stopAndCleanup();
@@ -1243,6 +1254,8 @@ public class ClientAudioPlayer {
                     ? resource.boundaryFade.gain(inRange, result.maxGain(), System.nanoTime(), Config.rangeFadeInMillis, Config.rangeFadeOutMillis)
                     : 0f;
             final float finalGain = AudioGain.applyGameVolume(spatialGain, masterVolume, recordVolume);
+            physics.offer(resource.acoustics, resource.stereo, physicsAllowed && inRange && result.totalWeight() > 0,
+                    finalGain, result.x(), result.y(), result.z());
             final float posX = (float) result.x();
             final float posY = (float) result.y();
             final float posZ = (float) result.z();
@@ -1262,6 +1275,7 @@ public class ClientAudioPlayer {
                 }
             });
         }
+        if (!physics.empty()) mc.execute(() -> physics.apply(System.nanoTime()));
     }
 
     private static final java.util.Map<BlockPos, BlockPos> origins = new java.util.concurrent.ConcurrentHashMap<>();

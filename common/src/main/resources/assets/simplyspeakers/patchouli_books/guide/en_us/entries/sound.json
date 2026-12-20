@@ -36,6 +36,11 @@
     },
     {
       "type": "patchouli:text",
+      "title": "Sound Physics",
+      "text": "On supported versions, install Sound Physics Remastered and leave Stereo playback off for muffling and reflections.$(br2)Packs can limit effects by distance, source count or speaker type. Playback continues outside these limits."
+    },
+    {
+      "type": "patchouli:text",
       "title": "Local cache",
       "text": "Audio cache size sets your local disk budget, 64-4096 MiB.$(br2)Old cached downloads are removed as downloads finish; server originals are kept."
     }

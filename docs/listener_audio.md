@@ -4,7 +4,7 @@ Open a speaker or portable speaker, choose **Settings**, then use **Your listeni
 
 | Setting | Config key | Default | Behavior |
 | --- | --- | --- | --- |
-| Stereo playback | `listening.stereo` | `false` | `true` preserves the original left/right channels of stereo MP3 and WAV files and HTTP(S) audio streams. |
+| Stereo playback | `listening.stereo` | `false` | `true` preserves the original left/right channels of stereo MP3, AAC-LC M4A and WAV files and HTTP(S) audio streams. |
 | Entry fade duration (ms) | `listening.fadeInMillis` | `250` | Time to ramp volume up when entering audible range, from 0 to 5000 ms. Set 0 to disable this timed fade. |
 | Exit fade duration (ms) | `listening.fadeOutMillis` | `250` | Time to ramp volume down when leaving audible range, from 0 to 5000 ms. Set 0 to disable this timed fade. |
 
@@ -39,6 +39,32 @@ The range-exit stop packet now includes an explicit reason flag; update the serv
 
 Install [Sound Physics Remastered](https://modrinth.com/mod/sound-physics-remastered/versions) on the listening client and leave **Stereo playback** off. If you changed that setting, stop and restart the track. Placed and portable speakers use their world position for muffling and reflections. The **Jukebox/Note Blocks** volume slider still controls playback.
 
-Choose a build matching your Minecraft version and loader. See the [compatibility table](../changelog/unreleased.md#sound-physics-remastered).
+Choose a build matching your Minecraft version and loader. See the [compatibility guide](media-and-emitters.md#client-acoustics) for the loader matrix.
 
 The integration is optional. Stereo playback skips the effect. Without a compatible Sound Physics API, playback continues with the usual distance and direction controls.
+
+### Modpack configuration
+
+Ship **`config/simplyspeakers-sound-physics.properties`** with the client pack. On a client with Sound Physics installed, Simply Speakers creates this file when the audio player initializes if the file is absent. Restart the game after editing it. Dedicated servers do not synchronize these settings. The file is separate from the player's listening preferences.
+
+```properties
+soundPhysics.enabled=true
+soundPhysics.placedSpeakers=true
+soundPhysics.portableSpeakers=true
+soundPhysics.updateIntervalMs=250
+soundPhysics.maxActiveSources=16
+soundPhysics.maxProcessingDistance=64
+```
+
+| Setting | Effect |
+| --- | --- |
+| `enabled` | Set to `false` to bypass acoustic effects for Simply Speakers alone. |
+| `placedSpeakers` | Include placed speakers and proxies, including blocks on Create trains. |
+| `portableSpeakers` | Include carried speakers. |
+| `updateIntervalMs` | Minimum time between acoustic updates per source, 50–5000 ms. Higher values reduce work and slow the response to movement. |
+| `maxActiveSources` | Process the nearest 0–256 audible mono sources. Zero disables the integration. |
+| `maxProcessingDistance` | Process sources at most 1–512 blocks from the listener. This does not change audible range. |
+
+Missing or malformed values use the defaults above. Integers outside the supported ranges are clamped. Sources outside the budget keep normal positional audio. Each linked network uses one slot at its blended playback position. If a disabled speaker type contributes to that mix, the entire network bypasses effects while that type is audible.
+
+To compare, play a looping track, stay within processing distance and put a solid wall between the speaker and the listener. Remove the wall and listen for the high frequencies to return. For portable playback, ask a second player to carry the speaker behind the wall. Sound Physics controls absorption and reflections globally. The apparent source follows the speaker position even when Sound Physics would redirect it. Its moving-sound option can stay at the default.

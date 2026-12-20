@@ -15,7 +15,7 @@ repositories {
 }
 java { toolchain.languageVersion=JavaLanguageVersion.of(25); withSourcesJar() }
 sourceSets {
-    main { java.srcDir '../common/src/main/java' }
+    main { java.srcDirs '../common/src/main/java', '../shared/client-audio/src/main/java' }
     test { java.srcDirs '../common/src/test/java', '../common-26.2/src/test/java', '../shared/integration-tests/src/test/java' }
 }
 def generateModernSources=tasks.register('generateModernSources',Exec) {

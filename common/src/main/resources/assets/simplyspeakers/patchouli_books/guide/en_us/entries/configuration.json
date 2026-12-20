@@ -7,7 +7,7 @@
     {
       "type": "patchouli:text",
       "title": "Server policy",
-      "text": "speakerRange sets the range ceiling: 1–512, default 64. disableUpload blocks uploads. allowRemoteStreams defaults off and is independent of uploads."
+      "text": "speakerRange sets the range ceiling: 1–512, default 64. disableUpload and allowRemoteStreams set defaults. Server admins can override each in simplyspeakers-media.properties with EVERYONE, OPERATORS or DISABLED."
     },
     {
       "type": "patchouli:text",

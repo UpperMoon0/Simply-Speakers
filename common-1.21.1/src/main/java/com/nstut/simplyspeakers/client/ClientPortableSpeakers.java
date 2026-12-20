@@ -40,6 +40,11 @@ public final class ClientPortableSpeakers {
         }
     }
 
+    /** Train blocks share the moving-emitter protocol but use placed speaker settings. */
+    static boolean isHandheld(BlockPos pos) {
+        return isPortableToken(pos) && !com.nstut.simplyspeakers.portable.MountedSpeakers.isMounted(pos);
+    }
+
     public static boolean isPortableToken(BlockPos token) { return token != null && token.getY() == -2048; }
     private static boolean inCurrentDimension(PortableEmitterSnapshot snapshot) {
         var client = Minecraft.getInstance();
