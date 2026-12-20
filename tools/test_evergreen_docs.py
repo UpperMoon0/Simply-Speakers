@@ -7,7 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 EVERGREEN = (
     "README.md",
-    "curseforge.md",
+    "CURSEFORGE.md",
     "docs/packetweave-integration.md",
     "docs/listener_audio.md",
     "docs/requested-generations.md",
@@ -47,14 +47,14 @@ class EvergreenDocumentationTest(unittest.TestCase):
                     f"{path}: keep exact releases in changelog/ or loader metadata")
 
     def test_dependency_requirements_remain_actionable(self):
-        for path in ("README.md", "curseforge.md", "docs/packetweave-integration.md"):
+        for path in ("README.md", "CURSEFORGE.md", "docs/packetweave-integration.md"):
             with self.subTest(path=path):
                 content = (ROOT / path).read_text(encoding="utf-8").lower()
                 for expected in ("packetweave", "client", "server", "loader"):
                     self.assertIn(expected, content)
 
     def test_installation_guides_agree_on_server_requirements(self):
-        for path in ("README.md", "curseforge.md"):
+        for path in ("README.md", "CURSEFORGE.md"):
             with self.subTest(path=path):
                 guide = " ".join((ROOT / path).read_text(encoding="utf-8").lower().split())
                 self.assertIn("standalone legacy forge build does not require architectury", guide)
