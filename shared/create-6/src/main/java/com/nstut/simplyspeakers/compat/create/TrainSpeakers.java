@@ -45,8 +45,11 @@ final class TrainSpeakers implements MovementBehaviour {
     }
 
     @Override public void tick(MovementContext context) {
-        if (!(context.world instanceof ServerLevel level) || context.position == null
-                || !(context.contraption.entity instanceof CarriageContraptionEntity train)) return;
+        // Separate guards keep javac from sharing a temporary local for Level and
+        // AbstractContraptionEntity. Architectury computes frames without Create installed.
+        if (!(context.world instanceof ServerLevel level) || context.position == null) return;
+        net.minecraft.world.entity.Entity carriage = context.contraption.entity;
+        if (!(carriage instanceof CarriageContraptionEntity)) return;
         var data = context.blockEntityData;
         if (data == null) return;
         if (kind == Kind.MAIN && !data.hasUUID("InternalStateId")) return;
@@ -63,7 +66,6 @@ final class TrainSpeakers implements MovementBehaviour {
                 .orElse(net.minecraft.core.Direction.NORTH);
         Vec3 vector = context.rotation.apply(Vec3.atLowerCornerOf(facing.getNormal()));
         float yaw = (float) Math.toDegrees(Math.atan2(-vector.x, vector.z));
-        net.minecraft.world.entity.Entity carriage = train;
         context.temporaryData = MountedSpeakers.tick(level,
                 context.temporaryData instanceof BlockPos token ? token : null,
                 carriage.getUUID(), identity, data, context.position, yaw, context.state,
