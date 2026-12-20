@@ -2,6 +2,8 @@
 sourceSets.main.java.srcDir('../shared/train-speakers/src/main/java')
 sourceSets.test.java.srcDir('../shared/train-speakers/src/test/java')
 sourceSets.main.java.srcDir('../shared/create-6/src/main/java')
+// This NBT adapter uses the 1.20.1 API and must stay outside legacy source generation.
+sourceSets.main.java.srcDir('src/train/java')
 
 architectury {
     common(['fabric', 'forge'])

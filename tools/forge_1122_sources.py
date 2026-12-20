@@ -30,7 +30,7 @@ TYPES={
 'dev.architectury.networking.NetworkManager':P+'LegacyNetwork','dev.architectury.networking.NetworkChannel':P+'LegacyChannel',
 'dev.architectury.platform.Platform':P+'LegacyPlatform','com.mojang.logging.LogUtils':P+'LogUtils',
 }
-OVERRIDES={'MountedBlockData.java','SimplySpeakers.java','ClientEvents.java','SpeakerBlock.java','ProxySpeakerBlock.java','RedstoneControllerBlock.java','BlockRegistries.java','BlockEntityRegistries.java','ItemRegistries.java','Services.java','SoundEngineMixin.java'}
+OVERRIDES={'SimplySpeakers.java','ClientEvents.java','SpeakerBlock.java','ProxySpeakerBlock.java','RedstoneControllerBlock.java','BlockRegistries.java','BlockEntityRegistries.java','ItemRegistries.java','Services.java','SoundEngineMixin.java'}
 
 def types(text):
     aliases={}

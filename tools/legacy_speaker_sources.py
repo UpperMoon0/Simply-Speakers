@@ -197,7 +197,7 @@ def generate(output, fabric=True):
         root=ROOT/folder
         for path in root.rglob('*.java'):
             if path.name in ('ZonePreviewRuntimeProbe.java','ZonePreviewFrameProbeMixin.java','ZonePreviewOffscreenMixin.java'): continue
-            if path.name in ('CcLuaServerProbe.java', 'MountedBlockData.java'): continue
+            if path.name=='CcLuaServerProbe.java': continue
             relative=path.relative_to(root);target=output/relative
             text=path.read_text(encoding='utf-8')
             if folder not in ['common-legacy/src/main/java','common-1.16.5/src/main/java']:text=convert(text,path.name)
