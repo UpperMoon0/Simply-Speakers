@@ -99,6 +99,13 @@ public class SpeakerBlock extends BaseEntityBlock {
     public void onRemove(@NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos,
                          @NotNull BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock()) && !level.isClientSide) {
+            // Create may already have removed the block entity. Retain the network and
+            // remove only the physical position while a moving actor takes over.
+            if (isMoving) {
+                com.nstut.simplyspeakers.speakers.ServerSpeakerRegistry.unregisterSpeaker(level, pos);
+                super.onRemove(state, level, pos, newState, true);
+                return;
+            }
             BlockEntity blockEntity = level.getBlockEntity(pos);
             if (blockEntity instanceof SpeakerBlockEntity speakerEntity) {
                 speakerEntity.detachEmitterForPowerOff();

@@ -1,4 +1,4 @@
-package com.nstut.neoforge.simplyspeakers;
+package com.nstut.simplyspeakers.compat.create;
 
 import com.nstut.simplyspeakers.blocks.BlockRegistries;
 import com.nstut.simplyspeakers.portable.MountedSpeakers;
@@ -56,15 +56,17 @@ final class TrainSpeakers implements MovementBehaviour {
         if (kind == Kind.CONTROLLER) {
             var pos = BlockPos.containing(context.position);
             if (level.hasChunkAt(pos)) signal = level.getBestNeighborSignal(pos);
-            signal = Math.max(signal, context.contraption.getContraptionWorld().getBestNeighborSignal(context.localPos));
+            net.minecraft.world.level.Level carriageWorld = context.contraption.getContraptionWorld();
+            signal = Math.max(signal, carriageWorld.getBestNeighborSignal(context.localPos));
         }
         var facing = context.state.getOptionalValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)
                 .orElse(net.minecraft.core.Direction.NORTH);
         Vec3 vector = context.rotation.apply(Vec3.atLowerCornerOf(facing.getNormal()));
         float yaw = (float) Math.toDegrees(Math.atan2(-vector.x, vector.z));
+        net.minecraft.world.entity.Entity carriage = train;
         context.temporaryData = MountedSpeakers.tick(level,
                 context.temporaryData instanceof BlockPos token ? token : null,
-                train.getUUID(), identity, data, context.position, yaw, context.state,
+                carriage.getUUID(), identity, data, context.position, yaw, context.state,
                 context.contraption.anchor.offset(context.localPos), kind, signal);
     }
 

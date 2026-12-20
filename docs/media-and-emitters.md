@@ -34,7 +34,17 @@ Select an M4A file in **Add audio**. Simply Speakers uploads the original file a
 
 Use unencrypted, non-fragmented M4A files with one mono or stereo AAC-LC audio track. The reader supports a single media data box and a single optional trim edit, up to 500,000 AAC frames and 16 MiB of movie metadata. ALAC, protected files and direct M4A URLs are unsupported. Remote streams still require direct MP3 or WAV links.
 
-## Create trains on NeoForge 1.21.1
+## Create trains
+
+Train integration is experimental. Install the matching Create 6 build on the server and clients. Simply Speakers can run without Create. The older 0.5 train API is unsupported.
+
+| Minecraft | Loader | Reference build |
+| --- | --- | --- |
+| 1.20.1 | Forge | [Create 6.0.8](https://www.curseforge.com/minecraft/mc-mods/create) |
+| 1.20.1 | Fabric | [Create Fabric 6.0.8.1](https://www.curseforge.com/minecraft/mc-mods/create-fabric) |
+| 1.21.1 | NeoForge | [Create 6.0.10](https://www.curseforge.com/minecraft/mc-mods/create) |
+
+Update Simply Speakers on both sides before using mounted proxy and controller screens on 1.20.1. The carriage sends additional settings when those screens open.
 
 Assemble a main speaker, proxy or redstone controller on a Create train. Right-click it while nearby to open the corresponding screen. The server checks the live carriage position, interaction rights and current network permissions. You can change a link while assembled. Reopen the controller screen to refresh its signal and status.
 
@@ -62,7 +72,7 @@ Pack makers can [configure Sound Physics Remastered](listener_audio.md#modpack-c
 
 ## Compatibility checks before release
 
-- NeoForge 1.21.1 with Create 6.0.10. Assemble a playing main speaker on a train. Check movement, right-click interaction near and far, disassembly, unloading, portals and restart. Relink the main and proxy while assembled, run a controller over a powered block, and verify its saved settings after reload and disassembly. Check for stale audio at the assembly point.
+- Repeat on all three Create builds above. Check startup without Create, then install the listed build and assemble a playing main speaker on a train. Check movement, right-click interaction near and far, disassembly, unloading, portals and restart. Relink the main and proxy while assembled, run a controller over a powered block, and verify its saved settings after reload and disassembly. Check for stale audio at the assembly point.
 - Each [supported Sound Physics Remastered combination](listener_audio.md#sound-physics-remastered). Use positional mono. Compare occlusion with a solid wall and an open passage. Check that stereo stays centered. Leave `update_moving_sounds=false` at its default. Simply Speakers updates positional emitters itself and uses the block category for Sound Physics calculations only.
 - Minecraft 1.20.1 with Valkyrien Skies 2. Compare position and direction on a rotating ship on the client and server. Check the ordinary world fallback without VS2.
 - Forge 1.12.2. Play an untagged VBR MP3 followed by another track on a main speaker and proxies. Let the first track end without changing volume. Confirm the next track starts at the expected time. Check the saved duration again after restarting.

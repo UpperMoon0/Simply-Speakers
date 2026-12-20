@@ -29,6 +29,11 @@ public final class SimplySpeakersForge {
 
         // Run our common setup.
         SimplySpeakers.init();
+        if (net.minecraftforge.fml.ModList.get().isLoaded("create")) {
+            FMLJavaModLoadingContext.get().getModEventBus().addListener(
+                    (net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) ->
+                            event.enqueueWork(() -> com.nstut.simplyspeakers.compat.create.CreateTrains.register()));
+        }
 
         // Register the server starting event
         // 0.8.x: /simplyspeakers command tree (operators only)

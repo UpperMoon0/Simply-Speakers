@@ -37,7 +37,7 @@ public final class SimplySpeakersForge {
 
         if (net.neoforged.fml.ModList.get().isLoaded("create")) {
             modEventBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) ->
-                    event.enqueueWork(() -> TrainSpeakers.register()));
+                    event.enqueueWork(() -> com.nstut.simplyspeakers.compat.create.CreateTrains.register()));
         }
 
         // 0.8.x: CC:Tweaked peripheral support (optional dependency)

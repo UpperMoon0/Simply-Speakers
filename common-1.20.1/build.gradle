@@ -1,4 +1,8 @@
 
+sourceSets.main.java.srcDir('../shared/train-speakers/src/main/java')
+sourceSets.test.java.srcDir('../shared/train-speakers/src/test/java')
+sourceSets.main.java.srcDir('../shared/create-6/src/main/java')
+
 architectury {
     common(['fabric', 'forge'])
 }
@@ -8,7 +12,23 @@ configurations {
     shadowBundle
 }
 
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.createmod.net' } }
+        filter {
+            includeGroup 'com.simibubi.create'
+            includeGroup 'net.createmod.ponder'
+        }
+    }
+}
+
 dependencies {
+    // Both Create 6 loaders expose the same train API. The compile jar's entity
+    // superclass references Forge's spawn-data interface. No dependency is bundled.
+    compileOnly("net.minecraftforge:forge:${project.forge_version}:universal") { transitive = false }
+    compileOnly("com.simibubi.create:create-1.20.1:6.0.8-289:slim") { transitive = false }
+    compileOnly("net.createmod.ponder:Ponder-Forge-1.20.1:1.0.91") { transitive = false }
+
     // Depend on the shared common module
     implementation project(':common')
 

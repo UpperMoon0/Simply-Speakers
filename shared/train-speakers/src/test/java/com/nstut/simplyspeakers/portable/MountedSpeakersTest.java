@@ -5,10 +5,6 @@ import com.nstut.simplyspeakers.blocks.entities.ControllerCoordinator;
 import com.nstut.simplyspeakers.blocks.entities.ProxySpeakerBlockEntity;
 import com.nstut.simplyspeakers.blocks.entities.RedstoneControllerBlockEntity;
 import com.nstut.simplyspeakers.control.ControllerAction;
-import com.nstut.simplyspeakers.network.OpenPortableSpeakerPacketS2C;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.core.RegistryAccess;
-import io.netty.buffer.Unpooled;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import com.nstut.simplyspeakers.network.SpeakerPacketSecurity;
@@ -171,36 +167,15 @@ class MountedSpeakersTest {
         assertNull(MountedSpeakers.snapshot(level, controller.getBlockPos()));
     }
 
-    @Test void longLegacyNamesSurviveMountedScreenPacketsWithoutTruncation() {
-        String prefix = "x".repeat(32766);
-        for (String link : List.of(prefix + "A", prefix + "B")) {
-            var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
-            try {
-                String key = "minecraft:overworld/net_" + link;
-                var packet = new OpenPortableSpeakerPacketS2C(new BlockPos(-1, -2048, 0), actor, link, key);
-                OpenPortableSpeakerPacketS2C.encode(buffer, packet);
-                var decoded = OpenPortableSpeakerPacketS2C.decode(buffer);
-                assertEquals(link, decoded.getSpeakerId());
-                assertEquals(key, decoded.getFullStateKey());
-            } finally { buffer.release(); }
-        }
-    }
-
-    @Test void mountedScreenWireCarriesTypeAndSettings() {
-        data.putString("Network", "music");
-        for (int kind : new int[]{OpenPortableSpeakerPacketS2C.PROXY, OpenPortableSpeakerPacketS2C.CONTROLLER}) {
-            var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
-            try {
-                var token = new BlockPos(-3, PortableSpeakerManager.TOKEN_Y, 0);
-                var packet = new OpenPortableSpeakerPacketS2C(token, actor, "", "minecraft:overworld", kind, data);
-                OpenPortableSpeakerPacketS2C.encode(buffer, packet);
-                var decoded = OpenPortableSpeakerPacketS2C.decode(buffer);
-                assertEquals(kind, decoded.getKind());
-                assertEquals(token, decoded.getPos());
-                assertEquals(data, decoded.getData());
-                assertEquals(0, buffer.readableBytes());
-            } finally { buffer.release(); }
-        }
+    @Test void assemblyStopsTheStationaryMainEvenIfCreateRemovedItsBlockEntityFirst() {
+        var pos = new BlockPos(4, 65, 7);
+        var key = "internal_" + actor;
+        ServerSpeakerRegistry.updateSpeakerState(level, key, new SpeakerState());
+        ServerSpeakerRegistry.registerSpeaker(level, pos, key);
+        var block = mock(com.nstut.simplyspeakers.blocks.SpeakerBlock.class, CALLS_REAL_METHODS);
+        block.onRemove(Blocks.IRON_BLOCK.defaultBlockState(), level, pos, Blocks.AIR.defaultBlockState(), true);
+        assertTrue(ServerSpeakerRegistry.getSpeakerPositions(level, key).isEmpty());
+        assertNotNull(MountedSpeakers.update(level, null, train, actor, data, center, 0));
     }
 
     @Test void createRemovalAfterBlockEntityDisappearsClearsStationaryProxy() {

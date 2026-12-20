@@ -153,6 +153,7 @@ Find **Simply Speakers Guide** in the mod creative tab, or craft it from a book 
 ### Optional integrations
 
 - **Sable**: Enables spatial audio for speakers on compatible moving physics bodies. Match its release to the corresponding Simply Speakers loader build. New, incompatible API generations may require a compatibility update.
+- **[Create trains](docs/media-and-emitters.md#create-trains)**: Experimental moving speakers, proxies and controllers with Create 6 on Forge and Fabric 1.20.1 and NeoForge 1.21.1.
 - **Create Aeronautics**: Optional on compatible builds for physics-body gameplay. It is not required for Simply Speakers or basic Sable integration.
 
 Sable Companion is bundled with Simply Speakers, and Sable's official jar includes its physics backend. Do not install either component separately.
