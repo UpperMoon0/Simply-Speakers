@@ -6,6 +6,11 @@ import net.minecraft.sounds.SoundSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.lwjgl.openal.AL;
+import org.lwjgl.openal.AL10;
+import org.lwjgl.openal.ALCapabilities;
+import static org.mockito.Mockito.*;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -39,6 +44,12 @@ class SoundPhysicsBridgeTest {
     }
 
     private static final SoundPhysicsBridge.Effects EFFECTS = new SoundPhysicsBridge.Effects() {
+        @Override public void withWorldSource(int id, SoundPhysicsBridge.Processing processing)
+                throws ReflectiveOperationException {
+            events.add("world/" + id);
+            try { processing.run(); }
+            finally { events.add("center/" + id); }
+        }
         @Override public void clear(int id) { events.add("clear/" + id); }
         @Override public void position(int id, double x, double y, double z) {
             events.add("restore/" + id + "/" + x + "/" + y + "/" + z);
@@ -62,7 +73,7 @@ class SoundPhysicsBridgeTest {
         var api = bridge();
         var emitter = api.new Emitter(3, Runnable::run);
         var frame = api.new Frame(0, 0, 0);
-        frame.offer(emitter, true, true, 1, 1, 2, 3);
+        frame.offer(emitter, true, false, 1, 1, 2, 3);
         frame.offer(api.new Emitter(0, Runnable::run), false, true, 1, 1, 2, 3);
         frame.apply(0);
         assertTrue(events.isEmpty());
@@ -75,6 +86,34 @@ class SoundPhysicsBridgeTest {
         assertEquals(List.of("3/1.0/2.0/3.0"), events);
         frame.apply(250000000);
         assertEquals(List.of("3/1.0/2.0/3.0", "3/4.0/5.0/6.0"), events);
+    }
+
+    @Test void failingPhysicsCallStillRestoresListenerRelativeStereo() {
+        try (var context = mockStatic(AL.class); var al = mockStatic(AL10.class)) {
+            var caps = mock(ALCapabilities.class);
+            context.when(AL::getCapabilities).thenReturn(caps);
+            assertThrows(ReflectiveOperationException.class, () ->
+                    SoundPhysicsEffects.INSTANCE.withWorldSource(7, () -> {
+                        al.verify(() -> AL10.alSourcei(7, AL10.AL_SOURCE_RELATIVE, AL10.AL_FALSE));
+                        throw new ReflectiveOperationException("incompatible API");
+                    }));
+            al.verify(() -> AL10.alSource3f(7, AL10.AL_POSITION, 0, 0, 0));
+            al.verify(() -> AL10.alSourcei(7, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE));
+        }
+    }
+
+    @Test void stereoUsesMovingWorldPoseAndClearsOnDisableWithoutLosingCenter() {
+        redirect = true;
+        var api = bridge();
+        var emitter = api.new Emitter(3, Runnable::run);
+        for (int i = 0; i < 3; i++) {
+            var frame = api.new Frame(10, 64, 0);
+            frame.offer(emitter, true, api.settings.allows(i != 0), 1, 11 + i, 64, -2);
+            CONFIG.enabled.set(i != 2);
+            frame.apply(i * 250000000L);
+        }
+        assertEquals(List.of("world/3", "3/11.0/64.0/-2.0", "center/3",
+                "world/3", "3/12.0/64.0/-2.0", "center/3", "clear/3"), events);
     }
 
     @Test void nearestAudibleSourcesWinAndDisplacedFiltersClearImmediately() {
@@ -127,7 +166,7 @@ class SoundPhysicsBridgeTest {
         assertEquals(List.of("1/2.0/0.0/0.0", "clear/1", "1/2.0/0.0/0.0"), events);
     }
 
-    @Test void disabledSourceTypesAndStereoCannotConsumeSlots() {
+    @Test void disabledSourceTypesCannotConsumeSlots() {
         for (String entry : List.of("enabled=false", "maxActiveSources=0", "portableSpeakers=false", "placedSpeakers=false")) {
             var api = bridge(entry);
             assertEquals(entry.startsWith("portable"), api.settings.allows(false));

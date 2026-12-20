@@ -37,11 +37,11 @@ The range-exit stop packet now includes an explicit reason flag; update the serv
 
 ## Sound Physics Remastered
 
-Install [Sound Physics Remastered](https://modrinth.com/mod/sound-physics-remastered/versions) on the listening client and leave **Stereo playback** off. If you changed that setting, stop and restart the track. Placed and portable speakers use their world position for muffling and reflections. The **Jukebox/Note Blocks** volume slider still controls playback.
+Install [Sound Physics Remastered](https://modrinth.com/mod/sound-physics-remastered/versions) on the listening client. Both mono and **Stereo playback** support the effect. If you changed that setting, stop and restart the track. Placed and portable speakers use their world position for muffling and reflections. The **Jukebox/Note Blocks** volume slider still controls playback.
 
 Choose a build matching your Minecraft version and loader. See the [compatibility guide](media-and-emitters.md#client-acoustics) for the loader matrix.
 
-The integration is optional. Stereo playback skips the effect. Without a compatible Sound Physics API, playback continues with the usual distance and direction controls.
+Stereo keeps the original left and right channels centered on the listener. Muffling and reflections follow the same world position used for mono, including moving speakers. A linked network uses one gain-weighted position for the whole mix. Disabling Sound Physics clears its filters. Without a compatible Sound Physics API, playback continues with the usual distance and direction controls.
 
 ### Modpack configuration
 
@@ -62,7 +62,7 @@ soundPhysics.maxProcessingDistance=64
 | `placedSpeakers` | Include placed speakers and proxies, including blocks on Create trains. |
 | `portableSpeakers` | Include carried speakers. |
 | `updateIntervalMs` | Minimum time between acoustic updates per source, 50–5000 ms. Higher values reduce work and slow the response to movement. |
-| `maxActiveSources` | Process the nearest 0–256 audible mono sources. Zero disables the integration. |
+| `maxActiveSources` | Process the nearest 0–256 audible mono or stereo sources. Zero disables the integration. |
 | `maxProcessingDistance` | Process sources at most 1–512 blocks from the listener. This does not change audible range. |
 
 Missing or malformed values use the defaults above. Integers outside the supported ranges are clamped. Sources outside the budget keep normal positional audio. Each linked network uses one slot at its blended playback position. If a disabled speaker type contributes to that mix, the entire network bypasses effects while that type is audible.
