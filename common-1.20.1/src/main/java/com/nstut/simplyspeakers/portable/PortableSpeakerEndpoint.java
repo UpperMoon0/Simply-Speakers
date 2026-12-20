@@ -57,9 +57,16 @@ public final class PortableSpeakerEndpoint extends SpeakerBlockEntity {
         updateEmitterSnapshot();
     }
 
+    /** Only inventory-backed speakers store the link in a bounded item field. */
+    public boolean acceptsLink(String id) {
+        return MountedSpeakers.isMounted(getBlockPos())
+                ? SpeakerLink.fitsNewLink(ServerSpeakerRegistry.getDimension(level), id)
+                : id.length() <= MAX_SPEAKER_ID_LENGTH;
+    }
+
     @Override public void setSpeakerId(String speakerId) {
         String next = speakerId == null ? "" : speakerId.trim();
-        if (next.length() > MAX_SPEAKER_ID_LENGTH || next.equals(portableSpeakerId)) return;
+        if (!acceptsLink(next) || next.equals(portableSpeakerId)) return;
         if (level == null || level.isClientSide()) { portableSpeakerId = next; return; }
         ensureServerRegistration();
         getSpeakerState();

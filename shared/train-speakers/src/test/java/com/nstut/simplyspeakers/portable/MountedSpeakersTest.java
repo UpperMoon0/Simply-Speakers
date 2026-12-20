@@ -102,11 +102,16 @@ class MountedSpeakersTest {
         destination.setOwnerUuid(UUID.randomUUID());
         ServerSpeakerRegistry.updateSpeakerState(level, "net_other", destination);
         assertFalse(SpeakerPacketSecurity.canRelinkSpeaker(player, token, "other"));
-        assertTrue(SpeakerPacketSecurity.canRelinkSpeaker(player, token, "mine"));
         var endpoint = PortableSpeakerManager.resolve(player, token);
-        endpoint.setSpeakerId("mine");
-        assertEquals("mine", data.getString("SpeakerID"));
-        assertEquals("net_mine", endpoint.getStateKey());
+        // Mounted mains use placed-block IDs even though they share the handheld adapter.
+        String id = "m".repeat(256);
+        assertTrue(SpeakerPacketSecurity.canRelinkSpeaker(player, token, id));
+        endpoint.setSpeakerId(id);
+        assertEquals(id, data.getString("SpeakerID"));
+        assertEquals("net_" + id, endpoint.getStateKey());
+        assertFalse(SpeakerPacketSecurity.canRelinkSpeaker(player, token, id + "x"));
+        endpoint.setSpeakerId(id + "x");
+        assertEquals(id, endpoint.getSpeakerId());
         assertTrue(ServerSpeakerRegistry.getSpeakerPositions(level, "net_station").isEmpty());
         endpoint.setSpeakerId("");
         assertEquals("", data.getString("SpeakerID"));
