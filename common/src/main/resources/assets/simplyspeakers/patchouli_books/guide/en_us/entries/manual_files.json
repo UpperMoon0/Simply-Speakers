@@ -16,6 +16,11 @@
     },
     {
       "type": "patchouli:text",
+      "title": "Import access",
+      "text": "Your Library shows your own tracks. Servers can restrict uploads and new links separately in config/simplyspeakers-media.properties. Reopen the Library after a permission change."
+    },
+    {
+      "type": "patchouli:text",
       "title": "URL bookmarks",
       "text": "Direct URL entries also have a Library UUID and owner.$(br2)Their remoteUrl field points to the source. They have no local audio file and start with unknown duration."
     }

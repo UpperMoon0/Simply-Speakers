@@ -38,10 +38,14 @@ public final class PortableSpeakerEndpoint extends SpeakerBlockEntity {
 
     public UUID getIdentity() { return identity; }
     @Override protected boolean isPhysicalSpeaker() { return false; }
-    @Override public void setChanged() { PortableSpeakerManager.persist(this); }
+    @Override public void setChanged() {
+        if (MountedSpeakers.isMounted(getBlockPos())) ServerSpeakerRegistry.markDirty();
+        else PortableSpeakerManager.persist(this);
+    }
     @Override public String getSpeakerId() { return portableSpeakerId; }
     @Override public String getStateKey() {
-        return SpeakerLink.isLinkableId(portableSpeakerId) ? "net_" + portableSpeakerId : "portable_" + identity;
+        if (SpeakerLink.isLinkableId(portableSpeakerId)) return "net_" + portableSpeakerId;
+        return (MountedSpeakers.isMounted(getBlockPos()) ? "internal_" : "portable_") + identity;
     }
     @Override public void setSpeakerIdClient(String speakerId) {
         portableSpeakerId = speakerId == null ? "" : speakerId.trim();
@@ -54,6 +58,7 @@ public final class PortableSpeakerEndpoint extends SpeakerBlockEntity {
     }
 
     @Override public void setSpeakerId(String speakerId) {
+        if (MountedSpeakers.isMounted(getBlockPos())) return;
         String next = speakerId == null ? "" : speakerId.trim();
         if (next.length() > MAX_SPEAKER_ID_LENGTH || next.equals(portableSpeakerId)) return;
         if (level == null || level.isClientSide()) { portableSpeakerId = next; return; }

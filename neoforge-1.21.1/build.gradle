@@ -80,6 +80,7 @@ dependencies {
     neoForge "net.neoforged:neoforge:$project.neoforge_version"
 
     // CC:Tweaked API (optional integration; compile-only)
+    compileOnly("com.simibubi.create:create-1.21.1:6.0.10-280:slim") { transitive = false }
     compileOnly "cc.tweaked:cc-tweaked-1.21.1-forge-api:1.120.2"
     modLocalRuntime "cc.tweaked:cc-tweaked-1.21.1-forge:1.120.2"
     forgeRuntimeLibrary "cc.tweaked:cobalt:0.9.9"

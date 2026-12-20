@@ -238,7 +238,10 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
     }
 
     private UIComponent buildEmptyAudioView() {
-        return Ui.column(buildAudioToolbar(),wrappedEmptyState(Component.translatable("gui.simplyspeakers.no_audio")).flex()).gap(6);
+        return Ui.column(buildAudioToolbar(),Ui.switcher(audioImportAvailable)
+                .when(true, () -> wrappedEmptyState(Component.translatable("gui.simplyspeakers.no_audio")))
+                .when(false, () -> wrappedEmptyState(Component.translatable("gui.simplyspeakers.import_restricted")))
+                .flex()).gap(6);
     }
 
     private UIComponent buildNoMatchesView() {
@@ -764,8 +767,17 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
             Signals.of(com.nstut.simplyspeakers.permissions.AccessViewSnapshot.EMPTY);
     private Component accessText(String key) { return Component.translatable("gui.simplyspeakers.access."+key); }
     private Component streamText(String key) { return Component.translatable("gui.simplyspeakers.stream."+key); }
-    private final Computed<Boolean> remoteImportVisible=Signals.computed(() -> accessView.get().streamsAllowed());
-    private final Computed<Boolean> audioImportAvailable=Signals.computed(() -> !Config.disableUpload || accessView.get().streamsAllowed());
+    private final Signal<Boolean> localImports = Signals.of(true);
+    private final Signal<Boolean> linkImports = Signals.of(true);
+
+    public void updateImportPermissions(boolean uploads, boolean links) {
+        localImports.set(uploads);
+        linkImports.set(links);
+    }
+
+    private final Computed<Boolean> localImportVisible = Signals.computed(() -> localImports.get() && !Config.disableUpload);
+    private final Computed<Boolean> remoteImportVisible = Signals.computed(() -> linkImports.get() && accessView.get().streamsAllowed());
+    private final Computed<Boolean> audioImportAvailable = Signals.computed(() -> localImportVisible.get() || remoteImportVisible.get());
     private static Component libraryText(String key) {return Component.translatable("gui.simplyspeakers.library."+key);}
 
     public void updateAccessModel(com.nstut.simplyspeakers.permissions.AccessViewSnapshot policy) { accessView.set(policy); }
@@ -857,12 +869,14 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
     }
     private UIComponent buildAddAudioOptions(Runnable close) {
         var options=Ui.column(Ui.heading(libraryText("add_audio"))).gap(8);
-        if(!Config.disableUpload) options.child(SpeakerButtonWidget.button(libraryText("upload_file"),() -> {
-            close.run();openUpload();
-        }).primary().enabledWhen(() -> !Config.disableUpload && accessView.get().canControl()).key("library.upload_file"));
+        options.child(Ui.switcher(localImportVisible).when(true, () ->
+                SpeakerButtonWidget.button(libraryText(M4aImport.available() ? "upload_converted" : "upload_file"),
+                        () -> { close.run(); openUpload(); }).primary()
+                        .enabledWhen(() -> localImportVisible.get() && accessView.get().canControl()).key("library.upload_file"))
+                .when(false, () -> Ui.spacer().height(0)));
         options.child(Ui.switcher(remoteImportVisible).when(true, () ->
                 SpeakerButtonWidget.button(libraryText("direct_url"),() -> {close.run();showRemoteAudioDialog();})
-                        .enabledWhen(() -> accessView.get().canControl() && accessView.get().streamsAllowed())
+                        .enabledWhen(() -> accessView.get().canControl() && remoteImportVisible.get())
                         .tooltip(libraryText("url_help")).key("library.direct_url"))
                 .when(false, () -> Ui.spacer().height(0)));
         options.child(SpeakerButtonWidget.button(Component.translatable("gui.simplyspeakers.cancel"),close).ghost());
@@ -877,7 +891,7 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
         Signal<String> url=Signals.of(""),name=Signals.of("");Signal<Component> error=Signals.of(Component.empty());
         Runnable add=() -> {
             String source=url.get().trim(),title=name.get().trim();
-            if(!accessView.get().streamsAllowed()){error.set(streamText("disabled"));return;}
+            if(!remoteImportVisible.get()){error.set(streamText("disabled"));return;}
             if(!accessView.get().canControl()){error.set(accessText("no_control"));return;}
             if(source.length()>256 || !com.nstut.simplyspeakers.audio.StreamTracks.hasSupportedExtension(source)
                     || !com.nstut.simplyspeakers.audio.StreamTracks.isRemoteStreamUrlAllowed(source,false)
@@ -895,7 +909,7 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
                 Ui.text((Supplier<Component>)error::get).wrap(),
                 Ui.row(SpeakerButtonWidget.button(Component.translatable("gui.simplyspeakers.cancel"),close).ghost(),
                         SpeakerButtonWidget.button(libraryText("add_to_library"),add).primary()
-                                .enabledWhen(() -> accessView.get().canControl() && accessView.get().streamsAllowed())
+                                .enabledWhen(() -> accessView.get().canControl() && remoteImportVisible.get())
                                 .key("library.save_url")).justify(Justification.CENTER).gap(6)
         ).gap(8);
     }
@@ -1163,7 +1177,7 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
         hasStatus.close();
         playlistRows.close(); queueRows.close();
         playlistEmpty.close(); hasQueueRequests.close();
-        remoteImportVisible.close();audioImportAvailable.close();
+        audioImportAvailable.close();localImportVisible.close();remoteImportVisible.close();
         super.removed();
     }
 }

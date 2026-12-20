@@ -125,6 +125,7 @@ public final class SpeakerPacketSecurity {
      * unlinked block or creating a brand-new network remains allowed.
      */
     public static boolean canRelinkSpeaker(ServerPlayer player, BlockPos pos, String newSpeakerId) {
+        if (com.nstut.simplyspeakers.portable.MountedSpeakers.isMounted(pos)) return false;
         if (!canModify(player, pos)) {
             return false;
         }

@@ -103,3 +103,6 @@ jars for your Minecraft version and loader. When media packet or receipt
 formats change, update clients and server together. Mixed protocol
 generations may be incompatible. Existing libraries and completed audio
 caches remain usable unless the release notes state otherwise.
+
+
+Servers can restrict file uploads and new audio URLs independently. Library contents belong to each player. Optional local M4A import uses a client-configured FFmpeg executable to convert to MP3. See the [configuration guide](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/media-and-emitters.md).

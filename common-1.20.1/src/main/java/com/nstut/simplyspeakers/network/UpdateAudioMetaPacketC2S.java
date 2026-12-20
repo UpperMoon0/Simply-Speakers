@@ -58,7 +58,7 @@ public class UpdateAudioMetaPacketC2S {
                             .withCategory(pkt.category)
                             .withTags(tags));
             PacketRegistries.CHANNEL.sendToPlayer(player,
-                    new SendAudioListPacketS2C(fileManager.getAudioListForPlayer(player.getUUID().toString())));
+                    new SendAudioListPacketS2C(fileManager.getAudioListForPlayer(player.getUUID().toString()), player));
         });
     }
 }

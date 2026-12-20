@@ -113,6 +113,14 @@ class PlaybackWireContractTest {
         } finally { buffer.release(); }
     }
 
+    @Test void emptyLibraryStillReportsIndependentImportCapabilities() throws Exception {
+        for (int flags = 0; flags <= 3; flags++) {
+            var decoded = roundTrip(new SendAudioListPacketS2C(java.util.Collections.emptyList(), flags));
+            assertEquals((flags & 1) != 0, decoded.uploadsAllowed());
+            assertEquals((flags & 2) != 0, decoded.linksAllowed());
+        }
+    }
+
     @Test void remoteLibraryImportRoundTripsItsBoundedFields() throws Exception {
         var source=new AddRemoteAudioPacketC2S(new BlockPos(2,3,4),"https://example.invalid/a.wav","Rain");
         var decoded=roundTrip(source);

@@ -20,11 +20,9 @@ public class FabricConfig {
      * Initializes the Fabric config.
      */
     public static void init() {
-        if (!CONFIG_FILE.exists()) {
-            writeConfig();
-        } else {
-            readConfig();
-        }
+        if (!CONFIG_FILE.exists()) writeConfig();
+        // Apply any operator policy on first launch as well as subsequent restarts.
+        readConfig();
     }
     
     private static void readConfig() {

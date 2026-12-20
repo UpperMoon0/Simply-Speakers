@@ -1,5 +1,7 @@
 # Simply Speakers
 
+See [media and emitter configuration](docs/media-and-emitters.md) for operator-only imports, empty libraries, map audio, optional M4A conversion and moving speakers.
+
 CurseForge: https://www.curseforge.com/minecraft/mc-mods/simply-speakers
 
 Simply Speakers is a Minecraft mod that allows players to play custom audio files in-game using placed and portable speakers.

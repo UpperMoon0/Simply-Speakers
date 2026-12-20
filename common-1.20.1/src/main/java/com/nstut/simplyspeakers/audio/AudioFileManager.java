@@ -455,7 +455,7 @@ public class AudioFileManager {
 
     public void sendAudioList(ServerPlayer player, BlockPos blockPos) {
         List<AudioFileMetadata> audioList = getAudioListForPlayer(player.getUUID().toString());
-        PacketRegistries.CHANNEL.sendToPlayer(player, new SendAudioListPacketS2C(audioList));
+        PacketRegistries.CHANNEL.sendToPlayer(player, new SendAudioListPacketS2C(audioList, player));
     }
 
     public boolean deleteAudioFile(String audioId, String playerUUID, MinecraftServer server) {

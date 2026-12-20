@@ -17,7 +17,9 @@ class RequestedBuildRepositoryTest(unittest.TestCase):
             pins = {'targets': ['forge-1.16.5', 'fabric-1.16.5'],
                     'openui': {'version': '0.0.20'}, 'packetweave': {'version': '0.1.7'}}
             (root / 'docs/requested-port-dependencies.json').write_text(json.dumps(pins))
-            with patch.dict(os.environ, {'JAVA_HOME_17_X64': '/jdk17', 'JAVA_HOME_25_X64': '/jdk25'}):
+            # Restoring os.environ with patch.dict drops empty native variables on
+            # Windows, including Git's deliberately empty command-line config values.
+            with patch.object(release.os, 'environ', {**os.environ, 'JAVA_HOME_17_X64': '/jdk17', 'JAVA_HOME_25_X64': '/jdk25'}):
                 for target in pins['targets']:
                     with self.subTest(target=target), patch.object(release, 'verify'), \
                             patch.object(release, 'verify_jar'), patch.object(release.subprocess, 'run') as run:

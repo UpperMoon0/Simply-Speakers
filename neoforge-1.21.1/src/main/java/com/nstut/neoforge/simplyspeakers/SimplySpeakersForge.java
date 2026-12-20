@@ -35,6 +35,11 @@ public final class SimplySpeakersForge {
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
                 com.nstut.simplyspeakers.commands.SpeakerCommands.register(event.getDispatcher()));
 
+        if (net.neoforged.fml.ModList.get().isLoaded("create")) {
+            modEventBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) ->
+                    event.enqueueWork(() -> TrainSpeakers.register()));
+        }
+
         // 0.8.x: CC:Tweaked peripheral support (optional dependency)
         // The CC API references live inside SimplySpeakersPeripheral.registerProvider so
         // this mod class never resolves CC classes when the mod is absent.

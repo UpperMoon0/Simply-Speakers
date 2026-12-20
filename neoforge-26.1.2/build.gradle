@@ -72,6 +72,8 @@ sourceSets.main.java.exclude('**/CcLuaServerProbe.java')
 sourceSets.main.java.srcDir('../shared/minecraft-1.21plus/src/main/java')
 sourceSets.main.java.srcDir('../shared/loader-neoforge/src/main/java')
 sourceSets.test.java.srcDir('../shared/integration-tests/src/test/java')
+// The 26.x packet and registry tests run on both native generations.
+sourceSets.test.java.srcDir('../common-26.2/src/test/java')
 
 // ModDev supplies Minecraft to main separately from Java's normal dependency graph.
 // Persistence tests exercise 26.1.2 ValueInput/ValueOutput, so inherit that classpath.
