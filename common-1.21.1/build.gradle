@@ -1,3 +1,6 @@
+sourceSets.main.java.srcDir('../shared/train-speakers/src/main/java')
+sourceSets.test.java.srcDir('../shared/train-speakers/src/test/java')
+
 architectury {
     common rootProject.enabled_platforms.split(',')
 }

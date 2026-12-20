@@ -34,6 +34,10 @@ public final class PortableSpeakerManager {
     private static EndpointFactory endpointFactory = PortableSpeakerEndpoint::new;
     static void setEndpointFactoryForTests(EndpointFactory factory) { endpointFactory = factory; }
 
+    static PortableSpeakerEndpoint createEndpoint(UUID identity, BlockPos token, String link) {
+        return endpointFactory.create(identity, token, link);
+    }
+
     private static final class Entry {
         final PortableSpeakerEndpoint endpoint;
         ServerPlayer holder;
@@ -51,6 +55,7 @@ public final class PortableSpeakerManager {
         return entry == null ? null : entry.endpoint;
     }
     public static void resetForWorld() {
+        MountedSpeakers.reset();
         entries.clear(); tokens.clear(); nextToken = 1;
         endpointFactory = PortableSpeakerEndpoint::new;
     }
@@ -87,6 +92,8 @@ public final class PortableSpeakerManager {
     /** Never resolve a client-selected token without checking current physical possession. */
     public static PortableSpeakerEndpoint resolve(ServerPlayer player, BlockPos token) {
         Entry entry = tokens.get(token);
+        if (MountedSpeakers.isMounted(token))
+            return MountedSpeakers.resolve(player, token) instanceof PortableSpeakerEndpoint main ? main : null;
         return entry != null && stillCarries(entry, player) ? entry.endpoint : null;
     }
     public static UUID holderId(Level level, BlockPos token) {
@@ -100,6 +107,7 @@ public final class PortableSpeakerManager {
     }
     public static PortableEmitterSnapshot snapshot(Level level, BlockPos token) {
         Entry entry = tokens.get(token);
+        if (MountedSpeakers.isMounted(token)) return MountedSpeakers.snapshot(level, token);
         if (entry == null || entry.endpoint.getLevel() != level || !stillCarries(entry, entry.holder)) return null;
         Vec3 pos = entry.holder.position().add(0, PortableEmitterSnapshot.EMITTER_HEIGHT, 0);
         return new PortableEmitterSnapshot(entry.endpoint.getIdentity(), entry.holder.getUUID(),
@@ -201,6 +209,7 @@ public final class PortableSpeakerManager {
     /** Runs before playback's throttled scan, including ticks where playback does no range work. */
     public static void serverTick(MinecraftServer server) {
         if (server == null || server.getPlayerList() == null) return;
+        MountedSpeakers.expire(server.getTickCount());
         Map<UUID, List<Carried>> candidates = new LinkedHashMap<>();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (!eligible(player)) continue;
@@ -251,7 +260,7 @@ public final class PortableSpeakerManager {
         if (entry == null || entry.stack != stack || !stillCarries(entry, player)) return;
         sendOpen(player, entry.endpoint);
     }
-    private static void sendOpen(ServerPlayer player, PortableSpeakerEndpoint endpoint) {
+    static void sendOpen(ServerPlayer player, PortableSpeakerEndpoint endpoint) {
         SpeakerState state = endpoint.getSpeakerState();
         if (state == null) return;
         String action = state.isPaused() ? "pause" : state.isPlaying() ? "play" : "stop";

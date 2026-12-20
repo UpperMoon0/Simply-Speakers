@@ -7,6 +7,8 @@ ext.minecraft_version = commonProject.minecraft_version
 ext.architectury_api_version = commonProject.architectury_api_version
 ext.neoforge_version = commonProject.neoforge_version
 
+sourceSets.main.java.srcDir('../shared/create-6/src/main/java')
+
 architectury {
     platformSetupLoomIde()
     neoForge()

@@ -1,5 +1,6 @@
 package com.nstut.simplyspeakers.blocks.entities;
 
+import com.nstut.simplyspeakers.portable.MountedSpeakers;
 import com.nstut.simplyspeakers.SpeakerState;
 import com.nstut.simplyspeakers.control.ControllerAction;
 import com.nstut.simplyspeakers.speakers.*;
@@ -24,7 +25,7 @@ public final class ControllerCoordinator {
         pulses.values().forEach(list -> list.removeIf(c -> c == controller));
     }
     private static Target target(RedstoneControllerBlockEntity c) {
-        return new Target((ServerLevel)c.getLevel(),c.getNetworkId(),c.isProxyTarget()?c.getProxyPos():null);
+        return new Target((ServerLevel)c.getLevel(),c.getNetworkId(),c.isProxyTarget()?c.resolvedTarget():null);
     }
     public static void pulse(RedstoneControllerBlockEntity controller) {
         pulses.computeIfAbsent(target(controller), ignored -> new ArrayList<>()).add(controller);
@@ -50,7 +51,7 @@ public final class ControllerCoordinator {
                 Applied previous=applied.get(setting);
                 // A target reload must reapply even when the requested value is unchanged.
                 float current=volume(setting.target());
-                Object instance=setting.target().proxy()==null ? setting.target().level() : setting.target().level().getBlockEntity(setting.target().proxy());
+                Object instance=setting.target().proxy()==null ? setting.target().level() : MountedSpeakers.lookup(setting.target().level(), setting.target().proxy());
                 if (previous==null || previous.value()!=value || previous.targetInstance()!=instance || (mode==ControllerAction.VOLUME && current!=value)) {
                     if (!c.applyCoordinated(setting.target().level(),value)) continue;
                 }
@@ -66,9 +67,9 @@ public final class ControllerCoordinator {
                 if(old.getKey().action()==ControllerAction.VOLUME) restoreVolume(old.getKey().target(),old.getValue().baseline());
                 else if(old.getKey().target().proxy()!=null) {
                     var target=old.getKey().target();
-                    if(target.level().hasChunkAt(target.proxy()) && target.level().getBlockEntity(target.proxy()) instanceof ProxySpeakerBlockEntity proxy
+                    if(MountedSpeakers.lookup(target.level(), target.proxy()) instanceof ProxySpeakerBlockEntity proxy
                         && target.network().equals(proxy.getSpeakerId())) proxy.setControllerPlaying(true);
-                    else if (!target.level().hasChunkAt(target.proxy())) restoreUnloadedProxy(target,null,true);
+                    else if (!MountedSpeakers.isMounted(target.proxy()) && !target.level().hasChunkAt(target.proxy())) restoreUnloadedProxy(target,null,true);
                 }
             }
             iterator.remove();
@@ -92,12 +93,12 @@ public final class ControllerCoordinator {
         return state!=null; // Removing a transient override cannot change protected saved settings.
     }
     private static float volume(Target target) {
-        if(target.proxy()!=null && target.level().getBlockEntity(target.proxy()) instanceof ProxySpeakerBlockEntity proxy) return proxy.getEffectiveVolume();
+        if(target.proxy()!=null && MountedSpeakers.lookup(target.level(), target.proxy()) instanceof ProxySpeakerBlockEntity proxy) return proxy.getEffectiveVolume();
         SpeakerState state=ServerSpeakerRegistry.getSpeakerState(target.level(),"net_"+target.network());
         return state==null?1:state.getMaxVolume();
     }
     private static float configuredVolume(Target target) {
-        if(target.proxy()!=null && target.level().getBlockEntity(target.proxy()) instanceof ProxySpeakerBlockEntity proxy) return proxy.getMaxVolume();
+        if(target.proxy()!=null && MountedSpeakers.lookup(target.level(), target.proxy()) instanceof ProxySpeakerBlockEntity proxy) return proxy.getMaxVolume();
         SpeakerState state=ServerSpeakerRegistry.getSpeakerState(target.level(),"net_"+target.network());
         return state==null?1:state.getConfiguredMaxVolume();
     }
@@ -112,9 +113,9 @@ public final class ControllerCoordinator {
     }
     private static void restoreVolume(Target target,float value) {
         if(target.proxy()!=null) {
-            if(target.level().hasChunkAt(target.proxy()) && target.level().getBlockEntity(target.proxy()) instanceof ProxySpeakerBlockEntity proxy
+            if(MountedSpeakers.lookup(target.level(), target.proxy()) instanceof ProxySpeakerBlockEntity proxy
                 && target.network().equals(proxy.getSpeakerId())) proxy.setControllerVolume(null);
-            else if (!target.level().hasChunkAt(target.proxy())) restoreUnloadedProxy(target,value,null);
+            else if (!MountedSpeakers.isMounted(target.proxy()) && !target.level().hasChunkAt(target.proxy())) restoreUnloadedProxy(target,value,null);
         } else if(ServerSpeakerRegistry.getSpeakerState(target.level(),"net_"+target.network())!=null) {
             ServerSpeakerControlService.setControllerVolume(target.level().getServer(),target.level(),ServerSpeakerRegistry.getRegistryKey(target.level(),"net_"+target.network()),null);
         }

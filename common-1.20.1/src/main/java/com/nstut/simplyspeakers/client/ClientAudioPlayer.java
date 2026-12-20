@@ -1217,7 +1217,7 @@ public class ClientAudioPlayer {
                     if (playerPos.distanceToSqr(renderPosition) < (double) cached.maxRange() * cached.maxRange()) {
                         inRange = true;
                         if (effectiveVolume > 0) {
-                            physicsAllowed &= PHYSICS.settings.allows(ClientPortableSpeakers.isPortableToken(speakerPos));
+                            physicsAllowed &= PHYSICS.settings.allows(ClientPortableSpeakers.isHandheld(speakerPos));
                         }
                     }
                     emitters.add(new SpatialAudioCalculator.SpeakerEmitter(
