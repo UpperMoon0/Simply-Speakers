@@ -468,6 +468,13 @@ public class SpeakerBlockEntity extends BlockEntity {
     @Override
     public void load(@NotNull CompoundTag tag) {
         super.load(tag);
+        // VS clears the source with an empty tag after copying its NBT. Treating
+        // that as legacy data would re-key the live transport before removal.
+        if (tag.isEmpty() && level != null && !level.isClientSide() && !registeredKey.isEmpty()) {
+            ServerSpeakerRegistry.unregisterSpeaker(level, worldPosition);
+            registeredKey = "";
+            return;
+        }
 
         boolean migratedInternalId = !tag.contains(NBT_INTERNAL_ID);
         if (tag.hasUUID(NBT_INTERNAL_ID)) {
@@ -524,6 +531,8 @@ public class SpeakerBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(@NotNull CompoundTag tag) {
         super.saveAdditional(tag);
+        if (level instanceof ServerLevel)
+            tag.putString(com.nstut.simplyspeakers.portable.MountedSpeakers.DIMENSION, ServerSpeakerRegistry.getDimension(level));
 
         tag.putUUID(NBT_INTERNAL_ID, internalStateId);
 

@@ -19,7 +19,12 @@ final class SoundPhysicsBridge {
     final SoundPhysicsSettings settings;
     interface Effects {
         void clear(int source);
+        void withWorldSource(int source, Processing processing) throws ReflectiveOperationException;
         void position(int source, double x, double y, double z);
+    }
+    @FunctionalInterface
+    interface Processing {
+        void run() throws ReflectiveOperationException;
     }
     private final Effects effects;
     private volatile Method process;
@@ -110,6 +115,11 @@ final class SoundPhysicsBridge {
             try {
                 // Sound Physics bypasses RECORDS when update_moving_sounds is off.
                 applied = true;
+                if (candidate.stereo) {
+                    effects.withWorldSource(source, () -> method.invoke(null, source,
+                            candidate.x, candidate.y, candidate.z, category, sound));
+                    return;
+                }
                 Object redirected = method.invoke(null, source, candidate.x, candidate.y, candidate.z, category, sound);
                 // The game continuously positions moving speakers. Keep its world pose
                 // even on frames when Sound Physics redirects the OpenAL source.
@@ -130,10 +140,12 @@ final class SoundPhysicsBridge {
 
     private static final class Candidate {
         final Emitter emitter;
+        final boolean stereo;
         final double distanceSquared, x, y, z;
 
-        Candidate(Emitter emitter, double distanceSquared, double x, double y, double z) {
+        Candidate(Emitter emitter, boolean stereo, double distanceSquared, double x, double y, double z) {
             this.emitter = emitter;
+            this.stereo = stereo;
             this.distanceSquared = distanceSquared;
             this.x = x;
             this.y = y;
@@ -158,14 +170,14 @@ final class SoundPhysicsBridge {
         }
 
         void offer(Emitter emitter, boolean stereo, boolean allowed, float gain, double x, double y, double z) {
-            if (process == null || stereo || !allowed || !(gain > 0) || emitter.source <= 0) {
+            if (process == null || !allowed || !(gain > 0) || emitter.source <= 0) {
                 exclude(emitter);
                 return;
             }
             double dx = x - listenerX, dy = y - listenerY, dz = z - listenerZ;
             double distanceSquared = dx * dx + dy * dy + dz * dz;
             if (distanceSquared <= (double) settings.maxDistance * settings.maxDistance) {
-                eligible.add(new Candidate(emitter, distanceSquared, x, y, z));
+                eligible.add(new Candidate(emitter, stereo, distanceSquared, x, y, z));
             } else {
                 exclude(emitter);
             }

@@ -25,6 +25,19 @@ class Forge1122GenerationTests(unittest.TestCase):
                 port.generate(output)
             generated=(output/'com/nstut/simplyspeakers/forge/SimplySpeakersForge.java').read_text(encoding='utf-8')
             self.assertIn('required-after:openui_mc@[9.8.7,);required-after:packetweave@[6.5.4,)',generated)
+    def test_train_backport_preserves_legacy_world_lookup_and_handheld_codec(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            port.generate(Path(tmp))
+            src = Path(tmp) / 'com/nstut/simplyspeakers'
+            routing = (src / 'portable/MountedSpeakers.java').read_text(encoding='utf-8')
+            self.assertIn('level.isBlockLoaded(pos) ? level.getTileEntity(pos) : null', routing)
+            self.assertFalse((src / 'portable/MountedBlockData.java').exists())
+            self.assertFalse((src / 'compat/create').exists())
+            packet = (src / 'network/OpenPortableSpeakerPacketS2C.java').read_text(encoding='utf-8')
+            self.assertNotIn('buffer.readNbt(', packet)
+            self.assertNotIn('buffer.writeNbt(', packet)
+            self.assertIn('kind = MAIN;', packet)
+
     def test_download_readiness_report_uses_native_chat_packet(self):
         source=port.ROOT/'shared/runtime-verification/src/main/java/com/nstut/simplyspeakers/client/LiveDownloadClientProbe.java'
         generated=port.convert(source.read_text(encoding='utf-8'),source.name)

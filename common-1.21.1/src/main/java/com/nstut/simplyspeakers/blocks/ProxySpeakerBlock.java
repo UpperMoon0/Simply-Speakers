@@ -108,16 +108,14 @@ public class ProxySpeakerBlock extends BaseEntityBlock {
     public void onRemove(@NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos,
                          @NotNull BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock()) && !level.isClientSide) {
-            if (isMoving) {
-                // Create removes the block entity before replacing its block with air.
-                com.nstut.simplyspeakers.speakers.ServerSpeakerRegistry.unregisterProxySpeaker(level, pos);
-                super.onRemove(state, level, pos, newState, true);
-                return;
-            }
-            BlockEntity blockEntity = level.getBlockEntity(pos);
+            // Ship assembly can remove the entity before replacing the block, even
+            // without the moving flag. Detach by position and retain the copied state.
+            BlockEntity blockEntity = isMoving ? null : level.getBlockEntity(pos);
             if (blockEntity instanceof ProxySpeakerBlockEntity proxySpeakerEntity) {
                 proxySpeakerEntity.stopAudio();
                 com.nstut.simplyspeakers.speakers.ServerSpeakerRegistry.unregisterProxySpeaker(level, pos, proxySpeakerEntity.getSpeakerId());
+            } else {
+                com.nstut.simplyspeakers.speakers.ServerSpeakerRegistry.unregisterProxySpeaker(level, pos);
             }
         }
         super.onRemove(state, level, pos, newState, isMoving);

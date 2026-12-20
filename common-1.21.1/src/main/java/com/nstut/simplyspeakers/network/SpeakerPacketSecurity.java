@@ -142,8 +142,8 @@ public final class SpeakerPacketSecurity {
         }
         String newId = newSpeakerId == null ? "" : newSpeakerId.trim();
         if (!SpeakerLink.fitsNewLink(ServerSpeakerRegistry.getDimension(player.level()), newId)) return false;
-        if (be instanceof com.nstut.simplyspeakers.portable.PortableSpeakerEndpoint
-                && newId.length() > com.nstut.simplyspeakers.portable.PortableSpeakerEndpoint.MAX_SPEAKER_ID_LENGTH) return false;
+        if (be instanceof com.nstut.simplyspeakers.portable.PortableSpeakerEndpoint endpoint
+                && !endpoint.acceptsLink(newId)) return false;
         if (SpeakerLink.isLinkableId(newId)) {
             SpeakerState destination = ServerSpeakerRegistry.getSpeakerState(player.level(), "net_" + newId);
             if (destination != null && !SpeakerPermissions.canManage(destination, player.getUUID(), isOp)) {

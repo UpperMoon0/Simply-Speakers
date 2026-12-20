@@ -1,5 +1,6 @@
 package com.nstut.simplyspeakers.blocks.entities;
 
+import com.nstut.simplyspeakers.portable.MountedSpeakers;
 import com.nstut.simplyspeakers.Config;
 import com.nstut.simplyspeakers.SpeakerLink;
 import com.nstut.simplyspeakers.SpeakerSettings;
@@ -60,6 +61,15 @@ public class ProxySpeakerBlockEntity extends BlockEntity {
         }
     }
 
+    @Override public void setChanged() {
+        if (MountedSpeakers.isMounted(worldPosition)) MountedSpeakers.save(this);
+        else super.setChanged();
+    }
+
+    private void notifyWorld() {
+        if (!MountedSpeakers.isMounted(worldPosition)) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+    }
+
     public void setProxyPlaying(boolean proxyPlaying) {
         controllerDriven = false;
         updateProxyPlaying(proxyPlaying);
@@ -75,7 +85,7 @@ public class ProxySpeakerBlockEntity extends BlockEntity {
         this.isProxyPlaying = proxyPlaying;
         setChanged();
         if (level != null) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            notifyWorld();
             if (!level.isClientSide()) {
                 updateEmitterSnapshot();
                 if (!isProxyPlaying) {
@@ -92,7 +102,7 @@ public class ProxySpeakerBlockEntity extends BlockEntity {
         if (level != null && !level.isClientSide()) {
             this.maxVolume = val;
             setChanged();
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            notifyWorld();
             updateEmitterSnapshot();
             if (level instanceof ServerLevel serverLevel) ServerPlaybackManager.refreshSettings(serverLevel.getServer(), serverLevel, ServerSpeakerRegistry.getDimension(level) + "/net_" + speakerId.trim());
         } else if (level != null) {
@@ -111,7 +121,7 @@ public class ProxySpeakerBlockEntity extends BlockEntity {
         if (level != null && !level.isClientSide()) {
             this.maxRange = val;
             setChanged();
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            notifyWorld();
             updateEmitterSnapshot();
             if (level instanceof ServerLevel serverLevel) ServerPlaybackManager.refreshSettings(serverLevel.getServer(), serverLevel, ServerSpeakerRegistry.getDimension(level) + "/net_" + speakerId.trim());
         } else if (level != null) {
@@ -130,7 +140,7 @@ public class ProxySpeakerBlockEntity extends BlockEntity {
         if (level != null && !level.isClientSide()) {
             this.audioDropoff = val;
             setChanged();
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            notifyWorld();
             updateEmitterSnapshot();
             if (level instanceof ServerLevel serverLevel) ServerPlaybackManager.refreshSettings(serverLevel.getServer(), serverLevel, ServerSpeakerRegistry.getDimension(level) + "/net_" + speakerId.trim());
         } else if (level != null) {
@@ -160,7 +170,7 @@ public class ProxySpeakerBlockEntity extends BlockEntity {
             }
             this.speakerId = newSpeakerId;
             setChanged();
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            notifyWorld();
 
             if (!oldSpeakerId.equals(newSpeakerId)) {
                 if (SpeakerLink.isLinkableId(oldSpeakerId)) {
@@ -271,7 +281,7 @@ public class ProxySpeakerBlockEntity extends BlockEntity {
         if (level == null || level.isClientSide()) return;
         updateEmitterSnapshot();
         setChanged();
-        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        notifyWorld();
     }
 
     public void stopAudio() {
@@ -298,6 +308,13 @@ public class ProxySpeakerBlockEntity extends BlockEntity {
     @Override
     public void load(@NotNull CompoundTag tag) {
         super.load(tag);
+        // VS clears the source with an empty tag after copying its NBT. Treating
+        // that as legacy data would re-key the live transport before removal.
+        if (tag.isEmpty() && level != null && !level.isClientSide() && !registeredId.isEmpty()) {
+            ServerSpeakerRegistry.unregisterProxySpeaker(level, worldPosition);
+            registeredId = "";
+            return;
+        }
 
         speakerId = tag.contains(NBT_SPEAKER_ID) ? tag.getString(NBT_SPEAKER_ID) : "";
         isProxyPlaying = true; // Loaded controller inputs re-establish their own output intent.
@@ -319,6 +336,8 @@ public class ProxySpeakerBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(@NotNull CompoundTag tag) {
         super.saveAdditional(tag);
+        if (level instanceof ServerLevel)
+            tag.putString(com.nstut.simplyspeakers.portable.MountedSpeakers.DIMENSION, ServerSpeakerRegistry.getDimension(level));
 
         if (!speakerId.isEmpty()) {
             tag.putString(NBT_SPEAKER_ID, speakerId);
@@ -346,4 +365,3 @@ public class ProxySpeakerBlockEntity extends BlockEntity {
         load(tag);
     }
 }
-

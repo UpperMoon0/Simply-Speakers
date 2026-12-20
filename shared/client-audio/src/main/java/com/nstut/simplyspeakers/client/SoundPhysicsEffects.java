@@ -5,6 +5,7 @@ import org.lwjgl.openal.AL10;
 import org.lwjgl.openal.AL11;
 import org.lwjgl.openal.ALC10;
 import org.lwjgl.openal.EXTEfx;
+import org.lwjgl.openal.SOFTDeferredUpdates;
 
 /** Restore the OpenAL defaults of a source owned exclusively by Simply Speakers. */
 final class SoundPhysicsEffects implements SoundPhysicsBridge.Effects {
@@ -14,6 +15,26 @@ final class SoundPhysicsEffects implements SoundPhysicsBridge.Effects {
 
     @Override public void position(int source, double x, double y, double z) {
         AL10.alSource3f(source, AL10.AL_POSITION, (float) x, (float) y, (float) z);
+    }
+
+    // Sound Physics skips relative sources. Let it calculate EFX from the supplied
+    // world pose, but never keep its redirected position on a centered stereo stream.
+    @Override public void withWorldSource(int source, SoundPhysicsBridge.Processing processing)
+            throws ReflectiveOperationException {
+        boolean defer = AL.getCapabilities().AL_SOFT_deferred_updates
+                && !AL10.alGetBoolean(SOFTDeferredUpdates.AL_DEFERRED_UPDATES_SOFT);
+        if (defer) SOFTDeferredUpdates.alDeferUpdatesSOFT();
+        try {
+            AL10.alSourcei(source, AL10.AL_SOURCE_RELATIVE, AL10.AL_FALSE);
+            processing.run();
+        } finally {
+            try {
+                position(source, 0, 0, 0);
+                AL10.alSourcei(source, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE);
+            } finally {
+                if (defer) SOFTDeferredUpdates.alProcessUpdatesSOFT();
+            }
+        }
     }
 
     // Sound Physics setDefaultEnvironment retains air absorption and does nothing

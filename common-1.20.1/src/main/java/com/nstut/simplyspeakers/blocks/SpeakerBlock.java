@@ -99,10 +99,14 @@ public class SpeakerBlock extends BaseEntityBlock {
     public void onRemove(@NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos,
                          @NotNull BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock()) && !level.isClientSide) {
-            BlockEntity blockEntity = level.getBlockEntity(pos);
+            // Ship assembly can remove the entity before replacing the block, even
+            // without the moving flag. Detach by position and retain the copied state.
+            BlockEntity blockEntity = isMoving ? null : level.getBlockEntity(pos);
             if (blockEntity instanceof SpeakerBlockEntity speakerEntity) {
                 speakerEntity.detachEmitterForPowerOff();
                 com.nstut.simplyspeakers.speakers.ServerSpeakerRegistry.unregisterSpeaker(level, pos, speakerEntity.getStateKey());
+            } else {
+                com.nstut.simplyspeakers.speakers.ServerSpeakerRegistry.unregisterSpeaker(level, pos);
             }
         }
         super.onRemove(state, level, pos, newState, isMoving);

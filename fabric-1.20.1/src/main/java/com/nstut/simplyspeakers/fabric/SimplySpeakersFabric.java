@@ -30,6 +30,9 @@ public class SimplySpeakersFabric implements ModInitializer {
         
         // Initialize the common elements of our mod
         SimplySpeakers.init();
+        if (FabricLoader.getInstance().isModLoaded("create")) {
+            com.nstut.simplyspeakers.compat.create.CreateTrains.register();
+        }
 
         // Peripheral lookup requires the registered speaker block entity type.
         if (FabricLoader.getInstance().isModLoaded("computercraft")) {

@@ -399,6 +399,11 @@ class PortableSpeakerIntegrationTest {
         protectedNetwork.setAccessMode(SpeakerAccess.OWNER_ONLY);
         ServerSpeakerRegistry.updateSpeakerStateByFullKey("minecraft:overworld/net_protected", protectedNetwork);
         assertFalse(SpeakerPacketSecurity.canRelinkSpeaker(owner, endpoint.getBlockPos(), "protected"));
-        assertTrue(SpeakerPacketSecurity.canRelinkSpeaker(owner, endpoint.getBlockPos(), "new_station"));
+        String limit = "h".repeat(128);
+        assertTrue(SpeakerPacketSecurity.canRelinkSpeaker(owner, endpoint.getBlockPos(), limit));
+        assertFalse(SpeakerPacketSecurity.canRelinkSpeaker(owner, endpoint.getBlockPos(), limit + "x"));
+        String original = endpoint.getSpeakerId();
+        endpoint.setSpeakerId(limit + "x");
+        assertEquals(original, endpoint.getSpeakerId());
     }
 }

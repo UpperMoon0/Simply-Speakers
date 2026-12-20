@@ -46,6 +46,13 @@ public class ProxySpeakerScreen extends SimplySpeakersUiScreen {
 
     private final List<Subscription> sliderSubs = new ArrayList<>();
 
+    private ProxySpeakerBlockEntity mounted;
+
+    public ProxySpeakerScreen(ProxySpeakerBlockEntity mounted) {
+        this(mounted.getBlockPos());
+        this.mounted = mounted;
+    }
+
     public ProxySpeakerScreen(BlockPos blockEntityPos) {
         super(Component.translatable("gui.simplyspeakers.proxy_speaker.title"));
         this.blockEntityPos = blockEntityPos;
@@ -178,7 +185,7 @@ public class ProxySpeakerScreen extends SimplySpeakersUiScreen {
             this.speaker = null;
             return;
         }
-        BlockEntity blockEntity = Minecraft.getInstance().level.getBlockEntity(blockEntityPos);
+        BlockEntity blockEntity = (mounted != null ? mounted : Minecraft.getInstance().level.getBlockEntity(blockEntityPos));
         if (blockEntity instanceof ProxySpeakerBlockEntity proxy) {
             this.speaker = proxy;
         } else {

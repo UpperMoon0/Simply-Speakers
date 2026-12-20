@@ -41,6 +41,8 @@ public class SetSpeakerIdPacketC2S {
             // Handle both speaker block entity types
             if (SpeakerPacketSecurity.resolveTarget(player, pkt.blockPos) instanceof SpeakerBlockEntity speaker) {
                 speaker.setSpeakerId(pkt.speakerId);
+                if (com.nstut.simplyspeakers.portable.MountedSpeakers.isMounted(pkt.blockPos))
+                    com.nstut.simplyspeakers.portable.MountedSpeakers.open(player, pkt.blockPos);
             } else if (SpeakerPacketSecurity.resolveTarget(player, pkt.blockPos) instanceof ProxySpeakerBlockEntity proxySpeaker) {
                 proxySpeaker.setSpeakerId(pkt.speakerId);
             }

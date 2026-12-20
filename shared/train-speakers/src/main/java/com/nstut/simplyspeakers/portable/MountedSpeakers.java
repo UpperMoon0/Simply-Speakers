@@ -96,7 +96,7 @@ public final class MountedSpeakers {
             } else {
                 endpoint = kind == Kind.CONTROLLER ? new RedstoneControllerBlockEntity(token, state)
                         : new ProxySpeakerBlockEntity(token, state);
-                endpoint.loadWithComponents(data.copy(), level.registryAccess());
+                MountedBlockData.load(endpoint, data.copy(), level);
             }
             endpoint.setLevel(level);
             next++;
@@ -153,7 +153,7 @@ public final class MountedSpeakers {
             mount.data.putString("SpeakerID", main.getSpeakerId());
         } else {
             mount.data.remove("SpeakerID");
-            mount.data.merge(endpoint.getUpdateTag(endpoint.getLevel().registryAccess()));
+            mount.data.merge(MountedBlockData.save(endpoint));
         }
     }
 
@@ -178,7 +178,7 @@ public final class MountedSpeakers {
             PortableSpeakerManager.sendOpen(player, main);
         } else if (endpoint != null) {
             var mount = mounts.get(token);
-            var tag = endpoint.getUpdateTag(player.level().registryAccess());
+            var tag = MountedBlockData.save(endpoint);
             tag.remove("Owner");
             tag.remove("Actor");
             OpenPortableSpeakerPacketS2C.sendToPlayer(player, new OpenPortableSpeakerPacketS2C(token,
