@@ -32,6 +32,7 @@ public final class GamePauseClientProbe {
     private GamePauseClientProbe(){}
     public static void tick(Minecraft mc){
         if(!GamePauseServerProbe.enabled()||phase==5)return;
+        if(GamePauseServerProbe.edges()){GamePauseEdgeClientProbe.tick(mc);return;}
         try{
             require(System.nanoTime()-start<180_000_000_000L,"native pause probe timed out at phase "+phase);
             if(phase==0){

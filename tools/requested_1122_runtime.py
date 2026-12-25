@@ -25,6 +25,11 @@ PHASES = ('started', 'paused', 'resumed', 'stopped')
 GAME_PAUSE_MARKERS = ('SS_GAMEPAUSE_SETUP', 'SS_GAMEPAUSE_START', 'SS_GAMEPAUSE_HELD',
                       'SS_GAMEPAUSE_RESUME', 'SS_GAMEPAUSE_UI ', 'SS_GAMEPAUSE_UI_PROGRESS', 'SS_GAMEPAUSE_PROXY_VOLUME_PASS',
                       'SS_GAMEPAUSE_ADVANCE', 'SS_GAMEPAUSE_PASS')
+EDGE_MARKERS = ('SS_GAMEPAUSE_HTTP_START', 'SS_GAMEPAUSE_EDGE_STARTUP_PASS',
+                'SS_GAMEPAUSE_EDGE_STARTUP_RESUME', 'SS_GAMEPAUSE_EDGE_REMOTE_EOF_HELD',
+                'SS_GAMEPAUSE_EDGE_REMOTE_ADVANCE', 'SS_GAMEPAUSE_EDGE_LOCAL_EOF_HELD',
+                'SS_GAMEPAUSE_EDGE_REPEAT_PASS', 'SS_GAMEPAUSE_EDGE_LOOP_HELD',
+                'SS_GAMEPAUSE_EDGE_LOOP_PASS', 'SS_GAMEPAUSE_HTTP_STOP', 'SS_GAMEPAUSE_EDGE_PASS')
 CLIENT_MARKERS = (
     'SIMPLYSPEAKERS_RUNTIME_JVM role=client major=8 ',
     'SIMPLYSPEAKERS_1122_CLIENT_JOIN_PASS',
@@ -141,23 +146,38 @@ def validate_game_pause(text: str) -> None:
         raise RuntimeError('Incomplete or failed repeated native pause witness')
 
 
-def run_game_pause(args, report_dir: Path, vbr: bool = False) -> None:
+def validate_game_pause_edges(text: str) -> None:
+    validate_log(text, EDGE_MARKERS)
+    if 'SS_GAMEPAUSE_EDGE_FAIL' in text or any(text.count(marker+' ') != 1 for marker in EDGE_MARKERS):
+        raise RuntimeError('Incomplete or duplicated native pause edge witness')
+
+
+def run_game_pause(args, report_dir: Path, vbr: bool = False, edges: bool = False) -> None:
+    if vbr and edges: raise ValueError('Distinct native pause fixtures required')
     directory=ROOT/'forge-1.12.2/run/game-pause-acceptance'/('run-'+str(time.time_ns()))
     directory.mkdir(parents=True, exist_ok=False)
     (directory/'options.txt').write_text('pauseOnLostFocus:false\nrenderDistance:3\nmaxFps:30\nguiScale:2\nsoundCategory_master:1.0\nsoundCategory_record:1.0\n', encoding='utf-8')
     option='-PgamePauseRunDir='+str(directory.resolve())
     options=[option]+(['-PgamePauseVbr=true'] if vbr else [])
+    if edges:
+        # Standard policy is enabled only in the fresh disposable test directory.
+        (directory/'config').mkdir()
+        (directory/'config/simplyspeakers.cfg').write_text('general {\n    B:allowRemoteStreams=true\n}\n', encoding='utf-8')
+        options.append('-PgamePauseEdges=true')
     task='runGamePauseAcceptance'
     run_preparation(command(ROOT, task, args.openui_jar, args.packetweave_jar)+options+['--init-script',str(ROOT/'tools/prepare_requested_1122_runtime.gradle')],ROOT,args.timeout,'prepare-native-game-pause')
     output=live.OutputPump(live.popen(client_command(ROOT,args.openui_jar,args.packetweave_jar,task)+options,ROOT),'native-game-pause1122')
     try:
-        output.wait_for_all(GAME_PAUSE_MARKERS,args.timeout)
+        output.wait_for_all(EDGE_MARKERS if edges else GAME_PAUSE_MARKERS,args.timeout)
         if output.process.wait(timeout=30)!=0: raise RuntimeError('Native game pause wrapper did not exit cleanly')
     finally:
         live.stop_tree(output.process)
         output.thread.join(timeout=5)
-        (report_dir/('game-pause-vbr.log' if vbr else 'game-pause.log')).write_text(''.join(output.history), encoding='utf-8')
+        (report_dir/('game-pause-edges.log' if edges else 'game-pause-vbr.log' if vbr else 'game-pause.log')).write_text(''.join(output.history), encoding='utf-8')
         if output.thread.is_alive(): raise RuntimeError('Native game pause output reader did not drain')
+    if edges:
+        validate_game_pause_edges(''.join(output.history))
+        return
     validate_game_pause(''.join(output.history))
     expected='SS_GAMEPAUSE_SETUP vbr='+str(vbr).lower()
     if expected not in ''.join(output.history): raise RuntimeError('Incorrect native game pause media fixture')
@@ -223,6 +243,8 @@ def run(args) -> None:
                 receipt['game_pause_verified'] = True
                 run_game_pause(args, report_dir, vbr=True)
                 receipt['game_pause_vbr_verified'] = True
+                run_game_pause(args, report_dir, edges=True)
+                receipt['game_pause_edges_verified'] = True
             except Exception as error:
                 cleanup_errors.append('Native game pause acceptance: '+str(error))
         receipt['result'] = 'passed' if verified and not cleanup_errors else 'not-completed'
@@ -235,8 +257,26 @@ def main() -> int:
     parser.add_argument('--openui-jar', type=Path, required=True)
     parser.add_argument('--packetweave-jar', type=Path, required=True)
     parser.add_argument('--timeout', type=int, default=600)
+    parser.add_argument('--game-pause-edges-only', action='store_true', help='Run disposable integrated native edge probe only (no dedicated server)')
     args = parser.parse_args()
-    with checkout_lock(ROOT, 'requested1122-runtime.lock'): run(args)
+    with checkout_lock(ROOT, 'requested1122-runtime.lock'):
+        if args.game_pause_edges_only:
+            report_dir=ROOT/'forge-1.12.2/run/game-pause-acceptance/receipts'
+            report_dir.mkdir(parents=True,exist_ok=True)
+            receipt={'mode':'development-classes-integrated-edges','physical_audibility_tested':False,
+                     'dependencies':{'openui':artifact(args.openui_jar),'packetweave':artifact(args.packetweave_jar)},
+                     'source_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
+                     'source_dirty':bool(subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True).strip()),
+                     'result':'not-completed'}
+            path=report_dir/'edges-receipt.json'
+            path.write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
+            try:
+                run_game_pause(args,report_dir,edges=True)
+                receipt['game_pause_edges_verified']=True
+                receipt['result']='passed'
+            finally:
+                path.write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
+        else: run(args)
     return 0
 
 if __name__ == '__main__':

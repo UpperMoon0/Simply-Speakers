@@ -27,19 +27,24 @@ public final class GamePauseServerProbe {
     private static BlockPos pos, powerPos;
     private static ProxySpeakerBlockEntity proxy;
     public static volatile boolean decreaseProxyVolume;
+    public static volatile boolean startStandaloneLoop;
+    private static boolean standaloneStarted;
+    public static final int EDGE_SECONDS=8;
     private static boolean volumeChanged;
     private static WorldServer world;
-    private static int warmup;
+    private static int warmup, trackOrdinal;
+    private static String previousAudioId;
     public static volatile Snapshot sample;
     public static final class Snapshot {
-        public final long tick; public final float elapsed; public final int generation;
+        public final long tick; public final float elapsed; public final int generation, trackOrdinal;
         public final String audioId, firstId, secondId; public final BlockPos position; public final float proxyVolume;
-        Snapshot(long tick, float elapsed, int generation, String audioId, String firstId, String secondId, BlockPos position, float proxyVolume) {
-            this.tick=tick;this.elapsed=elapsed;this.generation=generation;this.audioId=audioId;this.firstId=firstId;this.secondId=secondId;this.position=position;this.proxyVolume=proxyVolume;
+        Snapshot(long tick, float elapsed, int generation, String audioId, String firstId, String secondId, BlockPos position, float proxyVolume, int trackOrdinal) {
+            this.tick=tick;this.elapsed=elapsed;this.generation=generation;this.audioId=audioId;this.firstId=firstId;this.secondId=secondId;this.position=position;this.proxyVolume=proxyVolume;this.trackOrdinal=trackOrdinal;
         }
     }
     private GamePauseServerProbe() {}
     public static boolean enabled(){return Boolean.getBoolean(PROPERTY);}
+    public static boolean edges(){return enabled()&&Boolean.getBoolean("simplyspeakers.gamePauseEdges");}
     public static void tick(MinecraftServer server) {
         if(!enabled())return;
         if(server.isDedicatedServer())throw new IllegalStateException("Pause fixture requires disposable integrated server");
@@ -55,18 +60,24 @@ public final class GamePauseServerProbe {
                 require(world.setBlockState(proxyPos,BlockRegistries.PROXY_SPEAKER.get().getDefaultState(),3),"proxy placement");
                 proxy=(ProxySpeakerBlockEntity)world.getTileEntity(proxyPos); proxy.setSpeakerId(ID);
                 String fixture=System.getProperty("simplyspeakers.gamePauseVbrFixture", "");
-                boolean vbr=!fixture.isEmpty();firstDuration=vbr?VBR_SECONDS:FIRST_SECONDS;
+                boolean vbr=!fixture.isEmpty();firstDuration=edges()?EDGE_SECONDS:vbr?VBR_SECONDS:FIRST_SECONDS;
                 AudioFileMetadata a;
-                try(java.io.InputStream input=vbr?new java.io.FileInputStream(fixture):new ByteArrayInputStream(WaveFixture.tone(FIRST_SECONDS))){
-                    a=SimplySpeakers.getAudioFileManager().saveFile(input,vbr?"pause-native-a.mp3":"pause-native-a.wav",player.getUniqueID().toString());
+                if(edges()){
+                    require(com.nstut.simplyspeakers.Config.isRemoteStreamingAllowed(),"isolated fixture must explicitly enable standard remote policy");
+                    a=new AudioFileMetadata(GamePauseHttpFixture.URL,"pause-edge-remote.wav");
+                }else{
+                    try(java.io.InputStream input=vbr?new java.io.FileInputStream(fixture):new ByteArrayInputStream(WaveFixture.tone(FIRST_SECONDS))){
+                        a=SimplySpeakers.getAudioFileManager().saveFile(input,vbr?"pause-native-a.mp3":"pause-native-a.wav",player.getUniqueID().toString());
+                    }
+                    require(Math.abs(a.getDurationSeconds()-firstDuration)<.01,"manifest A duration");
                 }
-                AudioFileMetadata b=SimplySpeakers.getAudioFileManager().saveFile(new ByteArrayInputStream(WaveFixture.tone(16)),"pause-native-b.wav",player.getUniqueID().toString());
-                require(Math.abs(a.getDurationSeconds()-firstDuration)<.01,"manifest A duration");
-                require(Math.abs(b.getDurationSeconds()-16)<.01,"manifest B duration");
+                int bSeconds=edges()?EDGE_SECONDS:16;
+                AudioFileMetadata b=SimplySpeakers.getAudioFileManager().saveFile(new ByteArrayInputStream(WaveFixture.tone(bSeconds)),"pause-native-b.wav",player.getUniqueID().toString());
+                require(Math.abs(b.getDurationSeconds()-bSeconds)<.01,"manifest B duration");
                 first=a.getUuid();second=b.getUuid();
                 SpeakerState state=ServerSpeakerRegistry.getSpeakerStateByFullKey(key);
                 state.setOwnerUuid(player.getUniqueID()); state.setAudioId(first);state.setAudioFilename(a.getOriginalFilename());state.setMaxRange(64);state.setMaxVolume(.2f);
-                state.getPlaylist().add(first,a.getOriginalFilename());state.getPlaylist().add(second,b.getOriginalFilename());state.getPlaylist().setCurrentIndex(0);state.getPlaylist().setRepeatMode(RepeatMode.NONE);state.setPlaylistSourceActive(true);
+                state.getPlaylist().add(first,a.getOriginalFilename());state.getPlaylist().add(second,b.getOriginalFilename());state.getPlaylist().setCurrentIndex(0);state.getPlaylist().setRepeatMode(edges()?RepeatMode.PLAYLIST:RepeatMode.NONE);state.setPlaylistSourceActive(true);
                 ServerSpeakerRegistry.updateSpeakerStateByFullKey(key,state);
                 BlockPos controllerPos=pos.add(0,0,2);powerPos=controllerPos.add(0,0,1);
                 require(world.setBlockState(controllerPos,BlockRegistries.REDSTONE_CONTROLLER.get().getDefaultState(),3),"controller placement");
@@ -78,8 +89,15 @@ public final class GamePauseServerProbe {
             }catch(Exception e){throw new IllegalStateException("SS_GAMEPAUSE_SETUP_FAIL",e);}
         }
         if(decreaseProxyVolume&&!volumeChanged){volumeChanged=true;world.setBlockToAir(powerPos);}
-        SpeakerState state=ServerSpeakerRegistry.getSpeakerStateByFullKey(key);long tick=world.getTotalWorldTime();
-        sample=new Snapshot(tick,state.getPlaybackPositionSeconds(tick),state.getPlaybackSessionGeneration(),state.getAudioId(),first,second,pos,proxy.getEffectiveVolume());
+        SpeakerState state=ServerSpeakerRegistry.getSpeakerStateByFullKey(key);
+        if(edges()&&startStandaloneLoop&&!standaloneStarted){
+            standaloneStarted=true;state.setPlaylistSourceActive(false);state.setLooping(true);state.setAudioId(second);state.setAudioFilename("pause-native-b.wav");
+            require(state.isPlaybackLooping(),"standalone decoder loop not configured");
+            require(ServerSpeakerControlService.restart(server,world,key),"standalone loop restart");
+        }
+        long tick=world.getTotalWorldTime();
+        if(!java.util.Objects.equals(previousAudioId,state.getAudioId())){previousAudioId=state.getAudioId();trackOrdinal++;}
+        sample=new Snapshot(tick,state.getPlaybackPositionSeconds(tick),state.getPlaybackSessionGeneration(),state.getAudioId(),first,second,pos,proxy.getEffectiveVolume(),trackOrdinal);
     }
     private static void require(boolean condition,String message){if(!condition)throw new IllegalStateException(message);}
 }

@@ -91,7 +91,8 @@ class Requested1122RuntimeTest(unittest.TestCase):
             self.assertEqual(not(client_exit or undrained or cleanup_error or server_exit or late_fatal),pause.called)
             self.assertEqual(receipt['result']=='passed',receipt.get('game_pause_verified',False))
             self.assertEqual(receipt['result']=='passed',receipt.get('game_pause_vbr_verified',False))
-            if receipt['result']=='passed': self.assertEqual(2,pause.call_count)
+            self.assertEqual(receipt['result']=='passed',receipt.get('game_pause_edges_verified',False))
+            if receipt['result']=='passed': self.assertEqual(3,pause.call_count)
 
     def test_pass_requires_clean_client_exit_and_drained_owned_outputs(self):self.completion_fixture()
     def test_failed_client_wrapper_cannot_qualify_from_markers(self):self.completion_fixture(client_exit=1)
@@ -168,6 +169,14 @@ class Requested1122RuntimeTest(unittest.TestCase):
     @unittest.skipUnless(os.name == 'posix', 'Owned display command uses a POSIX shell')
     def test_successful_query_preserves_display_and_literal_client_arguments(self):
         self.display_query_fixture(0)
+
+    def test_game_pause_edge_witness_requires_each_unique_native_phase(self):
+        witness='\n'.join(marker+' evidence' for marker in native.EDGE_MARKERS)
+        native.validate_game_pause_edges(witness)
+        for marker in native.EDGE_MARKERS:
+            with self.assertRaises(RuntimeError):native.validate_game_pause_edges(witness.replace(marker+' evidence','missing'))
+        with self.assertRaises(RuntimeError):native.validate_game_pause_edges(witness+'\nSS_GAMEPAUSE_EDGE_FAIL')
+        with self.assertRaises(RuntimeError):native.validate_game_pause_edges(witness+'\nSS_GAMEPAUSE_EDGE_REPEAT_PASS duplicate')
 
     def test_lwjgl_diagnostics_are_scoped_to_opt_in_client_without_disabling_xrandr(self):
         build = (native.ROOT / 'forge-1.12.2/build.gradle').read_text()

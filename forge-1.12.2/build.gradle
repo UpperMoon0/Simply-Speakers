@@ -71,6 +71,8 @@ minecraft {
                 throw new GradleException('gamePauseRunDir must be an isolated child of run/game-pause-acceptance')
             workingDirectory pauseDir
             property 'simplyspeakers.gamePauseAcceptance','true'
+            if(project.findProperty('gamePauseEdges') == 'true')
+                property 'simplyspeakers.gamePauseEdges','true'
             if(project.findProperty('gamePauseVbr') == 'true')
                 property 'simplyspeakers.gamePauseVbrFixture', project.file('../common/src/test/resources/audio/pause-vbr.mp3').absolutePath
             args '--username','SSPauseClient','--width','640','--height','480'
