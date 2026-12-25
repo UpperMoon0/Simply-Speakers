@@ -112,11 +112,11 @@ class EvergreenDocumentationTest(unittest.TestCase):
             with self.subTest(version=version):
                 self.assertNotRegex(f"Install PacketWeave {version} or newer.", pattern)
 
-    def test_versioned_acceptance_snapshot_preserves_source_pins(self):
-        content = (ROOT / "changelog/0.10.3-requested-generations.md").read_text(encoding="utf-8")
-        self.assertRegex(content, dependency_pattern("PacketWeave", "0.1.5"))
-        self.assertRegex(content, dependency_pattern("OpenUI MC", "0.0.15"))
-        self.assertIn("../docs/requested-port-dependencies.json", content)
+    def test_changelog_contains_only_release_notes(self):
+        for path in (ROOT / "changelog").iterdir():
+            with self.subTest(path=path.name):
+                self.assertTrue(path.is_file())
+                self.assertRegex(path.name, r"^\d+\.\d+\.\d+\.md$")
 
 
 if __name__ == "__main__":

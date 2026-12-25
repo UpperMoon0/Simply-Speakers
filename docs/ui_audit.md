@@ -12,5 +12,5 @@ review. Preserve screenshots and exact test receipts for each
 release. Do not infer a pass for one loader from a different loader's
 successful run, or count an interrupted run as complete.
 
-Historical screenshots, run counts and scoped pass/failure evidence
-are retained in the [dated UI audit](../changelog/2026-10-ui-audit.md).
+Attach screenshots, run counts and scoped pass/failure evidence to the
+corresponding pull request or CI run. Keep release changelogs user-facing.
