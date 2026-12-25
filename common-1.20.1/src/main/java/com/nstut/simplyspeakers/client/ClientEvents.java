@@ -23,6 +23,7 @@ public class ClientEvents {
     }
 
     private static void onClientTick(Minecraft client) {
+        if (client.level != null && client.player != null) ClientAudioPlayer.setGamePaused(client.isPaused());
         if (client.level == null || client.player == null) DirectionalPreview.clear();
         ClientPortableSpeakers.tick();
         SpeakerUiPreviewProbe.tick(client);

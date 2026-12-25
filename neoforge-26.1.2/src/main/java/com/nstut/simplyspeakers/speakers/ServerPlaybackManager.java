@@ -51,6 +51,8 @@ public final class ServerPlaybackManager {
         final int playbackGeneration;
         final String audioId;
         final Set<UUID> reported = ConcurrentHashMap.newKeySet();
+        boolean integratedReady;
+        long integratedReadyTick;
 
         RemoteEofReports(int playbackGeneration, String audioId) {
             this.playbackGeneration = playbackGeneration;
@@ -192,6 +194,28 @@ public final class ServerPlaybackManager {
     // Remote URL track EOF
     // ------------------------------------------------------------------
 
+    /** The integrated server can process queued packet tasks while simulation is paused. */
+    private static void completeRemoteEofIfReady(MinecraftServer server, String fullStateKey,
+            RemoteEofReports reports, StateQuorum target, SpeakerState state, boolean fromTick) {
+        if (!RemoteEofQuorumEvaluator.shouldAdvance(reports.reported, target.quorum())) {
+            reports.integratedReady = false;
+            return;
+        }
+        if (!server.isDedicatedServer()) {
+            long now = target.level().getGameTime();
+            // Require an actual subsequent world tick, not a server task or a
+            // paused connection tick. Recording reports is safe during a pause.
+            if (!fromTick || !reports.integratedReady) {
+                reports.integratedReady = true;
+                reports.integratedReadyTick = now;
+                return;
+            }
+            if (reports.integratedReadyTick == now) return;
+        }
+        if (pendingRemoteEof.remove(fullStateKey, reports))
+            advancePlaylistOrStop(server, target.level(), target.emitter(), state);
+    }
+
     /** Clears pending EOF reports at a semantic playback boundary. */
     public static synchronized void beginNewPlaybackSession(String fullStateKey) {
         if (fullStateKey != null) pendingRemoteEof.remove(fullStateKey);
@@ -217,6 +241,10 @@ public final class ServerPlaybackManager {
     }
 
     private static void reevaluateRemoteEofQuorum(MinecraftServer server, String fullStateKey) {
+        reevaluateRemoteEofQuorum(server, fullStateKey, false);
+    }
+
+    private static void reevaluateRemoteEofQuorum(MinecraftServer server, String fullStateKey, boolean fromTick) {
         if (server == null || fullStateKey == null) return;
         RemoteEofReports reports = pendingRemoteEof.get(fullStateKey);
         if (reports == null || reports.reported.isEmpty()) return;
@@ -234,10 +262,7 @@ public final class ServerPlaybackManager {
         }
         StateQuorum target = computeStateQuorum(server, fullStateKey);
         if (target == null) return;
-        if (RemoteEofQuorumEvaluator.shouldAdvance(reports.reported, target.quorum())
-                && pendingRemoteEof.remove(fullStateKey, reports)) {
-            advancePlaylistOrStop(server, target.level(), target.emitter(), state);
-        }
+        completeRemoteEofIfReady(server, fullStateKey, reports, target, state, fromTick);
     }
 
     private static void reevaluateAllPendingRemoteEof(MinecraftServer server) {
@@ -281,10 +306,7 @@ public final class ServerPlaybackManager {
                         ? existing
                         : new RemoteEofReports(playbackGeneration, audioId));
         reports.reported.add(player.getUUID());
-        if (RemoteEofQuorumEvaluator.shouldAdvance(reports.reported, target.quorum())
-                && pendingRemoteEof.remove(fullStateKey, reports)) {
-            advancePlaylistOrStop(server, target.level(), target.emitter(), state);
-        }
+        completeRemoteEofIfReady(server, fullStateKey, reports, target, state, false);
     }
 
     // ------------------------------------------------------------------
@@ -293,6 +315,9 @@ public final class ServerPlaybackManager {
 
     public static void serverTick(MinecraftServer server) {
         if (server == null) return;
+        if (!server.isDedicatedServer()) {
+            for (String key : pendingRemoteEof.keySet().toArray(new String[0])) reevaluateRemoteEofQuorum(server, key, true);
+        }
         rangeFadeAudience.prune(System.nanoTime());
         com.nstut.simplyspeakers.portable.PortableSpeakerManager.serverTick(server);
         com.nstut.simplyspeakers.blocks.entities.ControllerCoordinator.flush(server);

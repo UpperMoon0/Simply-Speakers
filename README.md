@@ -52,6 +52,8 @@ Sable is optional on the compatible Fabric and NeoForge targets; accepting a new
 4. **Redstone Control**: Link Speaker Controllers by Speaker ID and choose one job on each. Speakers and proxies ignore direct redstone input.
 5. **Range & Dropoff**: Audio fades with distance based on each speaker's configurable max range and dropoff curve.
 
+Opening Minecraft's actual singleplayer pause menu pauses custom audio and the playback clock together, then resumes the same track. Menus that do not pause the world, including the speaker interface and ordinary multiplayer menus, leave playback running.
+
 ## Audio Settings
 
 Each speaker network and individual proxy has its own settings:

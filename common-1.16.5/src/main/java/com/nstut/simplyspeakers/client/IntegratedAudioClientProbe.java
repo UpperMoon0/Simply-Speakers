@@ -43,6 +43,10 @@ public final class IntegratedAudioClientProbe {
             TransportControlPacketC2S.ACTION_RESTART, TransportControlPacketC2S.ACTION_STOP
     };
     private static Object connection, lastResource, progressResource, reloadResource;
+    private static Object nativePauseResource;
+    private static int nativePausePhase;
+    private static long nativePauseStarted, nativePauseTick, nativeClientTick;
+    private static float nativePauseOffset;
     private static BlockPos position;
     private static String audioId;
     private static int phase, phaseTicks, progressTicks, reloadTicks, warmupTicks;
@@ -94,6 +98,10 @@ public final class IntegratedAudioClientProbe {
             phaseTicks++;
             if (!ClientAudioPlayer.contextAvailable()) return;
             ClientAudioPlayer.VerificationSnapshot snapshot = ClientAudioPlayer.verificationSnapshot(KEY);
+            if (phase == 0 && nativePausePhase > 0 && nativePausePhase < 4) {
+                if (!verifyNativeGamePause(client)) return;
+                progressResource = null; progressTicks = 0;
+            }
             boolean silent = phase == 1 || phase == 5;
             if (phaseTicks % 100 == 0)
                 System.out.println("SIMPLYSPEAKERS_INTEGRATED_WAIT " + PHASES[phase] + " " + snapshot);
@@ -107,6 +115,7 @@ public final class IntegratedAudioClientProbe {
                 if (phase == 3 && (snapshot.offset() < 4 || snapshot.offset() >= 5)) return;
                 if (phase == 4 && snapshot.offset() >= 1) return;
                 if (!sampleProgress(current)) return;
+                if (phase == 0 && nativePausePhase == 0) { verifyNativeGamePause(client); return; }
                 lastResource = current;
             }
             if ((phase == 0 || phase == 1) && !verifyReload(client, phase == 0)) return;
@@ -160,6 +169,43 @@ public final class IntegratedAudioClientProbe {
             return false;
         }
         return ++progressTicks >= 10 && Math.abs(sample - firstSampleOffset) >= 0.01f;
+    }
+
+    /** The real pause menu must freeze the custom source, not just the world clock. */
+    private static boolean verifyNativeGamePause(Minecraft client) throws Exception {
+        if (nativePausePhase == 0) {
+            nativePauseResource = resource();
+            client.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true));
+            nativePausePhase = 1; return false;
+        }
+        int source = ((Number)field(nativePauseResource, "sourceID")).intValue();
+        boolean serverPaused = (boolean)field(client.getSingleplayerServer(), "paused");
+        long serverTick = client.getSingleplayerServer().overworld().getGameTime();
+        if (nativePausePhase == 1) {
+            if (!client.isPaused() || !serverPaused) return false;
+            nativePauseTick = serverTick; nativeClientTick = client.level.getGameTime();
+            nativePauseOffset = AL10.alGetSourcef(source, AL11.AL_SEC_OFFSET);
+            nativePauseStarted = System.nanoTime(); nativePausePhase = 2;
+            System.out.println("SIMPLYSPEAKERS_INTEGRATED_GAME_PAUSE_START tick="+serverTick+" al="+AL10.alGetSourcei(source,AL10.AL_SOURCE_STATE)+" offset="+nativePauseOffset);
+            return false;
+        }
+        if (nativePausePhase == 2) {
+            require(client.isPaused() && serverPaused && serverTick == nativePauseTick && client.level.getGameTime() == nativeClientTick,
+                    "native pause must freeze logical server and client ticks");
+            if (System.nanoTime()-nativePauseStarted < 3_000_000_000L) return false;
+            int alState=AL10.alGetSourcei(source,AL10.AL_SOURCE_STATE);
+            float offset=AL10.alGetSourcef(source,AL11.AL_SEC_OFFSET);
+            System.out.println("SIMPLYSPEAKERS_INTEGRATED_GAME_PAUSE_HELD tick="+serverTick+" al="+alState+" offset="+offset);
+            require(resource() == nativePauseResource && alState == AL10.AL_PAUSED && Math.abs(offset-nativePauseOffset)<.15f,
+                    "custom audio continued through real integrated pause");
+            client.setScreen(null); nativePausePhase=3; return false;
+        }
+        if (client.isPaused() || serverPaused || serverTick==nativePauseTick) return false;
+        require(resource()==nativePauseResource && AL10.alGetSourcei(source,AL10.AL_SOURCE_STATE)==AL10.AL_PLAYING,
+                "game resume did not preserve the active native resource");
+        nativePausePhase=4;
+        System.out.println("SIMPLYSPEAKERS_INTEGRATED_GAME_PAUSE_PASS tick="+serverTick+" backendOnly=true");
+        return true;
     }
 
     /** Real vanilla sound reload, sharing production epoch protection and decoder state. */

@@ -24,6 +24,20 @@ class AudioDurationCalculatorTest {
         }
     }
 
+    @Test void untaggedVbrNativePauseFixtureHasExactDecodedDuration() throws Exception {
+        Path track=dir.resolve("pause-vbr.mp3");
+        try(var fixture=getClass().getResourceAsStream("/audio/pause-vbr.mp3")){
+            assertNotNull(fixture);Files.copy(fixture,track);
+        }
+        double expected=297216.0/22050;
+        assertEquals(expected,AudioDurationCalculator.calculateDurationSeconds(track),.001);
+        try(var pcm=IncrementalAudioDecoders.openPcmStream(track.toFile())){
+            long bytes=0;byte[] buffer=new byte[8192];for(int read;(read=pcm.read(buffer))!=-1;)bytes+=read;
+            assertEquals(297216,bytes/pcm.getFormat().getFrameSize());
+            assertEquals(22050,pcm.getFormat().getSampleRate());
+        }
+    }
+
     @Test void invalidInputDoesNotInventTime() throws Exception {
         Path track = dir.resolve("empty.mp3");
         Files.write(track, new byte[]{1, 2, 3});

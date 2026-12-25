@@ -50,6 +50,7 @@ class ServerPlaybackIntegrationTest {
 
     @BeforeEach void setup() {
         server = mock(MinecraftServer.class);
+        when(server.isDedicatedServer()).thenReturn(true);
         level = mock(ServerLevel.class);
         PlayerList playerList = mock(PlayerList.class);
         when(server.getPlayerList()).thenReturn(playerList);
@@ -542,6 +543,34 @@ class ServerPlaybackIntegrationTest {
         state().setPaused(true); report(a); assertTrue(state().isPlaying());
         state().setPaused(false); state().setLooping(true); report(a); assertTrue(state().isPlaying());
         state().setLooping(false); report(a); assertFalse(state().isPlaying());
+    }
+
+    @Test void integratedQueuedEofWaitsForActualWorldTickAndAdvancesExactlyOnce() {
+        when(server.isDedicatedServer()).thenReturn(false);
+        ServerPlayer p=player(1);
+        state().getPlaylist().add(URL,"one.wav");
+        state().getPlaylist().add("https://example.invalid/two.wav","two.wav");
+        state().getPlaylist().selectIndex(0);
+        play();scan();int generation=state().getPlaybackSessionGeneration();
+        report(p); // Accepted packet task, but the integrated world is frozen.
+        scan();scan();
+        assertEquals(URL,state().getAudioId());
+        assertEquals(0,Collections.frequency(events,SpeakerEvents.Type.TRACK_CHANGED));
+        tick++;scan();scan();
+        assertEquals("https://example.invalid/two.wav",state().getAudioId());
+        ServerPlaybackManager.handleRemoteStreamEofReport(p,KEY,generation,URL);
+        assertEquals(1,Collections.frequency(events,SpeakerEvents.Type.TRACK_CHANGED));
+    }
+
+    @Test void integratedDeferredEofCannotAdvanceReplacementGeneration() {
+        when(server.isDedicatedServer()).thenReturn(false);
+        ServerPlayer p=player(1);play();scan();
+        int generation=state().getPlaybackSessionGeneration();report(p);
+        assertTrue(state().isPlaying());
+        assertTrue(ServerSpeakerControlService.restart(server,level,KEY));
+        assertNotEquals(generation,state().getPlaybackSessionGeneration());
+        tick++;scan();
+        assertTrue(state().isPlaying());assertEquals(0,Collections.frequency(events,SpeakerEvents.Type.FINISHED));
     }
 
     @Test void eofAdvancesPlaylistAndDoesNotReuseOldOccurrence() {

@@ -36,6 +36,9 @@ public final class LegacyClientRuntimeAcceptance {
     private static int phase, ticks, stableTicks, disconnectTicks, uiTicks;
     private static long reloadEpoch;
     private static Object resourceBeforePause, reloadResource, reloadContext;
+    private static Object dedicatedMenuResource;
+    private static long dedicatedMenuStarted, dedicatedMenuTick;
+    private static boolean dedicatedMenuPassed;
     private static String reloadCase;
     private static float sampleOffset;
     private static SpeakerScreen screen;
@@ -90,6 +93,7 @@ public final class LegacyClientRuntimeAcceptance {
             if (ticks % 100 == 0) System.out.println("SIMPLYSPEAKERS_1122_CLIENT_WAIT phase=" + phase + " " + snapshot);
             if (phase == 0) {
                 if (!playingProgress(snapshot)) return;
+                if (!verifyDedicatedGameMenu(client)) return;
                 if (!verifyUi(client)) return;
                 resourceBeforePause = resource();
             } else if (phase == 1) {
@@ -138,6 +142,23 @@ public final class LegacyClientRuntimeAcceptance {
         if (stableTicks++ == 0) { sampleOffset = offset; return false; }
         return stableTicks >= 10 && Math.abs(offset - sampleOffset) > .01f;
     }
+    private static boolean verifyDedicatedGameMenu(Minecraft client) throws Exception {
+        if (dedicatedMenuPassed) return true;
+        require(client.getIntegratedServer()==null, "dedicated pause control entered integrated server");
+        if (dedicatedMenuStarted==0) {
+            dedicatedMenuResource=resource();dedicatedMenuTick=client.world.getTotalWorldTime();
+            client.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
+            dedicatedMenuStarted=System.nanoTime();return false;
+        }
+        require(!client.isGamePaused() && resource()==dedicatedMenuResource, "dedicated Escape menu paused or replaced custom audio");
+        if(System.nanoTime()-dedicatedMenuStarted<1_500_000_000L)return false;
+        require(client.world.getTotalWorldTime()>dedicatedMenuTick && AL10.alGetSourcei(sourceId(dedicatedMenuResource),AL10.AL_SOURCE_STATE)==AL10.AL_PLAYING,
+                "dedicated world or OpenAL did not progress with Escape menu open");
+        client.displayGuiScreen(null);dedicatedMenuPassed=true;
+        System.out.println("SIMPLYSPEAKERS_1122_DEDICATED_MENU_PASS nativePaused=false audioPlaying=true worldAdvanced=true");
+        return true;
+    }
+
     private static boolean verifyReload(Minecraft client, String testCase, boolean playing) throws Exception {
         if (reloadCase == null) {
             reloadCase = testCase; reloadEpoch = ClientAudioPlayer.contextEpoch();

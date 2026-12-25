@@ -59,19 +59,23 @@ public class ClientAudioPlayer {
 
     private static final PlaybackMembership<BlockPos> membership = new PlaybackMembership<>();
     private static final AudioContextGate audioContext = new AudioContextGate();
+    private static volatile boolean gamePaused;
     private static final Map<String, PlaybackIntent> playbackIntents = new ConcurrentHashMap<>();
 
     /** Logical playback survives device changes; numeric OpenAL resources do not. */
     private static final class PlaybackIntent {
         final AudioFileMetadata metadata;
+        final Object world;
         final PlaybackTimeline timeline;
         final String fullStateKey;
         final int generation;
         volatile boolean looping;
         volatile long frameLengthHint = -1;
+        volatile StreamingAudioResource pendingEof;
 
         PlaybackIntent(AudioFileMetadata metadata, float offset, boolean looping, String key, int generation) {
             this.metadata = metadata;
+            this.world = Minecraft.getInstance().level;
             this.timeline = new PlaybackTimeline(offset);
             this.looping = looping;
             this.fullStateKey = key;
@@ -86,6 +90,27 @@ public class ClientAudioPlayer {
             return metadata.getUuid().equals(other.getUuid())
                     && java.util.Objects.equals(fullStateKey, key) && this.generation == generation;
         }
+    }
+
+    /** The native client pause predicate, not the presence of a GUI. */
+    public static void setGamePaused(boolean paused) {
+        List<StreamingAudioResource> deferredEof = new ArrayList<>();
+        synchronized (audioContext) {
+            if (gamePaused == paused) return;
+            gamePaused = paused;
+            for (PlaybackIntent intent : playbackIntents.values()) {
+                intent.timeline.setPaused(paused);
+                if (!paused && intent.pendingEof != null) deferredEof.add(intent.pendingEof);
+            }
+            for (StreamingAudioResource resource : networkResources.values()) {
+                try { resource.applyGamePause(paused); }
+                catch (AudioContextGate.StaleContextException ignored) {
+                    // Context loss, explicit stop, or replacement wins over resume.
+                }
+            }
+        }
+        // This callback is on the client thread; do not send a packet under the audio gate.
+        for (StreamingAudioResource resource : deferredEof) deliverRemoteEof(resource);
     }
 
     public static long contextEpoch() { return audioContext.epoch(); }
@@ -263,13 +288,35 @@ public class ClientAudioPlayer {
         int sourceInt(int parameter) { return al(() -> AL10.alGetSourcei(sourceID, parameter)); }
         boolean isSource() { return al(() -> AL10.alIsSource(sourceID)); }
         void playSource() { al(() -> {
-            AL10.alSourcePlay(sourceID);
+            // Serialized against setGamePaused by the same context gate.
+            if (gamePaused) return;
+            // A worker may have sampled PAUSED/STOPPED before the client resumed.
+            // OpenAL play on an already playing source rewinds it, so recheck
+            // here under the same gate as the native resume operation.
+            if (AL10.alGetSourcei(sourceID, AL10.AL_SOURCE_STATE) != AL10.AL_PLAYING)
+                AL10.alSourcePlay(sourceID);
             playbackStarted = true;
         }); }
+        void applyGamePause(boolean paused) { al(() -> {
+            int state = AL10.alGetSourcei(sourceID, AL10.AL_SOURCE_STATE);
+            if (paused && state == AL10.AL_PLAYING) AL10.alSourcePause(sourceID);
+            else if (!paused && state == AL10.AL_PAUSED) AL10.alSourcePlay(sourceID);
+        }); }
+        void awaitGameResume() throws IOException {
+            while (gamePaused) {
+                checkActive();
+                try { Thread.sleep(20); }
+                catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new java.io.InterruptedIOException("Playback cancelled while game paused");
+                }
+            }
+            checkActive();
+        }
         void stopSource() { al(() -> AL10.alSourceStop(sourceID)); }
         void bufferData(int buffer, int format, ByteBuffer data, int rate) { al(() -> AL10.alBufferData(buffer, format, data, rate)); }
         void queueBuffer(int buffer) { al(() -> AL10.alSourceQueueBuffers(sourceID, buffer)); }
-        int unqueueBuffer() { return al(() -> AL10.alSourceUnqueueBuffers(sourceID)); }
+        Integer unqueueBuffer() { return al(() -> gamePaused ? null : AL10.alSourceUnqueueBuffers(sourceID)); }
         void unqueueBuffers(int[] buffers) { al(() -> AL10.alSourceUnqueueBuffers(sourceID, buffers)); }
         private final SoundPhysicsBridge.Emitter acoustics;
 
@@ -469,8 +516,11 @@ public class ClientAudioPlayer {
 
         PlaybackIntent intent = playbackIntents.get(networkKey);
         if (intent == null || !intent.matches(metadata, remoteFullStateKey, remotePlaybackGeneration)) {
-            intent = new PlaybackIntent(metadata, startPositionSeconds, isLooping, remoteFullStateKey, remotePlaybackGeneration);
-            playbackIntents.put(networkKey, intent);
+            synchronized (audioContext) {
+                intent = new PlaybackIntent(metadata, startPositionSeconds, isLooping, remoteFullStateKey, remotePlaybackGeneration);
+                intent.timeline.setPaused(gamePaused);
+                playbackIntents.put(networkKey, intent);
+            }
             StreamingAudioResource previous = networkResources.remove(networkKey);
             if (previous != null) previous.stopAndCleanup();
         }
@@ -479,6 +529,12 @@ public class ClientAudioPlayer {
 
     private static void startIntent(String networkKey, BlockPos pos, PlaybackIntent intent) {
         if (playbackIntents.get(networkKey) != intent || !networkKey.equals(membership.getNetworkKey(pos))) return;
+        synchronized (audioContext) {
+            if (intent.pendingEof != null) {
+                if (audioContext.isCurrent(intent.pendingEof.contextEpoch)) return;
+                intent.pendingEof = null; // Replacement audio context may rebuild the retained intent.
+            }
+        }
         StreamingAudioResource existing = networkResources.get(networkKey);
         if (existing != null) {
             if (existing.intent == intent && audioContext.isCurrent(existing.contextEpoch)
@@ -548,7 +604,7 @@ public class ClientAudioPlayer {
         Minecraft.getInstance().tell(() -> {
             try {
                 audioContext.run(epoch, () -> {
-                    if (playbackIntents.get(networkKey) != intent) return;
+                    if (playbackIntents.get(networkKey) != intent || intent.pendingEof != null) return;
                     // The restore/download scan and this allocation are separate client tasks.
                     // Its chosen emitter may have detached while the same network is still active.
                     BlockPos activePos = networkKey.equals(membership.getNetworkKey(pos)) ? pos
@@ -646,7 +702,7 @@ public class ClientAudioPlayer {
                 }
 
                 resource.trackInput(pcmAudioStream);
-                resource.checkActive();
+                resource.awaitGameResume();
                 AudioFormat format = pcmAudioStream.getFormat();
                 // Decoder/open delay belongs to the authoritative timeline too.
                 if (resource.intent != null) startPositionSeconds = resource.intent.offsetSeconds();
@@ -667,6 +723,7 @@ public class ClientAudioPlayer {
                         break;
                     }
 
+                    resource.awaitGameResume();
                     int bytesRead = pcmAudioStream.read(bufferData, 0, bufferData.length);
                     resource.checkActive();
                     if (bytesRead <= 0) {
@@ -714,13 +771,15 @@ public class ClientAudioPlayer {
                 }
 
                 while (playbackAttempted && !resource.stopFlag.get() && !Thread.currentThread().isInterrupted()) {
-                    resource.checkActive();
+                    resource.awaitGameResume();
                     int buffersProcessed = resource.sourceInt(AL10.AL_BUFFERS_PROCESSED);
 
                     for (int i = 0; i < buffersProcessed; i++) {
                         resource.checkActive();
-                        int bufferID = resource.unqueueBuffer();
+                        Integer bufferID = resource.unqueueBuffer();
+                        if (bufferID == null) break; // Pause won the race with processed-buffer sampling.
                         if (!endOfStream) {
+                            resource.awaitGameResume();
                             int bytesRead = pcmAudioStream.read(bufferData, 0, bufferData.length);
                             resource.checkActive();
                             if (bytesRead > 0) {
@@ -739,7 +798,7 @@ public class ClientAudioPlayer {
                         break;
                     }
 
-                    resource.checkActive();
+                    resource.awaitGameResume();
                     int queuedBuffers = resource.sourceInt(AL10.AL_BUFFERS_QUEUED);
                     if (endOfStream) {
                         SimplySpeakers.LOGGER.debug("Draining queued audio before restart for source {}", sourceID);
@@ -923,7 +982,7 @@ public class ClientAudioPlayer {
             try {
                 pcm = openUrlStream(resource, url);
                 resource.trackInput(pcm);
-                resource.checkActive();
+                resource.awaitGameResume();
                 AudioFormat format = pcm.getFormat();
                 float startSeconds = resource.intent == null
                         ? com.nstut.simplyspeakers.audio.StreamTracks.sanitizeStartPosition(startPositionSeconds)
@@ -937,6 +996,7 @@ public class ClientAudioPlayer {
                 boolean playbackAttempted = false;
                 int prefill = 0;
                 while (prefill < NUM_BUFFERS && !resource.stopFlag.get()) {
+                    resource.awaitGameResume();
                     int read = pcm.read(bufferData, 0, bufferData.length);
                     resource.checkActive();
                     if (read <= 0) break;
@@ -967,12 +1027,14 @@ public class ClientAudioPlayer {
                 }
                 boolean endOfStream = false;
                 while (playbackAttempted && !resource.stopFlag.get() && !Thread.currentThread().isInterrupted()) {
-                    resource.checkActive();
+                    resource.awaitGameResume();
                     int processed = resource.sourceInt(AL10.AL_BUFFERS_PROCESSED);
                     for (int i = 0; i < processed; i++) {
                         resource.checkActive();
-                        int bufferID = resource.unqueueBuffer();
+                        Integer bufferID = resource.unqueueBuffer();
+                        if (bufferID == null) break; // Pause won the race with processed-buffer sampling.
                         if (!endOfStream) {
+                            resource.awaitGameResume();
                             int read = pcm.read(bufferData, 0, bufferData.length);
                             resource.checkActive();
                             if (read > 0) {
@@ -987,7 +1049,7 @@ public class ClientAudioPlayer {
                             }
                         }
                     }
-                    resource.checkActive();
+                    resource.awaitGameResume();
                     if (endOfStream && resource.sourceInt(AL10.AL_BUFFERS_QUEUED) == 0) {
                         completed = true;
                         break;
@@ -1030,21 +1092,66 @@ public class ClientAudioPlayer {
 
     private static void finishResource(StreamingAudioResource resource, boolean reportEof) {
         if (resource == null) return;
-        boolean removed = networkResources.remove(resource.networkKey, resource);
-        if (removed && reportEof && resource.intent != null) {
-            Minecraft.getInstance().tell(() -> {
-                if (audioContext.isCurrent(resource.contextEpoch)
-                        && playbackIntents.remove(resource.networkKey, resource.intent)
-                        && !membership.getPositions(resource.networkKey).isEmpty()) {
-                    sendRemoteStreamEofReport(resource.eofFullStateKey, resource.playbackGeneration, resource.intent.metadata.getUuid());
+        while (!finishIfReady(resource, reportEof)) {
+            try { resource.awaitGameResume(); }
+            catch (IOException cancelled) { reportEof = false; }
+        }
+    }
+
+    /** Commit terminal ownership atomically with pause; no blocking work under this gate. */
+    private static boolean finishIfReady(StreamingAudioResource resource, boolean reportEof) {
+        boolean notify = false;
+        synchronized (audioContext) {
+            boolean current = audioContext.isCurrent(resource.contextEpoch)
+                    && !resource.stopFlag.get() && !Thread.currentThread().isInterrupted()
+                    && networkResources.get(resource.networkKey) == resource
+                    && resource.intent != null && playbackIntents.get(resource.networkKey) == resource.intent;
+            if (reportEof && current && gamePaused) return false;
+            if (networkResources.remove(resource.networkKey, resource) && resource.intent != null) {
+                if (reportEof && current) {
+                    resource.intent.pendingEof = resource;
+                    notify = true;
+                } else if (audioContext.isCurrent(resource.contextEpoch)) {
+                    playbackIntents.remove(resource.networkKey, resource.intent);
                 }
-            });
-        } else if (removed && resource.intent != null) {
-            synchronized (audioContext) {
-                if (audioContext.isCurrent(resource.contextEpoch)) playbackIntents.remove(resource.networkKey, resource.intent);
             }
         }
+        if (notify) Minecraft.getInstance().tell(() -> deliverRemoteEof(resource));
         resource.stopAndCleanup();
+        return true;
+    }
+
+    /** A queued client task may run after the game pauses or the occurrence changes. */
+    private static void deliverRemoteEof(StreamingAudioResource resource) {
+        PlaybackIntent intent = resource.intent;
+        Minecraft client = Minecraft.getInstance();
+        // Scheduled client work can precede the next END tick after vanilla
+        // changes its pause flag. Only assert a new pause here; the lifecycle
+        // tick owns resume, after old-world cancellation.
+        if (intent != null && intent.world == client.level && client.isPaused()) setGamePaused(true);
+        synchronized (audioContext) {
+            if (intent == null || intent.pendingEof != resource) return;
+            if (!audioContext.isCurrent(resource.contextEpoch)
+                    || playbackIntents.get(resource.networkKey) != intent) {
+                intent.pendingEof = null;
+                return;
+            }
+            if (intent.world != client.level) {
+                intent.pendingEof = null;
+                playbackIntents.remove(resource.networkKey, intent);
+                return;
+            }
+            if (membership.getPositions(resource.networkKey).isEmpty()) {
+                intent.pendingEof = null;
+                playbackIntents.remove(resource.networkKey, intent);
+                return;
+            }
+            if (gamePaused) return;
+            intent.pendingEof = null;
+            if (!playbackIntents.remove(resource.networkKey, intent)) return;
+        }
+        // Only the client-thread task or client resume callback invokes this method.
+        sendRemoteStreamEofReport(resource.eofFullStateKey, resource.playbackGeneration, intent.metadata.getUuid());
     }
 
     public static void stop(BlockPos pos) { stop(pos, false); }

@@ -8,7 +8,7 @@ Simply Speakers adds configurable speaker blocks that play your own MP3, AAC-LC 
 
 - **Speaker block:** Select audio, configure playback, and control a linked network from one main speaker.
 - **Portable speaker:** Carry spatial audio in your inventory; nearby players hear the moving source. See the [portable speaker guide](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/portable_speaker.md).
-- **Playlists and queue:** Create named playlists, repeat or shuffle, queue tracks, pause/resume, seek and play announcements.
+- **Playlists and queue:** Create named playlists, repeat or shuffle, queue tracks, pause/resume, seek and play announcements. In singleplayer, pausing the world also pauses custom audio; non-pausing menus do not interrupt playback.
 - **Ownership and access:** Restrict playback control to trusted players, owners or operators. Hearing remains range-based.
 - **Directional audio and listening preferences:** Adjust the sound cone, personal stereo playback, entry/exit fades and local cache budget. See the [listener settings guide](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/listener_audio.md).
 - **Sound Physics Remastered** adds optional muffling and reflections to mono and stereo playback on compatible loaders. Pack makers can [configure client processing limits](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/listener_audio.md#modpack-configuration).

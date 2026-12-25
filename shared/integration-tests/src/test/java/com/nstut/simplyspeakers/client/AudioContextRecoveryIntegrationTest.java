@@ -91,6 +91,7 @@ class AudioContextRecoveryIntegrationTest {
             return CALLS_REAL_METHODS.answer(call);
         });
         al = mockStatic(AL10.class);
+        ClientAudioPlayer.setGamePaused(false);
         ClientAudioPlayer.stopAll();
         ClientSpeakerRegistry.clear();
         ClientAudioPlayer.soundContextReady();
@@ -102,6 +103,7 @@ class AudioContextRecoveryIntegrationTest {
             // Test resources never run decoders. Drop them before stopAll so teardown
             // does not launch a cleanup thread outside the thread-local static mocks.
             resources().clear();
+            ClientAudioPlayer.setGamePaused(false);
             ClientAudioPlayer.stopAll();
             ClientSpeakerRegistry.clear();
             ClientAudioPlayer.soundContextReady();
@@ -112,6 +114,51 @@ class AudioContextRecoveryIntegrationTest {
             if (audio != null) audio.close();
             if (minecraft != null) minecraft.close();
         }
+    }
+
+    @Test void gamePauseBlocksWorkerRestartAndUnqueueAndResumesOnlyCurrentSource() throws Exception {
+        trackedIntent(missingTrack(), 4f);
+        Object original = resource(KEY, 17, new int[]{1, 2, 3});
+        resources().put(KEY, original);
+        al.when(() -> AL10.alGetSourcei(17, AL10.AL_SOURCE_STATE)).thenReturn(AL10.AL_PLAYING);
+        ClientAudioPlayer.setGamePaused(true);
+        ClientAudioPlayer.setGamePaused(true);
+        al.verify(() -> AL10.alSourcePause(17), times(1));
+        method(resourceType, "playSource").invoke(original);
+        assertNull(method(resourceType, "unqueueBuffer").invoke(original));
+        al.verify(() -> AL10.alSourcePlay(17), never());
+        al.verify(() -> AL10.alSourceUnqueueBuffers(17), never());
+        al.when(() -> AL10.alGetSourcei(17, AL10.AL_SOURCE_STATE)).thenReturn(AL10.AL_PAUSED);
+        ClientAudioPlayer.setGamePaused(false);
+        ClientAudioPlayer.setGamePaused(false);
+        // The worker observed PAUSED before the resume but arrives at its
+        // recovery call only after the native source is already playing.
+        al.when(() -> AL10.alGetSourcei(17, AL10.AL_SOURCE_STATE)).thenReturn(AL10.AL_PLAYING);
+        method(resourceType, "playSource").invoke(original);
+        al.verify(() -> AL10.alSourcePlay(17), times(1));
+        assertSame(original, resources().get(KEY));
+    }
+
+    @Test void gameResumeCannotRestartRetiredResourceOrReusedNativeName() throws Exception {
+        trackedIntent(missingTrack(), 4f);
+        Object retired = resource(KEY, 17, new int[]{1, 2, 3});
+        resources().put(KEY, retired);
+        al.when(() -> AL10.alGetSourcei(17, AL10.AL_SOURCE_STATE)).thenReturn(AL10.AL_PLAYING);
+        ClientAudioPlayer.setGamePaused(true);
+        // Simulate a retired occurrence whose delayed cleanup no longer owns this ID.
+        resources().remove(KEY, retired);
+        intents().remove(KEY);
+        ClientAudioPlayer.play(first, SPEAKER_ID, missingTrack(), 3f, false);
+        Object replacement = resource(KEY, 17, new int[]{1, 2, 3});
+        resources().put(KEY, replacement);
+        assertThrows(InvocationTargetException.class, () -> method(resourceType, "playSource").invoke(retired));
+        method(resourceType, "playSource").invoke(replacement);
+        al.verify(() -> AL10.alSourcePlay(17), never());
+        al.when(() -> AL10.alGetSourcei(17, AL10.AL_SOURCE_STATE)).thenReturn(AL10.AL_INITIAL);
+        ClientAudioPlayer.setGamePaused(false);
+        al.verify(() -> AL10.alSourcePlay(17), never());
+        method(resourceType, "playSource").invoke(replacement);
+        al.verify(() -> AL10.alSourcePlay(17), times(1));
     }
 
     @ParameterizedTest
@@ -562,6 +609,58 @@ class AudioContextRecoveryIntegrationTest {
         assertTrue(eofReports.isEmpty(), "departed listeners must not vote for EOF");
         assertFalse(intents().containsKey(KEY));
         assertTrue(resources().isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false,true})
+    void remoteTerminalAfterBlockingPrefillOrDrainWaitsForGameResume(boolean started) throws Exception {
+        AudioFileMetadata metadata = new AudioFileMetadata("https://example.invalid/pause.ogg", "pause.ogg");
+        Object intent = trackedIntent(metadata, 4f);
+        Object current = resource(KEY,17,new int[]{1,2,3});
+        field(resourceType,"playbackStarted").setBoolean(current,started);
+        resources().put(KEY,current);
+        ClientAudioPlayer.setGamePaused(true);
+        // The read or drain became terminal after its previous unpaused check.
+        assertEquals(Boolean.FALSE,method(ClientAudioPlayer.class,"finishIfReady",resourceType,boolean.class).invoke(null,current,true));
+        assertSame(current,resources().get(KEY));
+        assertSame(intent,intents().get(KEY));
+        drainTasks();assertTrue(eofReports.isEmpty());
+        ClientAudioPlayer.setGamePaused(false);
+        finishResource(current,true);
+        // A second pause wins the race with the already queued client notification.
+        ClientAudioPlayer.setGamePaused(true);
+        drainTasks();assertTrue(eofReports.isEmpty());
+        assertSame(intent,intents().get(KEY));
+        ClientAudioPlayer.setGamePaused(false);
+        drainTasks();
+        assertEquals(List.of(List.of("minecraft:overworld/"+KEY,7,metadata.getUuid())),eofReports);
+        assertFalse(intents().containsKey(KEY));
+    }
+
+    @Test void queuedRemoteEofSamplesNativePauseBeforeNextClientTick() throws Exception {
+        AudioFileMetadata metadata=new AudioFileMetadata("https://example.invalid/native-boundary.ogg","native-boundary.ogg");
+        trackedIntent(metadata,4f);
+        Object current=resource(KEY,17,new int[]{1,2,3});resources().put(KEY,current);
+        finishResource(current,true);
+        // Vanilla changes its own pause flag after runTick but before the
+        // queued notification; ClientEvents has not sampled another END tick.
+        when(Minecraft.getInstance().isPaused()).thenReturn(true);
+        drainTasks();assertTrue(eofReports.isEmpty());assertTrue(intents().containsKey(KEY));
+        when(Minecraft.getInstance().isPaused()).thenReturn(false);
+        ClientAudioPlayer.setGamePaused(false);drainTasks();
+        assertEquals(List.of(List.of("minecraft:overworld/"+KEY,7,metadata.getUuid())),eofReports);
+    }
+
+    @Test void stoppingDuringDeferredRemoteEofPreventsResumeNotification() throws Exception {
+        AudioFileMetadata metadata = new AudioFileMetadata("https://example.invalid/pause-stop.ogg", "pause-stop.ogg");
+        trackedIntent(metadata,4f);
+        Object current=resource(KEY,17,new int[]{1,2,3});resources().put(KEY,current);
+        finishResource(current,true);
+        ClientAudioPlayer.setGamePaused(true);
+        drainTasks();assertTrue(eofReports.isEmpty());
+        ClientAudioPlayer.stopNetwork(KEY);
+        ClientAudioPlayer.setGamePaused(false);
+        drainTasks();assertTrue(eofReports.isEmpty());assertFalse(intents().containsKey(KEY));
     }
 
     @Test void currentUrlEofReportsExactlyOnceAndRetiresItsIntent() throws Exception {

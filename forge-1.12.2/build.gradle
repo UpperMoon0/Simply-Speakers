@@ -62,6 +62,21 @@ minecraft {
             property 'simplyspeakers.legacyRuntimeServer','127.0.0.1:25576'
             args '--username','SS1122Client','--width','960','--height','640'
         }
+        gamePauseAcceptance {
+            forceExit false
+            child minecraft.runs.client
+            def pauseBase=project.file('run/game-pause-acceptance').canonicalFile
+            def pauseDir=project.file(project.findProperty('gamePauseRunDir') ?: 'run/game-pause-acceptance/manual').canonicalFile
+            if(pauseDir == pauseBase || !pauseDir.toPath().startsWith(pauseBase.toPath()))
+                throw new GradleException('gamePauseRunDir must be an isolated child of run/game-pause-acceptance')
+            workingDirectory pauseDir
+            property 'simplyspeakers.gamePauseAcceptance','true'
+            if(project.findProperty('gamePauseEdges') == 'true')
+                property 'simplyspeakers.gamePauseEdges','true'
+            if(project.findProperty('gamePauseVbr') == 'true')
+                property 'simplyspeakers.gamePauseVbrFixture', project.file('../common/src/test/resources/audio/pause-vbr.mp3').absolutePath
+            args '--username','SSPauseClient','--width','640','--height','480'
+        }
         legacyRuntimeServer {
             // FG3's default kills its supervising Gradle JVM after a successful game.
             // Keep native JavaExec's real child exit status instead.
@@ -171,6 +186,10 @@ artifacts { archives sourcesJar }
 
 // Gradle5 itself runs on Java8, so these game launchers remain genuine Java8.
 tasks.withType(JavaExec).all {
+    if(name == 'runGamePauseAcceptance') {
+        maxHeapSize='1536m'
+        jvmArgs '-XX:ActiveProcessorCount=2'
+    }
     if(name.startsWith('runLegacyRuntime')) {
         maxHeapSize='768m'
         def role = name == 'runLegacyRuntimeClient' ? 'client' : 'server'
