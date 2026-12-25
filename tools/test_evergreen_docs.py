@@ -77,7 +77,7 @@ class EvergreenDocumentationTest(unittest.TestCase):
         for phrase in ("Upgrading from 0.10.2", "server and all clients together",
                        "protocol changed", "completed caches", "4 KiB", "write receipt",
                        "two active sends per authenticated connection", "other media mods",
-                       "64 distinct requests", "Forge 1.12.2", "36b4c6d"):
+                       "64 distinct requests", "Forge 1.12.2", "Complementary Reimagined r5.9.3"):
             self.assertIn(phrase, notes)
 
     def test_current_notes_match_dependency_lock(self):
