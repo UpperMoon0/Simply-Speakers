@@ -52,7 +52,6 @@ against the exact commit being published.
 
 ## Historical acceptance evidence
 
-The exact loader versions, toolchain values, fixture counts, commands,
-logs, and qualification limits for the recorded acceptance runs are
-preserved in the [versioned verification record](changelog/2026-10-verification-record.md). Keep future release-specific
-results in their own dated or versioned records, not this guide.
+Record exact toolchains, fixture counts, logs and qualification limits in
+the corresponding pull request or build/release artifacts. Keep this guide
+evergreen and reserve changelog entries for user-facing release notes.

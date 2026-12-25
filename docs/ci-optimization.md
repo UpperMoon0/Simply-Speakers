@@ -12,6 +12,5 @@ warm caches; do not generalize a single hosted run to all workloads.
 Every release still requires exact-commit native artifacts and the
 applicable runtime qualification receipts.
 
-The recorded baseline, measured CI timings, coverage matrix and
-rollout details are archived in the
-[dated CI optimization record](../changelog/2026-10-ci-optimization.md).
+Record benchmark baselines, measured timings and rollout evidence with
+the corresponding pull request or CI run, rather than in release changelogs.
