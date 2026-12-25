@@ -55,7 +55,7 @@ class Requested1122RuntimeTest(unittest.TestCase):
         self.assertIn('-PpacketweaveJar='+str(Path('/packetweave.jar').resolve()), command)
         with self.assertRaises(ValueError): native.command(Path('/fixture'), 'publish', Path('/a'), Path('/b'))
 
-    def completion_fixture(self, client_exit=0, undrained=False, cleanup_error=False, server_exit=0, late_fatal=False):
+    def completion_fixture(self, client_exit=0, undrained=False, cleanup_error=False, server_exit=0, late_fatal=False, pause_failure=False):
         import contextlib, io, json
         from types import SimpleNamespace
         from unittest.mock import Mock
@@ -78,15 +78,20 @@ class Requested1122RuntimeTest(unittest.TestCase):
                  patch.object(native.subprocess,'check_output',side_effect=['version "1.8.fixture"','fixture-head','']), \
                  patch.object(native,'client_command',return_value=['client']),patch.object(native,'prepare'), \
                  patch.object(native,'run_preparation'),patch.object(native.assets,'run') as prime,patch.object(native.live,'popen'), \
+                 patch.object(native,'run_game_pause',side_effect=RuntimeError('pause witness failed') if pause_failure else None) as pause, \
                  patch.object(native.live,'OutputPump',side_effect=[server,client]),patch.object(native.live,'stop_tree',side_effect=stop), \
                  contextlib.redirect_stdout(io.StringIO()):
-                if client_exit or undrained or cleanup_error or server_exit or late_fatal:
+                if client_exit or undrained or cleanup_error or server_exit or late_fatal or pause_failure:
                     with self.assertRaises(RuntimeError):native.run(args)
                 else:native.run(args)
                 prime.assert_called_once_with(root / '.gradle/caches/forge_gradle/assets')
             receipt=json.loads((root/'forge-1.12.2/run/legacy-runtime/receipts/receipt.json').read_text())
-            self.assertEqual('not-completed' if client_exit or undrained or cleanup_error or server_exit or late_fatal else 'passed',receipt['result'])
+            self.assertEqual('not-completed' if client_exit or undrained or cleanup_error or server_exit or late_fatal or pause_failure else 'passed',receipt['result'])
             self.assertEqual(2,len(calls));self.assertEqual((server.process,True),calls[-1])
+            self.assertEqual(not(client_exit or undrained or cleanup_error or server_exit or late_fatal),pause.called)
+            self.assertEqual(receipt['result']=='passed',receipt.get('game_pause_verified',False))
+            self.assertEqual(receipt['result']=='passed',receipt.get('game_pause_vbr_verified',False))
+            if receipt['result']=='passed': self.assertEqual(2,pause.call_count)
 
     def test_pass_requires_clean_client_exit_and_drained_owned_outputs(self):self.completion_fixture()
     def test_failed_client_wrapper_cannot_qualify_from_markers(self):self.completion_fixture(client_exit=1)
@@ -94,6 +99,15 @@ class Requested1122RuntimeTest(unittest.TestCase):
     def test_client_cleanup_failure_still_retires_server_and_rejects_pass(self):self.completion_fixture(cleanup_error=True)
     def test_nonzero_server_shutdown_rejects_pass(self):self.completion_fixture(server_exit=7)
     def test_late_fatal_log_after_all_markers_rejects_pass(self):self.completion_fixture(late_fatal=True)
+    def test_failed_native_game_pause_cannot_leave_pass_receipt(self):self.completion_fixture(pause_failure=True)
+
+    def test_game_pause_requires_both_holds_and_no_failure(self):
+        witness='\n'.join(marker+' evidence' for marker in native.GAME_PAUSE_MARKERS)
+        witness+='\nSS_GAMEPAUSE_START second\nSS_GAMEPAUSE_HELD second'
+        native.validate_game_pause(witness)
+        with self.assertRaises(RuntimeError):native.validate_game_pause(witness+'\nSS_GAMEPAUSE_FAIL')
+        with self.assertRaises(RuntimeError):native.validate_game_pause(witness.replace('SS_GAMEPAUSE_HELD second','missing hold'))
+
 
     @patch.object(native.sys, 'platform', 'linux')
     def test_missing_xrandr_is_rejected_even_with_existing_display(self):
@@ -164,7 +178,7 @@ class Requested1122RuntimeTest(unittest.TestCase):
 
     def test_preflight_disables_both_real_game_tasks(self):
         script = (native.ROOT / 'tools/prepare_requested_1122_runtime.gradle').read_text()
-        for task in ('runLegacyRuntimeClient', 'runLegacyRuntimeServer'): self.assertIn(task, script)
+        for task in ('runLegacyRuntimeClient', 'runLegacyRuntimeServer','runGamePauseAcceptance'): self.assertIn(task, script)
         self.assertIn('task.enabled = false', script)
         self.assertIn('tasks.configureEach', script)
         self.assertNotIn('tasks.all', script)

@@ -20,6 +20,7 @@ MARKERS=(
     'SIMPLYSPEAKERS_INTEGRATED_MENU_PASS enabled=true path=singleplayer-create',
     'SIMPLYSPEAKERS_INTEGRATED_WORLD_PASS server=',
     'SIMPLYSPEAKERS_INTEGRATED_RUNTIME_PASS javaMajor=8',
+    'SIMPLYSPEAKERS_INTEGRATED_GAME_PAUSE_PASS',
     'SIMPLYSPEAKERS_INTEGRATED_AUDIO_RELOAD_PASS playing',
     'SIMPLYSPEAKERS_INTEGRATED_AUDIO_RELOAD_PASS paused',
     'SIMPLYSPEAKERS_INTEGRATED_UI_PASS tabs=4 nativePointer=true nativeKeyboard=true productionSettingsRoundTrip=true resize=true closeReopen=true',

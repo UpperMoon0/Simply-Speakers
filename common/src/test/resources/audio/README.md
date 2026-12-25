@@ -1,3 +1,5 @@
 `asymmetric.mp3` is a generated 0.2-second stereo test signal, not a recording. Left: 440 Hz at amplitude 0.25. Right: 880 Hz at amplitude 0.125. Generated using FFmpeg/libmp3lame at 22050 Hz with quality 4. It tests the real JLayer stereo decoder against its default mono downmix.
 
 The AAC-LC M4A fixtures are generated test tones. `tone.m4a` is 0.5 seconds of mono at 44100 Hz with the movie metadata after the audio. `stereo.m4a` has a 680 Hz left channel and a silent right channel at 48000 Hz for 0.4 seconds, with the metadata first. Both include encoder delay. Tests read the files directly without an external player.
+
+`pause-vbr.mp3` repeats only the existing `asymmetric.mp3` nonmusical test signal (no added music or recording). Re-encode using `ffmpeg -stream_loop 59 -i asymmetric.mp3 -map_metadata -1 -id3v2_version 0 -write_xing 0 -c:a libmp3lame -q:a 4 pause-vbr.mp3`. The untagged stream contains 516 MPEG frames, 297216 samples at 22050 Hz (13.47918367 seconds; varying frame sizes). SHA-256 `c1197e1fffd6156e5f93f4b26f7df000ac45bb3f7e8a33257fcdafd0e164395a`. The native 1.12.2 pause regression uses it as track A before a WAV control.

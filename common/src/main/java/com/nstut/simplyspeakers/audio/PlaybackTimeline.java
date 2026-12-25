@@ -8,6 +8,8 @@ public final class PlaybackTimeline {
     private final LongSupplier nanoClock;
     private float initialOffsetSeconds;
     private long anchorNanos;
+    private boolean paused;
+    private long pausedAtNanos;
 
     public PlaybackTimeline(float authoritativeOffsetSeconds) {
         this(authoritativeOffsetSeconds, System::nanoTime);
@@ -23,9 +25,18 @@ public final class PlaybackTimeline {
     /** Includes time spent loading or rebuilding a decoder without moving the anchor. */
     public synchronized float offsetSeconds() {
         // Subtract before converting so System.nanoTime's signed wrap remains valid.
-        long elapsedNanos = Math.max(0L, nanoClock.getAsLong() - anchorNanos);
+        long elapsedNanos = Math.max(0L, (paused ? pausedAtNanos : nanoClock.getAsLong()) - anchorNanos);
         double seconds = initialOffsetSeconds + elapsedNanos / 1_000_000_000.0;
         return (float) Math.min(Float.MAX_VALUE, seconds);
+    }
+
+    /** Freeze real elapsed time while the integrated game is actually paused. */
+    public synchronized void setPaused(boolean value) {
+        if (paused == value) return;
+        long now = nanoClock.getAsLong();
+        if (value) pausedAtNanos = now;
+        else anchorNanos += Math.max(0L, now - pausedAtNanos);
+        paused = value;
     }
 
     /**
@@ -34,6 +45,6 @@ public final class PlaybackTimeline {
      */
     public synchronized void restartLoop() {
         initialOffsetSeconds = 0.0f;
-        anchorNanos = nanoClock.getAsLong();
+        anchorNanos = paused ? pausedAtNanos : nanoClock.getAsLong();
     }
 }

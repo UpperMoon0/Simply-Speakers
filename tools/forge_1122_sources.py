@@ -175,6 +175,7 @@ def convert(text,name):
         text=text.replace(' use(World level, EntityPlayer player, EnumHand hand)', ' onItemRightClick(World level, EntityPlayer player, EnumHand hand)')
         text=text.replace('ActionResult.sidedSuccess(player.getHeldItem(hand), level.isRemote)', 'new ActionResult<ItemStack>(net.minecraft.util.EnumActionResult.SUCCESS, player.getHeldItem(hand))')
     if name=='ClientAudioPlayer.java':
+        text=text.replace('client.isPaused()', 'client.isGamePaused()')
         text=text.replace('private static final AudioContextGate audioContext = new AudioContextGate();', 'private static final AudioContextGate audioContext = '+P+'LegacySoundContext.newSuspendedGate();')
         text=text.replace('AL10.alGenBuffers(bufferIDs)',P+'LegacyAudio.genBuffers(bufferIDs)').replace('AL10.alDeleteBuffers(bufferIDs)',P+'LegacyAudio.deleteBuffers(bufferIDs)').replace('AL10.alSourceUnqueueBuffers(sourceID, buffers)',P+'LegacyAudio.unqueueBuffers(sourceID, buffers)')
     if name=='SimplySpeakersUiScreen.java':

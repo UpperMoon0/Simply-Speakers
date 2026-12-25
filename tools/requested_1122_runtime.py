@@ -22,9 +22,13 @@ from verify import checkout_lock
 
 ROOT = Path(__file__).resolve().parents[1]
 PHASES = ('started', 'paused', 'resumed', 'stopped')
+GAME_PAUSE_MARKERS = ('SS_GAMEPAUSE_SETUP', 'SS_GAMEPAUSE_START', 'SS_GAMEPAUSE_HELD',
+                      'SS_GAMEPAUSE_RESUME', 'SS_GAMEPAUSE_UI ', 'SS_GAMEPAUSE_UI_PROGRESS', 'SS_GAMEPAUSE_PROXY_VOLUME_PASS',
+                      'SS_GAMEPAUSE_ADVANCE', 'SS_GAMEPAUSE_PASS')
 CLIENT_MARKERS = (
     'SIMPLYSPEAKERS_RUNTIME_JVM role=client major=8 ',
     'SIMPLYSPEAKERS_1122_CLIENT_JOIN_PASS',
+    'SIMPLYSPEAKERS_1122_DEDICATED_MENU_PASS',
     'SIMPLYSPEAKERS_1122_PLACED_MODEL_PASS missingModel=false missingSprite=false quads=',
     'SIMPLYSPEAKERS_1122_UI_PASS focus=true text=true clipboardRoundtrip=true tab=true navigation=true resize=true close=true',
     'SIMPLYSPEAKERS_1122_AUDIO_RELOAD_PASS paused ',
@@ -67,7 +71,7 @@ def prepare(module: Path) -> None:
         'soundCategory_master:1.0\nsoundCategory_record:1.0\n', encoding='utf-8')
 
 def command(root: Path, task: str, openui: Path, packetweave: Path) -> list[str]:
-    if task not in ('classes', 'runLegacyRuntimeServer', 'runLegacyRuntimeClient'):
+    if task not in ('classes', 'runLegacyRuntimeServer', 'runLegacyRuntimeClient', 'runGamePauseAcceptance'):
         raise ValueError('Unsupported native acceptance task: ' + task)
     module = root / 'forge-1.12.2'
     wrapper = [str(module / 'gradlew.bat')] if sys.platform == 'win32' else ['bash', str(module / 'gradlew')]
@@ -76,9 +80,9 @@ def command(root: Path, task: str, openui: Path, packetweave: Path) -> list[str]
             '-Dorg.gradle.jvmargs=-Xmx256m -XX:ActiveProcessorCount=2',
             '-PopenuiJar=' + str(openui.resolve()), '-PpacketweaveJar=' + str(packetweave.resolve())]
 
-def client_command(root: Path, openui: Path, packetweave: Path) -> list[str]:
+def client_command(root: Path, openui: Path, packetweave: Path, task: str = "runLegacyRuntimeClient") -> list[str]:
     if sys.platform == "win32":
-        return command(root, 'runLegacyRuntimeClient', openui, packetweave)
+        return command(root, task, openui, packetweave)
     # LWJGL 2.9.4's XRandR.populate invokes the real `xrandr -q` executable.
     # An absent executable or parser failure clears its screen names, which
     # LinuxDisplay.getAvailableDisplayModes then indexes without a length guard.
@@ -95,7 +99,7 @@ def client_command(root: Path, openui: Path, packetweave: Path) -> list[str]:
     # paths containing spaces) and shared process-group cleanup supervises both.
     return prefix + ['sh', '-c', 'set -eu; xrandr --query; exec "$@"',
                      'simplyspeakers-1122-display',
-                     *command(root, 'runLegacyRuntimeClient', openui, packetweave)]
+                     *command(root, task, openui, packetweave)]
 
 def validate_log(text: str, required: tuple[str, ...]) -> None:
     for line in text.splitlines(): live.reject_failure('native1122', line)
@@ -129,6 +133,34 @@ def run_preparation(cmd: list[str], cwd: Path, timeout: float, label: str) -> No
                 process.stdin.close()
             if process.stdout is not None and (pump is None or not pump.thread.is_alive()):
                 process.stdout.close()
+
+
+def validate_game_pause(text: str) -> None:
+    validate_log(text, GAME_PAUSE_MARKERS)
+    if 'SS_GAMEPAUSE_FAIL' in text or text.count('SS_GAMEPAUSE_START ') != 2 or text.count('SS_GAMEPAUSE_HELD ') != 2:
+        raise RuntimeError('Incomplete or failed repeated native pause witness')
+
+
+def run_game_pause(args, report_dir: Path, vbr: bool = False) -> None:
+    directory=ROOT/'forge-1.12.2/run/game-pause-acceptance'/('run-'+str(time.time_ns()))
+    directory.mkdir(parents=True, exist_ok=False)
+    (directory/'options.txt').write_text('pauseOnLostFocus:false\nrenderDistance:3\nmaxFps:30\nguiScale:2\nsoundCategory_master:1.0\nsoundCategory_record:1.0\n', encoding='utf-8')
+    option='-PgamePauseRunDir='+str(directory.resolve())
+    options=[option]+(['-PgamePauseVbr=true'] if vbr else [])
+    task='runGamePauseAcceptance'
+    run_preparation(command(ROOT, task, args.openui_jar, args.packetweave_jar)+options+['--init-script',str(ROOT/'tools/prepare_requested_1122_runtime.gradle')],ROOT,args.timeout,'prepare-native-game-pause')
+    output=live.OutputPump(live.popen(client_command(ROOT,args.openui_jar,args.packetweave_jar,task)+options,ROOT),'native-game-pause1122')
+    try:
+        output.wait_for_all(GAME_PAUSE_MARKERS,args.timeout)
+        if output.process.wait(timeout=30)!=0: raise RuntimeError('Native game pause wrapper did not exit cleanly')
+    finally:
+        live.stop_tree(output.process)
+        output.thread.join(timeout=5)
+        (report_dir/('game-pause-vbr.log' if vbr else 'game-pause.log')).write_text(''.join(output.history), encoding='utf-8')
+        if output.thread.is_alive(): raise RuntimeError('Native game pause output reader did not drain')
+    validate_game_pause(''.join(output.history))
+    expected='SS_GAMEPAUSE_SETUP vbr='+str(vbr).lower()
+    if expected not in ''.join(output.history): raise RuntimeError('Incorrect native game pause media fixture')
 
 
 def run(args) -> None:
@@ -185,6 +217,14 @@ def run(args) -> None:
                 (report_dir / (name + '.log')).write_text(''.join(output.history), encoding='utf-8')
             except Exception as error:
                 cleanup_errors.append(name + ' evidence write failed: ' + str(error))
+        if verified and not cleanup_errors:
+            try:
+                run_game_pause(args, report_dir)
+                receipt['game_pause_verified'] = True
+                run_game_pause(args, report_dir, vbr=True)
+                receipt['game_pause_vbr_verified'] = True
+            except Exception as error:
+                cleanup_errors.append('Native game pause acceptance: '+str(error))
         receipt['result'] = 'passed' if verified and not cleanup_errors else 'not-completed'
         (report_dir / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')
         if cleanup_errors: raise RuntimeError('Native acceptance cleanup failed: ' + '; '.join(cleanup_errors))

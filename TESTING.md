@@ -31,6 +31,8 @@ verified server, carrier and observer activity; server-only markers or
 one-client integrated worlds are insufficient. The automated null audio
 driver verifies buffer lifecycle, not subjective sound quality.
 
+The legacy Forge native runtime acceptance additionally exercises Escape on a real dedicated client and a separate disposable integrated world. The integrated fixture requires two native pauses, stable server time and OpenAL position, the actual speaker UI countdown, linked proxy controller volume and exactly-once playlist advancement. Both WAV and untagged VBR MP3 native runs are required (`game-pause.log`, `game-pause-vbr.log` and passing receipt); this does not replace dedicated-server qualification. The separate Java 8 integrated alternate on the supported Forge and Fabric loaders also checks a real pause/resume before the existing audio reload and transport acceptance.
+
 Native Minecraft account restrictions must not be bypassed. If a
 legacy loader refuses anonymous multiplayer, record that refusal and
 run the separately qualified integrated-world fallback only when its

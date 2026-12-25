@@ -96,6 +96,55 @@ class PlaybackTimelineTest {
     }
 
     @Test
+    void multipleGamePausesFreezeElapsedTimeAndResumeWithoutSeekingAhead() {
+        AtomicLong clock = new AtomicLong();
+        PlaybackTimeline timeline = new PlaybackTimeline(5f, clock::get);
+        clock.addAndGet(1_000_000_000L);
+        timeline.setPaused(true);
+        clock.addAndGet(12_000_000_000L);
+        timeline.setPaused(true);
+        assertEquals(6f, timeline.offsetSeconds());
+        timeline.setPaused(false);
+        assertEquals(6f, timeline.offsetSeconds());
+        clock.addAndGet(2_000_000_000L);
+        timeline.setPaused(true);
+        clock.addAndGet(5_000_000_000L);
+        assertEquals(8f, timeline.offsetSeconds());
+        timeline.setPaused(false);
+        timeline.setPaused(false);
+        clock.addAndGet(250_000_000L);
+        assertEquals(8.25f, timeline.offsetSeconds());
+    }
+
+    @Test
+    void newIntentAndLoopRestartWhilePausedDoNotAgeUntilResume() {
+        AtomicLong clock = new AtomicLong();
+        PlaybackTimeline timeline = new PlaybackTimeline(7.5f, clock::get);
+        timeline.setPaused(true);
+        clock.addAndGet(30_000_000_000L);
+        assertEquals(7.5f, timeline.offsetSeconds());
+        timeline.restartLoop();
+        clock.addAndGet(2_000_000_000L);
+        assertEquals(0f, timeline.offsetSeconds());
+        timeline.setPaused(false);
+        clock.addAndGet(1_000_000_000L);
+        assertEquals(1f, timeline.offsetSeconds());
+    }
+
+    @Test
+    void signedClockWrapWhilePausedDoesNotAdvanceTimeline() {
+        AtomicLong clock = new AtomicLong(Long.MAX_VALUE - 750_000_000L);
+        PlaybackTimeline timeline = new PlaybackTimeline(2f, clock::get);
+        clock.addAndGet(250_000_000L);
+        timeline.setPaused(true);
+        clock.addAndGet(1_000_000_000L);
+        assertEquals(2.25f, timeline.offsetSeconds());
+        timeline.setPaused(false);
+        clock.addAndGet(500_000_000L);
+        assertEquals(2.75f, timeline.offsetSeconds());
+    }
+
+    @Test
     void monotonicClockMayWrapItsSignedLongRepresentation() {
         AtomicLong clock = new AtomicLong(Long.MAX_VALUE - 500_000_000L);
         PlaybackTimeline timeline = new PlaybackTimeline(2.0f, clock::get);

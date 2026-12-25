@@ -58,6 +58,7 @@ class RequestedGenerationTest(unittest.TestCase):
         self.assertIn('client.allowsMultiplayer()',diagnostic)
         self.assertNotIn('setScreen',diagnostic)
         self.assertNotIn('connect',diagnostic)
+        self.assertLess(generated.index('ClientAudioPlayer.setGamePaused('),generated.index('IntegratedAudioClientProbe.tick(client)'))
 
     def test_full_runtime_is_generated_without_stale_files(self):
         with tempfile.TemporaryDirectory() as directory:

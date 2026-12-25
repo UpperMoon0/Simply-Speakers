@@ -25,7 +25,7 @@ For example, with **Distance fade at 0%** and both durations at **250 ms**, volu
 
 The existing Distance fade slider does not set an entry or exit duration. Entry ramps up the calculated distance/direction gain. On exit the most recent spatial gain ramps down to silence; movement beyond the boundary may therefore produce a short, bounded tail. The game Master and Records volume controls continue to apply during the tail. The server briefly retains departed listeners only for lifecycle stop notifications; they do not count as subscribers or remote-stream EOF voters. A rapid return reverses the same envelope and reuses the network source when the playback occurrence is unchanged. Re-entry after cleanup joins the current server playback position.
 
-Transport stop, pause, dimension/disconnect cleanup, speaker removal, and network replacement cancel resources immediately through the existing cleanup path. Looping does not restart the entry fade. Missing moving-body positions remain silent.
+Transport stop, pause, dimension/disconnect cleanup, speaker removal, and network replacement cancel resources immediately through the existing cleanup path. In contrast, when Minecraft actually pauses an integrated singleplayer world, Simply Speakers keeps the active source and queued audio paused, freezes its playback clock, and resumes that same occurrence. A non-pausing GUI or multiplayer Escape menu does not pause playback. Looping does not restart the entry fade. Missing moving-body positions remain silent.
 
 ## Stereo behavior
 
