@@ -6,6 +6,8 @@ CurseForge: https://www.curseforge.com/minecraft/mc-mods/simply-speakers
 
 Simply Speakers is a Minecraft mod that allows players to play custom audio files in-game using placed and portable speakers.
 
+![Simply Speakers Library in dark mode with track search, volume and playback controls](docs/assets/ui-audit/library-dark.png)
+
 ## Features
 
 * **Portable Speaker**: Carry custom spatial audio in your inventory using the same Library, Playlist, Queue, transport, Settings and access controls. Nearby players hear the moving source. See [portable speaker behavior](docs/portable_speaker.md).
@@ -30,6 +32,8 @@ Simply Speakers is a Minecraft mod that allows players to play custom audio file
 * **Ownership & Access**: Public, trusted, owner-only, or operators-only control per network.
 * **Directional Audio**: Focus sound into a cone in front of the speaker with adjustable directionality, angle, and rear attenuation.
 * **Internet Streams**: Play direct `http(s)` MP3/WAV stream URLs live.
+
+![Simply Speakers Playlists in light mode showing three tracks with repeat and shuffle controls](docs/assets/ui-audit/playlists-light.png)
 
 ## Supported Platforms
 

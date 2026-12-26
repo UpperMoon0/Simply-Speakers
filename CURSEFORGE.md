@@ -2,7 +2,7 @@
 
 Simply Speakers adds configurable speaker blocks that play your own MP3, AAC-LC M4A and WAV audio in Minecraft. Upload files in game, build synchronized speaker networks across large areas, and control playback with redstone.
 
-![Simply Speakers audio library and playback controls](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/df2d21f220d1e3153b40b93030c91d3ba09193a8/docs/assets/ui-audit/library-dark.png)
+![Simply Speakers Library in dark mode with track search, volume and playback controls](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/a87aba436f742d10257f79e45c0ccc6e8d5e4a34/docs/assets/ui-audit/library-dark.png)
 
 ## Features
 
@@ -21,6 +21,8 @@ Simply Speakers adds configurable speaker blocks that play your own MP3, AAC-LC 
 - **Multiplayer synchronization:** Nearby players hear the same playback position while the server remains authoritative.
 - **Moving-body audio (compatible builds):** When Sable is installed, speakers mounted on physics bodies follow their actual moving and rotating positions.
 - **Internet streams:** When server policy allows remote streams, direct `http(s)` MP3/WAV URLs can be selected as tracks and are streamed live by clients without caching. Private/internal network addresses are always rejected.
+
+![Simply Speakers Playlists in light mode showing three tracks with repeat and shuffle controls](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/a87aba436f742d10257f79e45c0ccc6e8d5e4a34/docs/assets/ui-audit/playlists-light.png)
 
 ## Getting Started
 
