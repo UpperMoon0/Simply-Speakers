@@ -77,6 +77,13 @@ final class SpeakerUiPreviewProbe {
         if("personal_settings".equals(System.getProperty("simplyspeakers.uiAuditGroup")))
             CASES.removeIf(c -> !c.name.startsWith("SettingsHelplistening_") && !c.name.equals("ListeningPreferences"));
     }
+    static {
+        if ("vectors".equals(System.getProperty("simplyspeakers.uiAuditGroup"))) {
+            CASES.clear();
+            for (int size : new int[]{4, 1, 3}) for (boolean light : new boolean[]{false, true})
+                for (String view : VIEWS) CASES.add(new Case(view, size, light));
+        }
+    }
     private SpeakerUiPreviewProbe() { }
     static void tick(Minecraft client) {
         if (!Boolean.getBoolean("simplyspeakers.uiPreview") || finished) return;
@@ -266,8 +273,8 @@ final class SpeakerUiPreviewProbe {
         var method=SpeakerScreen.class.getDeclaredMethod(name);method.setAccessible(true);method.invoke(object);
     }
     private static void prepare(Minecraft client,Case c) throws Exception {
-        client.options.guiScale().set(c.size==2?1:2);
-        org.lwjgl.glfw.GLFW.glfwSetWindowSize(windowHandle(client),c.size==1?1280:c.size==3?640:854,c.size==1?720:480);
+        client.options.guiScale().set(c.size==4?3:c.size==2?1:2);
+        org.lwjgl.glfw.GLFW.glfwSetWindowSize(windowHandle(client),c.size==4?1920:c.size==1?1280:c.size==3?640:854,c.size==4?1080:c.size==1?720:480);
         resizeGui(client);
         if(c.name.equals("Proxy") || c.name.equals("ProxyMissing") || c.name.equals("ProxyScrolled")) {
             current=new com.nstut.simplyspeakers.client.screens.ProxySpeakerScreen(BlockPos.ZERO) {
