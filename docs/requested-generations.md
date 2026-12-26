@@ -50,29 +50,10 @@ evergreen workflow guide.
 
 ## Verified Maven dependencies
 
-Jenkins stages the published PacketWeave and OpenUI binaries. For a local
-build, use the protected scripts from a reviewed NsTut-CICD checkout.
-From the mod repository root, set CI_ROOT to the checkout path and run
-
-```bash
-python3 "$CI_ROOT/jenkins/migration/packetweave/public_packetweave_maven.py" fetch \
-  --lock docs/requested-port-dependencies.json --receipt build/packetweave-maven.json
-```
-
-This validates the release manifest and the POM and JAR checksums before
-writing ~/.packetweave-maven. Gradle uses the core API only for compilation
-and tests. Launch with the matching native mod installed on both sides.
-Use a clean Maven group directory for OpenUI. Read its version and source
-commit from the lock and verify the same native files Jenkins uses.
-
-```bash
-read -ra targets < <(python3 -c 'import json; print(*json.load(open("tools/ci_coverage_manifest.json"))["targets"], *json.load(open("docs/requested-port-dependencies.json"))["targets"])')
-read -r version pin < <(python3 -c 'import json; data=json.load(open("docs/requested-port-dependencies.json")); ui=data.get("dependencies", data)["openui"]; print(ui["version"], ui["commit"])')
-python3 "$CI_ROOT/jenkins/library/resources/openui/public_openui_maven.py" fetch \
-  --group "$HOME/.m2/repository/com/nstut" --receipt build/openui-maven.json \
-  --version "$version" --pin "$pin" --require-public \
-  --targets "${targets[@]}"
-```
-
+Use the release versions and source revisions in `docs/requested-port-dependencies.json`.
+Verify the POM and JAR checksums before staging PacketWeave under
+`~/.packetweave-maven` and OpenUI in the local Maven repository.
+The core API is for compilation and tests. Install the matching native
+mods on both sides when launching.
 For standalone builds pass the verified OpenUI JAR using
 -PopenuiJar=/absolute/path/to/openui.jar.

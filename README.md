@@ -44,7 +44,7 @@ compatible builds, not on every loader.
 
 ## Zone preview and integration compatibility
 
-The shader-based range preview uses world-space GPU guides and retains the HUD. The world guide is drawn after world composition; shader installation alone does not disable it. Shader, loader and backend qualification is recorded in the [validation record](docs/zone-preview-validation.md) and the selected release's changelog. Historical captures do not qualify every target, shader pack, terrain occlusion or moving Sable pose.
+The shader-based range preview uses world-space GPU guides and retains the HUD. The world guide is drawn after world composition; shader installation alone does not disable it. Check the release notes for shader, loader and moving-body compatibility.
 
 Sable is optional on the compatible Fabric and NeoForge targets; accepting a newer version in loader metadata does not guarantee compatibility with its runtime API. Install matching native OpenUI MC and PacketWeave dependencies as specified by the selected release.
 

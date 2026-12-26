@@ -16,7 +16,7 @@ Simply Speakers adds configurable speaker blocks that play your own MP3, AAC-LC 
 - **MP3, AAC-LC M4A and WAV support:** Upload local audio files directly through the speaker interface or install them manually in the world save.
 - **Per-speaker controls:** Configure volume, audible range, distance dropoff, and looping.
 - **Redstone controllers:** Link a dedicated Speaker Controller by Speaker ID, then choose one job such as pulse playback, lever playback, announcement, or analog volume. Speakers and proxies ignore direct redstone input.
-- **Zone preview:** Inspect world-space range and attenuation guides alongside the HUD. Shader and moving-body support depends on the target and shader pack; see the [validation record](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/zone-preview-validation.md).
+- **Zone preview:** Inspect world-space range and attenuation guides alongside the HUD. Shader and moving-body support depends on the target and shader pack.
 - **Optional CC:Tweaked:** Use compatible main speakers as permission-checked peripherals; see the [Lua API](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/cc_api.md).
 - **Multiplayer synchronization:** Nearby players hear the same playback position while the server remains authoritative.
 - **Moving-body audio (compatible builds):** When Sable is installed, speakers mounted on physics bodies follow their actual moving and rotating positions.
@@ -111,6 +111,5 @@ jars for your Minecraft version and loader. When media packet or receipt
 formats change, update clients and server together. Mixed protocol
 generations may be incompatible. Existing libraries and completed audio
 caches remain usable unless the release notes state otherwise.
-
 
 Servers can restrict file uploads and new audio URLs independently. Library contents belong to each player. The built-in AAC-LC decoder plays supported M4A uploads without conversion. See the [configuration guide](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/media-and-emitters.md).
