@@ -18,4 +18,6 @@ class IconAssets(unittest.TestCase):
             code = button.read_text()
             self.assertIn(".size(16)", code)
             self.assertIn("width(24); height(24)", code)
-            self.assertIn("if (!isFocused())", code)
+            self.assertIn("extends SpeakerButtonBase", code)
+            self.assertNotIn("pointerPress", code)
+            self.assertIn("paint.fill()", code)

@@ -207,7 +207,7 @@ Contributions are welcome! Please feel free to submit a pull request or open an 
 
 ### Player, playlists, and queue
 
-Player controls use consistent 64×64 texture icons, including distinct repeat and shuffle states with hover descriptions. The Queue tab omits redundant headings and hides Clear queue when no temporary requests exist.
+Player controls use 16×16 icons inside 24×24 buttons, rendered from 64×64 textures, including distinct repeat and shuffle states with hover descriptions. The Queue tab omits redundant headings and hides Clear queue when no temporary requests exist.
 
 Saved playlists belong to each player and are available at any speaker they can control.
 Speaker networks keep independent playback copies and temporary queues. Browsing or editing
