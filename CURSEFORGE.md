@@ -100,7 +100,6 @@ Explicit [upload and URL import policies](https://github.com/UpperMoon0/Simply-S
 
 - [User guide and integration reference](https://github.com/UpperMoon0/Simply-Speakers#readme)
 - [Release changelogs](https://github.com/UpperMoon0/Simply-Speakers/tree/main/changelog)
-
 - [Join the Discord community](https://discord.gg/4vD9WuT2As)
 - [Report bugs on GitHub](https://github.com/UpperMoon0/Simply-Speakers/issues)
 
