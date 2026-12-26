@@ -12,7 +12,12 @@
     {
       "type": "patchouli:text",
       "title": "Dependencies",
-      "text": "Install matching Simply Speakers, Architectury, OpenUI and Patchouli versions.$(br2)Fabric also needs Fabric API.$(br2)Clients and servers must use matching mod versions."
+      "text": "Install Simply Speakers and PacketWeave on both sides. Use OpenUI on clients and on Forge 1.12.2 servers.$(br2)Patchouli adds this guide."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Loader setup",
+      "text": "Use matching game and loader versions. Install Architectury except on standalone legacy Forge. Fabric also needs Fabric API. Patchouli is optional."
     },
     {
       "type": "patchouli:crafting",
