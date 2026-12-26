@@ -33,13 +33,24 @@ public final class SpeakerIconButton extends ButtonWidget {
         // An opaque ghost fill keeps the focus outline from tinting the entire icon target.
         if(!primaryIcon) setColors(theme().colors().surfaceRaised(),theme().colors().surfaceVariant());
         tooltip(hint.get()); super.render(g,font,mx,my,pt);
+        // OpenUI draws an outline for ghost buttons too. Preserve its keyboard focus ring.
+        if (!isFocused()) {
+            int edge = pointerPress ? theme().colors().primary()
+                    : (getHoverProgress() > 0.1 ? theme().colors().surfaceVariant() : theme().colors().surfaceRaised());
+            g.fill(x,y,x+width,y+1,edge);
+            g.fill(x,y+height-1,x+width,y+height,edge);
+            g.fill(x,y+1,x+1,y+height-1,edge);
+            g.fill(x+width-1,y+1,x+width,y+height-1,edge);
+        }
         String name = textureName != null ? textureName.get() : switch (icon.get()) {
             case REPEAT -> "loop_all";
             case SHUFFLE -> "order_random";
             default -> icon.get().name().toLowerCase(java.util.Locale.ROOT);
         };
-        var texture = textures.computeIfAbsent(name, value ->
-                com.nstut.openui.controls.IconWidget.texture("simplyspeakers", "textures/gui/playlist/"+value+".png",64,64).size(24));
+        int surface = primaryIcon ? theme().colors().primaryDim() : theme().colors().surfaceRaised();
+        int brightness = 3 * ((surface >> 16) & 255) + 6 * ((surface >> 8) & 255) + (surface & 255);
+        var texture = textures.computeIfAbsent(brightness > 1400 ? "dark_" + name : name, value ->
+                com.nstut.openui.controls.IconWidget.texture("simplyspeakers", "textures/gui/playlist/"+value+".png",64,64).size(16));
         texture.layoutTree(font,x,y,width,height);
         texture.render(g,font,mx,my,pt);
         if (!isEnabled()) g.fill(x,y,x+width,y+height,(theme().colors().surfaceRaised() & 0x00ffffff) | 0x99000000);

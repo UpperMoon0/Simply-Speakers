@@ -9,6 +9,14 @@ import java.util.function.Supplier;
 
 /** Theme-aware button fills keep focus rings separate and primary labels readable on hover. */
 public class SpeakerButtonWidget extends ButtonWidget {
+    private boolean pointerPress;
+    @Override public boolean mouseClicked(double mx, double my, int button) {
+        return pointerPress = super.mouseClicked(mx, my, button);
+    }
+    @Override public boolean mouseReleased(double mx, double my, int button) {
+        pointerPress = false;
+        return super.mouseReleased(mx, my, button);
+    }
     private boolean ghostFill, primaryFill;
     private java.util.function.BooleanSupplier enabledSupplier;
     public SpeakerButtonWidget(Component label) { super(label); }
@@ -38,5 +46,14 @@ public class SpeakerButtonWidget extends ButtonWidget {
             textColor(luminance>0.179 ? 0xff111111 : 0xffffffff);
         }
         super.render(g,font,mx,my,pt);
+        // OpenUI draws an outline for ghost buttons too. Preserve its keyboard focus ring.
+        if (!isFocused()) {
+            int edge = pointerPress ? theme().colors().primary()
+                    : (getHoverProgress() > 0.1 ? theme().colors().surfaceVariant() : theme().colors().surfaceRaised());
+            g.fill(x,y,x+width,y+1,edge);
+            g.fill(x,y+height-1,x+width,y+height,edge);
+            g.fill(x,y+1,x+1,y+height-1,edge);
+            g.fill(x+width-1,y+1,x+width,y+height-1,edge);
+        }
     }
 }
