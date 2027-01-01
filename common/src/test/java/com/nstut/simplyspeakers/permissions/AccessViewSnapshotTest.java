@@ -5,6 +5,14 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 class AccessViewSnapshotTest {
     private final UUID owner=UUID.randomUUID(),friend=UUID.randomUUID(),stranger=UUID.randomUUID();
+    @org.junit.jupiter.api.Test void uuidRoleInputIsCaseInsensitive() {
+        var subject = java.util.UUID.fromString("12345678-1234-4234-8234-123456789abc");
+        var speaker = state();
+        assertTrue(speaker.assignRole(subject.toString().toUpperCase(java.util.Locale.ROOT), SpeakerState.Role.EDITOR));
+        assertEquals(SpeakerState.Role.EDITOR, speaker.roleFor(subject));
+        assertTrue(speaker.assignRole(subject.toString().toUpperCase(java.util.Locale.ROOT), null));
+        assertFalse(speaker.assignRole("1-2-3-4-5", SpeakerState.Role.EDITOR));
+    }
     private SpeakerState state(){var state=new SpeakerState();state.setOwnerUuid(owner);state.setAccessMode(SpeakerAccess.TRUSTED);state.trustPlayer(friend);return state;}
     @Test void fixedTeamFollowsMembersAndRoleHierarchyWithoutCopyingTrust() {
         var state = state();

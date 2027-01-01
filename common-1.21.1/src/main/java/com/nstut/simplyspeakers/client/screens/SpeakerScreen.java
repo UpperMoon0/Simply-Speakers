@@ -977,6 +977,11 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
                 SpeakerButtonWidget.button(accessText(transfer?"transfer":"add"),() -> {
                     String value=player.get().trim();
                     if(!validPlayerInput(value)){error.set(accessText("invalid_player"));return;}
+                    var current = accessView.get();
+                    if (transfer && current.owner() != null && (current.owner().toString().equalsIgnoreCase(value)
+                            || current.ownerName().equalsIgnoreCase(value))) {
+                        error.set(accessText("same_owner")); return;
+                    }
                     handle[0].close();
                     if (transfer) confirmAccess(Component.translatable("gui.simplyspeakers.access.transfer_review",value),
                         () -> sendToServer(new SpeakerPolicyPacketC2S(blockEntityPos,SpeakerPolicyPacketC2S.OP_TRANSFER_OWNER,0,true,value)));

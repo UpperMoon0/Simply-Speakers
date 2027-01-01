@@ -7,6 +7,21 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MediaPolicyTest {
+    @Test void integratedServerReappliesPolicyBeforeBroadcast(@TempDir Path dir) throws Exception {
+        var saved = MediaPolicy.SERVER;
+        try {
+            Config.applyServerConfig(64, false, 5242880, false);
+            MediaPolicy.SERVER = MediaPolicy.load(Files.writeString(dir.resolve("rules"),
+                    "uploadPolicy=DISABLED\nremoteStreamPolicy=EVERYONE"));
+            Config.reapplyMediaPolicy();
+            assertTrue(Config.disableUpload);
+            assertTrue(Config.allowRemoteStreams);
+        } finally {
+            MediaPolicy.SERVER = saved;
+            Config.reapplyMediaPolicy();
+            Config.restoreLocalConfig();
+        }
+    }
     @Test void explicitPolicyOverridesLegacySwitchesAndMissingValuesInherit(@TempDir Path dir) throws Exception {
         Path path = dir.resolve("media.properties");
         boolean disabled = Config.disableUpload, streaming = Config.allowRemoteStreams;

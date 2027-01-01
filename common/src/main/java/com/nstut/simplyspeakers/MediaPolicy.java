@@ -12,9 +12,10 @@ public final class MediaPolicy {
     private static final Path PATH = java.nio.file.Paths.get("config", "simplyspeakers-media.properties");
     public static volatile MediaPolicy SERVER = load(PATH);
 
-    public static void reload() {
+    public static boolean reload() {
         SERVER = load(PATH, true);
         Config.reapplyMediaPolicy();
+        return SERVER.valid;
     }
 
     enum Access {
@@ -41,12 +42,16 @@ public final class MediaPolicy {
     private final Access links;
 
     private final ImportRoster files, streams;
+    private final boolean valid;
 
     private MediaPolicy(Properties values) {
         files = new ImportRoster(values, "upload");
         streams = new ImportRoster(values, "remoteStream");
         uploads = Access.read(values, "uploadPolicy");
         links = Access.read(values, "remoteStreamPolicy");
+        valid = files.valid && streams.valid && !values.containsKey("internal.readFailure")
+                && (uploads != Access.DISABLED || "DISABLED".equalsIgnoreCase(values.getProperty("uploadPolicy", "").trim()))
+                && (links != Access.DISABLED || "DISABLED".equalsIgnoreCase(values.getProperty("remoteStreamPolicy", "").trim()));
     }
 
     static MediaPolicy load(Path path) {
@@ -61,6 +66,7 @@ public final class MediaPolicy {
             } catch (IOException | IllegalArgumentException | SecurityException failure) {
                 org.slf4j.LoggerFactory.getLogger("simplyspeakers").error(
                         "Cannot read media policy. Denying imports until a successful reload or restart.", failure);
+                values.setProperty("internal.readFailure", "true");
                 values.setProperty("uploadPolicy", "DISABLED");
                 values.setProperty("remoteStreamPolicy", "DISABLED");
             }

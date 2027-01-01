@@ -144,6 +144,9 @@ public class Config {
 
     static void reapplyMediaPolicy() {
         setLocalConfig(localSpeakerRange, legacyDisableUpload, localMaxUploadSize, legacyAllowRemote);
+        // Integrated servers share these fields with the connected client.
+        disableUpload = localDisableUpload;
+        allowRemoteStreams = localAllowRemoteStreams;
     }
 
     public static int getLocalSpeakerRange() {

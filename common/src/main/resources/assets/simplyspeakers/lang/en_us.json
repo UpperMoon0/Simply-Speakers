@@ -256,6 +256,7 @@
   "gui.simplyspeakers.access.player_placeholder": "Player name or UUID",
   "gui.simplyspeakers.access.add": "Add",
   "gui.simplyspeakers.access.transfer": "Transfer",
+  "gui.simplyspeakers.access.same_owner": "Choose a different owner.",
   "gui.simplyspeakers.access.invalid_player": "Player not found. Use an online name or a complete UUID.",
   "gui.simplyspeakers.access.trust_limit": "The trusted list is full (128 players).",
   "gui.simplyspeakers.access.no_control": "You do not have control access to this speaker.",

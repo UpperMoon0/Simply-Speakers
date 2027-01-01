@@ -66,14 +66,15 @@ public class SpeakerState {
     public boolean assignRole(String key, Role role) {
         if (key == null || key.isEmpty() || key.length() > 80) return false;
         if (roles == null) roles = new java.util.HashMap<>();
+        UUID id = null;
+        if (!key.startsWith("FTB/") && !key.startsWith("Minecraft/")) {
+            try { id = UUID.fromString(key); } catch (IllegalArgumentException invalid) { return false; }
+            if (id.equals(ownerUuid) || !id.toString().equalsIgnoreCase(key)) return false;
+            key = id.toString();
+        }
         if (role == null) return roles.remove(key) != null;
         if (roles.size() >= 32 && !roles.containsKey(key)) return false;
-        if (!key.startsWith("FTB/") && !key.startsWith("Minecraft/")) {
-            UUID id;
-            try { id = UUID.fromString(key); } catch (IllegalArgumentException invalid) { return false; }
-            if (id.equals(ownerUuid) || !id.toString().equals(key)) return false;
-            distrustPlayer(id);
-        }
+        if (id != null) distrustPlayer(id);
         roles.put(key, role);
         return true;
     }

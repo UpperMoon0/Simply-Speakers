@@ -30,12 +30,16 @@ public final class SpeakerCommands {
     private static int imports(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx,
                                boolean reload, net.minecraft.server.level.ServerPlayer player) {
         if (reload) {
-            MediaPolicy.reload();
+            boolean valid = MediaPolicy.reload();
             var server = ctx.getSource().getServer();
             SimplySpeakers.broadcastConfig(server);
             var manager = SimplySpeakers.getAudioFileManager();
             if (manager != null) for (var online : server.getPlayerList().getPlayers()) {
                 manager.sendAudioList(online, online.blockPosition());
+            }
+            if (!valid) {
+                ctx.getSource().sendFailure(Component.literal("Invalid import settings. " + MediaPolicy.SERVER.summary()));
+                return 0;
             }
         }
         var policy = MediaPolicy.SERVER;
