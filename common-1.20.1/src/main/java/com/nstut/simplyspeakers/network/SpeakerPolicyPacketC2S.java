@@ -25,6 +25,7 @@ public class SpeakerPolicyPacketC2S {
     public static final byte OP_CLAIM_OWNER = 7;
     public static final byte OP_TRANSFER_OWNER = 8;
     public static final byte OP_PRIORITY = 9;
+    public static final byte OP_ROLE = 10;
 
     private final BlockPos pos;
     private final byte op;
@@ -93,6 +94,25 @@ public class SpeakerPolicyPacketC2S {
             if (SpeakerPacketSecurity.resolveTarget(player, pkt.pos) instanceof SpeakerBlockEntity speaker) {
                 SpeakerState state = speaker.getSpeakerState();
                 if (state == null || !SpeakerPermissions.canManage(state, player.getUUID(), player.hasPermissions(2))) { speaker.sendPlaylistSync(player); return; }
+                boolean principal = SpeakerPermissions.principal(state, player.getUUID(), player.hasPermissions(2));
+                if (pkt.op == OP_TRANSFER_OWNER && !principal) { speaker.sendPlaylistSync(player); return; }
+                if (pkt.op == OP_ROLE) {
+                    String subject = pkt.stringValue.trim();
+                    boolean remove = pkt.intValue == 0;
+                    boolean valid = principal && pkt.intValue >= 0 && pkt.intValue <= SpeakerState.Role.values().length;
+                    if (subject.contains("/")) {
+                        valid &= remove || com.nstut.simplyspeakers.permissions.SpeakerTeams.choices(player.getUUID()).contains(subject);
+                    } else {
+                        var online = player.level().getServer().getPlayerList().getPlayerByName(subject);
+                        if (online != null) subject = online.getUUID().toString();
+                    }
+                    if (!valid || !com.nstut.simplyspeakers.speakers.ServerSpeakerControlService.policyControl(
+                            player.level().getServer(),player.serverLevel(),speaker.getFullStateKey(),OP_ROLE,subject,pkt.intValue,0,null)) {
+                        player.displayClientMessage(net.minecraft.network.chat.Component.translatable("gui.simplyspeakers.access.role_failed"), false);
+                    }
+                    speaker.sendPlaylistSync(player);
+                    return;
+                }
                 if(pkt.op<OP_NETWORK_NAME || pkt.op>OP_PRIORITY) return;
                 if (pkt.op == OP_PRIORITY && (pkt.intValue < -1 || pkt.intValue > 10
                         || state.getPlaybackPriority() == pkt.intValue)) return;
@@ -105,6 +125,10 @@ public class SpeakerPolicyPacketC2S {
                         if(online!=null)policyPlayer=online.getUUID();
                     }
                     if(policyPlayer==null) {player.displayClientMessage(net.minecraft.network.chat.Component.translatable("gui.simplyspeakers.access.invalid_player"),true);return;}
+                    if (pkt.op == OP_TRUST_CHANGE && pkt.boolValue && state.roles().containsKey(policyPlayer.toString())) {
+                        player.displayClientMessage(net.minecraft.network.chat.Component.translatable("gui.simplyspeakers.access.already_role"),true);
+                        return;
+                    }
                     if(pkt.op==OP_TRUST_CHANGE && pkt.boolValue && !state.getTrustedPlayers().contains(policyPlayer)
                             && state.getTrustedPlayers().size()>=com.nstut.simplyspeakers.permissions.AccessViewSnapshot.MAX_TRUSTED) {
                         player.displayClientMessage(net.minecraft.network.chat.Component.translatable("gui.simplyspeakers.access.trust_limit"),true);return;

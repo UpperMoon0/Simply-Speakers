@@ -106,6 +106,12 @@ public final class SpeakerPacketSecurity {
      * An unlinked proxy speaker has no shared state to protect and only requires
      * physical access.
      */
+    public static boolean canEditSpeaker(ServerPlayer player, BlockPos pos) {
+        if (!canControlSpeaker(player, pos)) return false;
+        SpeakerState state = resolveSpeakerState(resolveTarget(player, pos));
+        return state == null || SpeakerPermissions.canEdit(state, player.getUUID(), isOperator(player));
+    }
+
     public static boolean canControlSpeaker(ServerPlayer player, BlockPos pos) {
         if (!canModify(player, pos)) {
             return false;

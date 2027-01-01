@@ -78,6 +78,12 @@ final class SpeakerUiPreviewProbe {
             CASES.removeIf(c -> !c.name.startsWith("SettingsHelplistening_") && !c.name.equals("ListeningPreferences"));
     }
     static {
+        if ("access".equals(System.getProperty("simplyspeakers.uiAuditGroup"))) {
+            CASES.clear();
+            for (int size : new int[]{1,3}) for (boolean light : new boolean[]{false,true})
+                for (String view : new String[]{"AccessOwner","AccessRoles","AccessListener","Proxy","ProxyReadOnly"})
+                    CASES.add(new Case(view,size,light));
+        }
         if ("priority".equals(System.getProperty("simplyspeakers.uiAuditGroup"))) {
             CASES.clear();
             for (int size : new int[]{1, 3}) for (boolean light : new boolean[]{false, true})
@@ -283,7 +289,7 @@ final class SpeakerUiPreviewProbe {
                 verifyPlayer();
                 var f=SpeakerScreen.class.getDeclaredField("tab");f.setAccessible(true);
                 String actual=((com.nstut.openui.state.Signal<?>)f.get(screen)).get().toString();
-                String expected=c.name.equals("Settings") || c.name.equals("ScrolledSettings") || (c.name.startsWith("SettingsHelp") || c.name.equals("ListeningPreferences")) ? "SETTINGS" : c.name.startsWith("Playlist") || c.name.equals("EmptyPlaylist") ? "PLAYLIST" : c.name.equals("Queue") || c.name.equals("EmptyQueue") ? "QUEUE" : "AUDIO";
+                String expected=c.name.startsWith("Access") || c.name.equals("Settings") || c.name.equals("ScrolledSettings") || (c.name.startsWith("SettingsHelp") || c.name.equals("ListeningPreferences")) ? "SETTINGS" : c.name.startsWith("Playlist") || c.name.equals("EmptyPlaylist") ? "PLAYLIST" : c.name.equals("Queue") || c.name.equals("EmptyQueue") ? "QUEUE" : "AUDIO";
                 if(!actual.equals(expected)) throw new IllegalStateException("Wrong view: "+actual+" expected "+expected);
             }
             if(c.name.equals("Library")) verifySeek();
@@ -316,10 +322,13 @@ final class SpeakerUiPreviewProbe {
         client.options.guiScale().set(c.size==4?3:c.size==2?1:2);
         org.lwjgl.glfw.GLFW.glfwSetWindowSize(windowHandle(client),c.size==4?1920:c.size==1?1280:c.size==3?640:854,c.size==4?1080:c.size==1?720:480);
         resizeGui(client);
-        if(c.name.equals("Proxy") || c.name.equals("ProxyMissing") || c.name.equals("ProxyScrolled")) {
+        if(c.name.equals("Proxy") || c.name.equals("ProxyReadOnly") || c.name.equals("ProxyMissing") || c.name.equals("ProxyScrolled")) {
             current=new com.nstut.simplyspeakers.client.screens.ProxySpeakerScreen(BlockPos.ZERO) {
                 @Override protected void fetchDataFromBlockEntity() {
                     if(c.name.equals("ProxyMissing")) return;
+                    if (!c.name.equals("ProxyReadOnly")) updateProxyRights(BlockPos.ZERO,
+                        new com.nstut.simplyspeakers.permissions.AccessViewSnapshot(new java.util.UUID(0,1),"Morgan",
+                            com.nstut.simplyspeakers.SpeakerAccess.PUBLIC,java.util.List.of(),true,true,false));
                     try { var field=com.nstut.simplyspeakers.client.screens.ProxySpeakerScreen.class.getDeclaredField("speaker"); field.setAccessible(true);
                         field.set(this,new com.nstut.simplyspeakers.blocks.entities.ProxySpeakerBlockEntity(BlockPos.ZERO,com.nstut.simplyspeakers.blocks.BlockRegistries.PROXY_SPEAKER.get().defaultBlockState()));
                     }catch(Exception e){throw new IllegalStateException(e);}
@@ -373,6 +382,18 @@ final class SpeakerUiPreviewProbe {
         if(c.name.equals("TrackMenu")){var m=SpeakerScreen.class.getDeclaredMethod("openAudioMenu",AudioFileMetadata.class);m.setAccessible(true);m.invoke(screen,new AudioFileMetadata("a","Workshop ambience.wav","",272));}
         if(c.name.equals("DeleteDialog")){var m=SpeakerScreen.class.getDeclaredMethod("confirmDelete",AudioFileMetadata.class);m.setAccessible(true);m.invoke(screen,new AudioFileMetadata("a","Long recording name that should wrap safely inside the confirmation dialog.wav","",272));}
         if(c.name.equals("ClearDialog"))invoke(screen,"confirmClearPlaylist");
+        if (c.name.startsWith("Access")) {
+            boolean owner = !c.name.equals("AccessListener");
+            var team = new com.nstut.simplyspeakers.permissions.AccessViewSnapshot.Grant("FTB/00000000-0000-0000-0000-000000000002", "Aurora", null);
+            var teamRole = new com.nstut.simplyspeakers.permissions.AccessViewSnapshot.Grant(team.key(),team.label(),SpeakerState.Role.EDITOR);
+            screen.updateAccessModel(new com.nstut.simplyspeakers.permissions.AccessViewSnapshot(
+                    new java.util.UUID(0,1),"Morgan",com.nstut.simplyspeakers.SpeakerAccess.TRUSTED,
+                    java.util.List.of(),owner,owner,true,owner,owner,
+                    owner ? java.util.List.of(teamRole) : java.util.List.of(),owner ? java.util.List.of(team) : java.util.List.of()));
+            navigate("Settings",3);
+            screen.previewSettingsSection(1);
+            if (c.name.equals("AccessRoles")) invoke(screen,"editRoles");
+        }
         if(c.name.equals("ScrolledSettings"))navigate("Settings",3);
         if(c.name.startsWith("SettingsHelp") || c.name.equals("ListeningPreferences")) {
             originalListening=new com.nstut.simplyspeakers.client.ListeningPreferencesStore.Preferences(
@@ -382,6 +403,10 @@ final class SpeakerUiPreviewProbe {
                 c.name.endsWith("claim_owner")?null:java.util.UUID.fromString("00000000-0000-0000-0000-000000000001"),"Preview owner",
                 com.nstut.simplyspeakers.SpeakerAccess.PUBLIC,java.util.List.of(),!c.name.contains("listening_") && !c.name.equals("ListeningPreferences"),!c.name.contains("listening_") && !c.name.equals("ListeningPreferences"),true));
             navigate("Settings",3);
+            if (c.name.startsWith("SettingsHelplistening_") || c.name.equals("ListeningPreferences"))
+                screen.previewSettingsSection(2);
+            if (java.util.Set.of("SettingsHelpowner","SettingsHelpchange_owner","SettingsHelptrusted","SettingsHelpaccess_mode","SettingsHelpclaim_owner").contains(c.name))
+                screen.previewSettingsSection(1);
         }
         moveMouse(client,2,2);
     }
@@ -425,6 +450,9 @@ final class SpeakerUiPreviewProbe {
 
     private static void verifyPlayer() {
         UIComponent root=current.uiRuntime().root();
+        boolean settings = keyed(root,"settings.sections") != null;
+        if (settings && keyed(root,"player.footer").isVisible()) throw new IllegalStateException("Settings footer");
+        if (!settings) {
         for(String key:new String[]{"player.transport"}) {
             UIComponent group=keyed(root,key);
             if(group==null || group.children().isEmpty())throw new IllegalStateException("Missing "+key);
@@ -435,6 +463,7 @@ final class SpeakerUiPreviewProbe {
         UIComponent progress=keyed(root,"player.progress");
         int center=progress.getY()+progress.getHeight()/2;
         for(var child:progress.children()) if(Math.abs(child.getY()+child.getHeight()/2-center)>1)throw new IllegalStateException("Duration baseline not centered");
+        }
         verifyIcons(root);
         verifyLibraryRows(root);
         for (String setting : new String[]{"priority", "directionality", "cone_angle", "rear_attenuation"}) {
@@ -463,6 +492,7 @@ final class SpeakerUiPreviewProbe {
         for(var child:root.children())if(containsText(child,text))return true;return false;
     }
     private static void verifyIcons(UIComponent root) {
+        if (!root.isVisible()) return;
         if(root instanceof com.nstut.simplyspeakers.client.ui.SpeakerIconButton icon) {
             if(!icon.getLabel().getString().isEmpty() || icon.tooltip()==null || icon.tooltip().getString().isBlank())throw new IllegalStateException("Icon missing tooltip");
             if(icon.getWidth()!=24 || icon.getHeight()!=24)throw new IllegalStateException("Icon target dimensions");

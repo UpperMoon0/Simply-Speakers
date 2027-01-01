@@ -34,9 +34,19 @@ public class RequestPlaylistPacketC2S {
         ServerPlayer player = (ServerPlayer) context.getPlayer();
         context.queue(() -> {
             if (!SpeakerPacketSecurity.canModify(player, pkt.pos)) return;
-            if (!(SpeakerPacketSecurity.resolveTarget(player, pkt.pos) instanceof SpeakerBlockEntity speaker)) return;
+            var target = SpeakerPacketSecurity.resolveTarget(player, pkt.pos);
+            if (target instanceof com.nstut.simplyspeakers.blocks.entities.ProxySpeakerBlockEntity proxy) {
+                PlaylistSyncPacketS2C.sendProxyRights(player, pkt.pos, proxy.getSpeakerState());
+                return;
+            }
+            if (!(target instanceof SpeakerBlockEntity speaker)) return;
             if(!SpeakerPacketSecurity.canControlSpeaker(player,pkt.pos)
-                    && !com.nstut.simplyspeakers.SpeakerPermissions.canManage(speaker.getSpeakerState(),player.getUUID(),player.hasPermissions(2)))return;
+                    && !com.nstut.simplyspeakers.SpeakerPermissions.canManage(speaker.getSpeakerState(),player.getUUID(),player.hasPermissions(2))) {
+                // A listener only needs the current policy. Do not assemble private playlist data.
+                PlaylistSyncPacketS2C.sendToPlayer(player, new PlaylistSyncPacketS2C(pkt.pos,
+                        speaker.getFullStateKey(), java.util.List.of(), java.util.List.of(), -1, false, 0, -1, false));
+                return;
+            }
             sendSnapshot(player, speaker, pkt.pos);
         });
     }

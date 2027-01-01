@@ -43,9 +43,19 @@ public class RequestPlaylistPacketC2S implements CustomPacketPayload {
         ServerPlayer player = (ServerPlayer) context.getPlayer();
         context.queue(() -> {
             if (!SpeakerPacketSecurity.canModify(player, packet.pos)) return;
-            if (!(SpeakerPacketSecurity.resolveTarget(player, packet.pos) instanceof SpeakerBlockEntity speaker)) return;
+            var target = SpeakerPacketSecurity.resolveTarget(player, packet.pos);
+            if (target instanceof com.nstut.simplyspeakers.blocks.entities.ProxySpeakerBlockEntity proxy) {
+                PlaylistSyncPacketS2C.sendProxyRights(player, packet.pos, proxy.getSpeakerState());
+                return;
+            }
+            if (!(target instanceof SpeakerBlockEntity speaker)) return;
             if(!SpeakerPacketSecurity.canControlSpeaker(player,packet.pos)
-                    && !com.nstut.simplyspeakers.SpeakerPermissions.canManage(speaker.getSpeakerState(),player.getUUID(),player.level().getServer().getPlayerList().isOp(player.nameAndId())))return;
+                    && !com.nstut.simplyspeakers.SpeakerPermissions.canManage(speaker.getSpeakerState(),player.getUUID(),player.level().getServer().getPlayerList().isOp(player.nameAndId()))) {
+                // A listener only needs the current policy. Do not assemble private playlist data.
+                PlaylistSyncPacketS2C.sendToPlayer(player, new PlaylistSyncPacketS2C(packet.pos,
+                        speaker.getFullStateKey(), java.util.List.of(), java.util.List.of(), -1, false, 0, -1, false));
+                return;
+            }
             sendSnapshot(player, speaker, packet.pos);
         });
     }

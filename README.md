@@ -71,10 +71,11 @@ Each speaker network and individual proxy has its own settings:
 
 ## Access and streams
 
-Settings groups ownership, control access and trusted players together. Owners and operators
-can claim or transfer ownership, choose Public/Trusted/Owner/Operators access, and manage
-trusted players by online name or UUID. These restrictions affect control, not hearing.
-Trusted playback access does not grant permission to change ownership, access or linking.
+Open **Settings → Access** to see your rights and change the control policy. Nearby listeners can hear the speaker under every policy. Public control is the default. Trusted players can use playback and sound settings in Trusted mode. Owners and operators can assign roles or transfer ownership. Transfer clears all trust and roles.
+
+In **Player and team roles**, type an online name or UUID, or choose a Minecraft team or FTB party you belong to. Choose **Controller** for playback and volume, **Editor** to include range and falloff, or **Manager** to also manage policies, trust and links. Control and editing roles apply in Trusted mode. Management rights remain available under every policy. A direct role replaces individual trust. When multiple grants apply, the highest role wins.
+
+FTB Teams is optional. The speaker follows the selected party UUID and checks membership on the server. Leaving the party removes that grant. An unavailable party grants nothing. Minecraft teams follow the scoreboard name and online membership. Revoke the role to stop following the team. Personal playlists remain private.
 
 Both Simply Speakers and Simply Screens use **Public**, **Trusted players**, **Owner only**,
 and **Operators only**. Operators retain administrative access in every mode. Owner only
@@ -137,7 +138,7 @@ Explicit [upload and URL import policies](docs/media-and-emitters.md#restrict-im
 
 ## Dependencies
 
-Update the server and all clients together before using priority. Older clients cannot decode nonzero priority settings.
+Update the server and all clients together. The access snapshot now carries roles and effective rights. Older clients also cannot decode nonzero priority settings.
 
 - **Architectury API** must match your Minecraft version and loader. The standalone legacy Forge build does not require Architectury.
 - **Fabric API** (for Fabric versions)

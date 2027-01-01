@@ -51,18 +51,29 @@ public final class SpeakerPermissions {
             case OWNER_ONLY:
                 return playerUuid.equals(state.getOwnerUuid());
             case TRUSTED:
-                return playerUuid.equals(state.getOwnerUuid()) || state.isTrusted(playerUuid);
+                return playerUuid.equals(state.getOwnerUuid()) || state.isTrusted(playerUuid) || state.roleFor(playerUuid) != null;
             default:
                 return false;
         }
     }
 
-    /** May the player re-link, delete, or re-own this network? Stricter than control. */
+    /** Controllers can use transport, editors can change the sound field too. */
+    public static boolean canEdit(SpeakerState state, UUID playerUuid, boolean operator) {
+        if (!canControl(state, playerUuid, operator)) return false;
+        return operator || state.getAccessMode() != SpeakerAccess.TRUSTED || playerUuid.equals(state.getOwnerUuid())
+                || state.isTrusted(playerUuid) || state.roleFor(playerUuid) != SpeakerState.Role.CONTROLLER;
+    }
+
+    public static boolean principal(SpeakerState state, UUID playerUuid, boolean operator) {
+        return state != null && (operator || playerUuid != null && playerUuid.equals(state.getOwnerUuid()));
+    }
+
+    /** Managers can change policies and links. Only principals can transfer or grant roles. */
     public static boolean canManage(SpeakerState state, UUID playerUuid, boolean isOperator) {
         if (state == null) return false;
         if (isOperator) return true;
         if (state.getOwnerUuid() == null) return state.getAccessMode() == SpeakerAccess.PUBLIC;
-        return state.getOwnerUuid().equals(playerUuid);
+        return state.getOwnerUuid().equals(playerUuid) || state.roleFor(playerUuid) == SpeakerState.Role.MANAGER;
     }
 
     /** May the player listen? Open in 0.8.x; range already gates audibility. */

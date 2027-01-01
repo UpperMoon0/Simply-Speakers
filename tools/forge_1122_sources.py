@@ -102,7 +102,7 @@ def convert(text,name):
     text=text.replace('server::execute','server::addScheduledTask').replace('Minecraft.getMinecraft()::execute','Minecraft.getMinecraft()::addScheduledTask')
     text=text.replace('getBlockState().hasProperty(', 'getBlockState().getPropertyKeys().contains(')
     text=text.replace('c.isDead','c.isInvalid()')
-    text=text.replace('.hideGui','.hideGUI').replace('.getProfile()', '.getGameProfile()')
+    text=text.replace('.hideGui','.hideGUI').replace('.getProfile()', '.getGameProfile()').replace('.getOnlinePlayers()', '.getPlayerInfoMap()')
     text=text.replace('.getPlayerByName(', '.getPlayerByUsername(')
     text=text.replace('inventory.getContainerSize()', 'inventory.getSizeInventory()').replace('inventory.getItem(', 'inventory.getStackInSlot(')
     text=re.sub(r'([\w.]+)\.hasProperty\(([^)]*)\)',r'\1.getPropertyKeys().contains(\2)',text)

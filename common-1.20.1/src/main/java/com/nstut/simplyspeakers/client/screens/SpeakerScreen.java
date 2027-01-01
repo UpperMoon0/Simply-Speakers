@@ -198,8 +198,11 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
                     .tab(SpeakerTab.QUEUE, tr("queue"))
                     .tab(SpeakerTab.SETTINGS, tr("settings")), views).gap(6).flex();
         }
-        VStack panel = Ui.column(buildHeader(), Ui.divider(), browser, Ui.divider(),
-                buildPlayerBar(), Ui.switcher(hasStatus).when(true, () -> Ui.text((Supplier<Component>) status::get).nowrap().marquee())
+        var playerFooter = Ui.column(Ui.divider(), buildPlayerBar()).gap(3).key("player.footer");
+        playerFooter.setVisible(tab.get() != SpeakerTab.SETTINGS);
+        guiSubs.add(tab.subscribe(value -> playerFooter.setVisible(value != SpeakerTab.SETTINGS)));
+        VStack panel = Ui.column(buildHeader(), Ui.divider(), browser,
+                playerFooter, Ui.switcher(hasStatus).when(true, () -> Ui.text((Supplier<Component>) status::get).nowrap().marquee())
                         .when(false, () -> Ui.spacer().height(0))).gap(3);
         panel.width(contentWidth);
         return buildWindow(panel, contentWidth);
@@ -347,8 +350,17 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
         if (speaker == null) {
             return wrappedEmptyState(Component.translatable("gui.simplyspeakers.proxy_speaker.not_found"));
         }
+        return Ui.column(Ui.tabs(settingsSection).tab(0,accessText("speaker")).tab(1,accessText("title"))
+                .tab(2,accessText("personal")).fillWidth().key("settings.sections"),
+                Ui.switcher(settingsSection)
+                    .when(0, this::buildSoundSettings)
+                    .when(1, () -> Ui.scroll(buildAccessGroup()).fillHeight().key("settings.content"))
+                    .when(2, () -> Ui.scroll(buildListeningSettings()).fillHeight().key("settings.content")).flex()).gap(8).fillHeight();
+    }
+    private final Signal<Integer> settingsSection = Signals.of(0);
+    public void previewSettingsSection(int index) { settingsSection.set(index); }
+    private UIComponent buildSoundSettings() {
         return Ui.scroll(Ui.column(
-                buildListeningSettings(),
                 Ui.heading(listeningText("speaker_settings")),
                 buildDisplayNameRow(),
                 buildSpeakerIdRow(),
@@ -368,13 +380,18 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
                 Ui.divider(),
                 directionalSliderRow(Component.translatable("gui.simplyspeakers.priority"), priority, -1, 10, "priority"),
                 Ui.divider(),
-                buildAccessGroup(),
-                Ui.divider(),
                 buildPolicyCard()
         ).gap(10)).fillHeight().key("settings.content");
     }
 
     private UIComponent buildDisplayNameRow() {
+        return Ui.switcher(Signals.computed(() -> accessView.get().canManage()))
+                .when(false, () -> Ui.text(() -> Component.translatable("gui.simplyspeakers.access.name_value",
+                        networkName.get().isEmpty() ? Component.translatable("gui.simplyspeakers.access.unset") : Component.literal(networkName.get()))).wrap())
+                .when(true, this::buildDisplayNameRowEditable);
+    }
+
+    private UIComponent buildDisplayNameRowEditable() {
         return Ui.row(
                         Ui.textField(networkName)
                                 .placeholder(Component.translatable("gui.simplyspeakers.network_name.placeholder").getString())
@@ -386,6 +403,13 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
     }
 
     private UIComponent buildSpeakerIdRow() {
+        return Ui.switcher(Signals.computed(() -> accessView.get().canManage()))
+                .when(false, () -> Ui.text(() -> Component.translatable("gui.simplyspeakers.access.id_value",
+                        speakerId.get().isEmpty() ? Component.translatable("gui.simplyspeakers.access.unset") : Component.literal(speakerId.get()))).wrap())
+                .when(true, this::buildSpeakerIdRowEditable);
+    }
+
+    private UIComponent buildSpeakerIdRowEditable() {
         return Ui.row(
                 Ui.textField(speakerId)
                         .placeholder(Component.translatable("gui.simplyspeakers.speaker_id.placeholder").getString())
@@ -409,7 +433,7 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
         slider.fillWidth(); slider.key("settings." + (signal == maxVolume ? "max_volume" : signal == maxRange ? "max_range" : "audio_dropoff"));
         UIComponent row = Ui.column(
                 Ui.row(Ui.text(label).nowrap().marquee().flex().tooltip(tooltip), Ui.text(valueSupplier).nowrap().tooltip(tooltip)).align(Alignment.CENTER).justify(Justification.SPACE_BETWEEN),
-                Ui.switcher(Signals.computed(() -> accessView.get().canControl())).when(true,() -> slider).when(false,() -> Ui.spacer().height(0))
+                Ui.switcher(Signals.computed(() -> accessView.get().canEdit())).when(true,() -> slider).when(false,() -> Ui.spacer().height(0))
         ).gap(4);
         if (tooltip != null) { row.tooltip(tooltip); slider.tooltip(tooltip); }
         return row;
@@ -792,14 +816,112 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
         return Component.literal(info == null ? accessView.get().ownerName() : info.getProfile().getName());
     }
 
+    private Component accessRights() {
+        var view = accessView.get();
+        var labels = new java.util.ArrayList<String>();
+        labels.add(accessText("listen").getString());
+        if (view.canControl()) labels.add(accessText("playback").getString());
+        if (view.canEdit()) labels.add(accessText("sound").getString());
+        if (view.canManage()) labels.add(accessText("manage").getString());
+        return Component.translatable("gui.simplyspeakers.access.rights",String.join(" · ",labels));
+    }
+
+    private void confirmAccess(Component message, Runnable apply) {
+        OverlayHandle[] handle = {null};
+        Card dialog = Ui.card(Ui.column(Ui.heading(accessText("review")), Ui.text(message).wrap(),
+                Ui.row(SpeakerButtonWidget.button(Component.translatable("gui.simplyspeakers.cancel"), () -> handle[0].close()).ghost().small().flex(),
+                    SpeakerButtonWidget.button(accessText("confirm"), () -> { handle[0].close(); apply.run(); }).primary().small().flex()).gap(6)
+        ).gap(10)).padding(12);
+        dialog.width(Math.min(320,width-32));
+        handle[0] = Dialog.show(uiRuntime().overlays(), dialog);
+    }
+
+    private Component grantName(com.nstut.simplyspeakers.permissions.AccessViewSnapshot.Grant grant) {
+        if (grant.key().startsWith("FTB/")) return grant.label().isEmpty() ? accessText("missing_party") :
+                Component.literal("FTB Teams · " + grant.label());
+        if (grant.key().startsWith("Minecraft/")) return Component.literal("Minecraft · " + grant.label());
+        return Component.literal(grant.label());
+    }
+
+    private void assignSpeakerRole(String key, String label, int choice) {
+        var view = accessView.get();
+        Component review = Component.translatable("gui.simplyspeakers.access.role_review", label,
+                accessText("role"+choice),accessText("help"+choice));
+        confirmAccess(review, () -> {
+            if (view.equals(accessView.get()) && view.principal())
+                sendToServer(new SpeakerPolicyPacketC2S(blockEntityPos, SpeakerPolicyPacketC2S.OP_ROLE,choice,false,key));
+        });
+    }
+
+    private void chooseRole(String key, String label) {
+        var menu = trackMenu();
+        for (int i=1; i<=3; i++) {
+            int role=i;
+            menu.item(accessText("role"+role), () -> assignSpeakerRole(key,label,role));
+        }
+        menu.show(uiRuntime().overlays());
+    }
+
+    private UIComponent playerField(Signal<String> value) {
+        return Ui.row(Ui.textField(value).maxLength(36).placeholder(accessText("player_placeholder").getString())
+                .tooltip(accessText("player_help")).key("access.player").flex(),
+            SpeakerButtonWidget.button(accessText("find"), () -> {
+                var client = Minecraft.getInstance();
+                if (client.getConnection() == null) return;
+                var menu = trackMenu();
+                client.getConnection().getOnlinePlayers().stream().map(info -> info.getProfile().getName())
+                        .filter(name -> name.toLowerCase(java.util.Locale.ROOT).contains(value.get().trim().toLowerCase(java.util.Locale.ROOT)))
+                        .sorted(String.CASE_INSENSITIVE_ORDER).limit(8)
+                        .forEach(name -> menu.item(Component.literal(name), () -> value.set(name)));
+                menu.show(uiRuntime().overlays());
+            }).ghost().small()).gap(4);
+    }
+
+    private void editRoles() {
+        var view = accessView.get();
+        OverlayHandle[] handle={null};
+        var content=Ui.column(Ui.heading(accessText("roles")),Ui.text(accessText("role_help")).wrap()).gap(9);
+        if (view.principal()) {
+            Signal<String> player=Signals.of("");
+            content.child(Ui.row(playerField(player).flex(),
+                SpeakerButtonWidget.button(accessText("assign"),() -> {
+                    String value=player.get().trim();
+                    handle[0].close();
+                    chooseRole(value,value);
+                }).enabledWhen(() -> validPlayerInput(player.get().trim())).primary().small()).gap(6));
+            for (var team : view.teams()) {
+                content.child(SpeakerButtonWidget.button(Component.translatable("gui.simplyspeakers.access.assign_team", grantName(team)), () -> {
+                    handle[0].close();
+                    chooseRole(team.key(), grantName(team).getString());
+                }).height(20).fillWidth().tooltip(accessText("team_help")));
+            }
+        }
+        content.child(Ui.divider());
+        if (view.grants().isEmpty()) content.child(Ui.text(accessText("no_roles")).wrap());
+        for (var grant : view.grants()) {
+            var line=Ui.row(Ui.text(grantName(grant)).marquee().flex().tooltip(Component.literal(grant.key())),
+                    Ui.text(accessText("role"+(grant.role().ordinal()+1)))).gap(6).align(Alignment.CENTER);
+            if (view.principal()) line.child(SpeakerButtonWidget.button(accessText("revoke"), () -> {
+                handle[0].close();
+                assignSpeakerRole(grant.key(), grantName(grant).getString(), 0);
+            }).ghost().small());
+            content.child(line);
+        }
+        var dialog=Ui.card(Ui.column(Ui.scroll(content).flex(),
+                SpeakerButtonWidget.button(accessText("done"), () -> handle[0].close()).small()).gap(6)).padding(10);
+        dialog.width(Math.min(350,width-30)).height(Math.min(280,height-26));
+        handle[0]=Dialog.show(uiRuntime().overlays(),dialog);
+    }
+
     private UIComponent buildAccessGroup() {
-        return Ui.column(Ui.heading(accessText("title")),
+        return Ui.column(Ui.text(this::accessRights).wrap(), Ui.divider(),
             Ui.row(Ui.text(accessText("owner")).nowrap().tooltip(accessText("owner_help")).key("settings.owner"),
                 Ui.text(() -> accessView.get().owner()==null?accessText("unclaimed"):ownerDisplayName()).nowrap().marquee().flex(),
-                Ui.switcher(Signals.computed(() -> accessView.get().owner()==null))
+                Ui.switcher(Signals.computed(() -> accessView.get().owner()==null || accessView.get().principal()))
+                    .when(false,Ui::column).when(true, () -> Ui.switcher(Signals.computed(() -> accessView.get().owner()==null))
                     .when(true,() -> SpeakerButtonWidget.button(accessText("claim"),() -> sendToServer(new SpeakerPolicyPacketC2S(blockEntityPos,SpeakerPolicyPacketC2S.OP_CLAIM_OWNER,0,false,"")))
                         .small().enabledWhen(() -> accessView.get().canManage()).tooltip(accessText("claim_help")).key("settings.claim_owner"))
-                    .when(false,() -> new SpeakerIconButton(Icon.MORE,accessText("change_owner_help"),() -> playerPolicyDialog(true)).enabledWhen(() -> accessView.get().canManage()).key("settings.change_owner"))
+                    .when(false,() -> SpeakerButtonWidget.button(accessText("transfer"),() -> playerPolicyDialog(true)).small().enabledWhen(() -> accessView.get().principal()).tooltip(accessText("change_owner_help")).key("settings.change_owner")))
             ).align(Alignment.CENTER).gap(6),
             Ui.row(Ui.text(accessText("mode")).nowrap().marquee().flex().tooltip(Component.translatable("gui.simplyspeakers.access.tooltip")),
                 new SpeakerMarqueeButton(() -> accessText("mode."+accessView.get().access().id()),6)
@@ -808,30 +930,40 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
                     .onPress(this::chooseAccessMode).ghost().small().enabledWhen(() -> accessView.get().canManage()).tooltip(Component.translatable("gui.simplyspeakers.access.tooltip"))
                     .flex().key("settings.access_mode")
             ).align(Alignment.CENTER).gap(6),
+            Ui.switcher(Signals.computed(() -> accessView.get().canManage()))
+                .when(false,Ui::column)
+                .when(true, () -> Ui.column(Ui.divider(),
             Ui.row(Ui.text(() -> Component.translatable("gui.simplyspeakers.access.trusted_count",accessView.get().trusted().size())).nowrap().marquee().flex(),
                 SpeakerButtonWidget.button(accessText("manage"),this::manageTrustedPlayers).ghost().small()
                     .enabledWhen(() -> accessView.get().canManage()).tooltip(accessText("trusted_help")).key("settings.trusted")
-            ).align(Alignment.CENTER).gap(6)
+            ).align(Alignment.CENTER).gap(6),
+            SpeakerButtonWidget.button(accessText("roles"),this::editRoles).height(20).fillWidth().key("settings.roles")
+            ).gap(8)),
+            Ui.text(accessText("listen_help")).wrap()
         ).gap(8).key("settings.access");
     }
     private void chooseAccessMode() {
         var menu=trackMenu();
         for(var mode:com.nstut.simplyspeakers.SpeakerAccess.values())
-            menu.item(accessText("mode."+mode.id()),() -> sendToServer(SpeakerPolicyPacketC2S.accessMode(blockEntityPos,mode)));
+            menu.item(accessText("mode."+mode.id()),() -> confirmAccess(
+                Component.translatable("gui.simplyspeakers.access.mode_review",accessText("mode."+mode.id())),
+                () -> sendToServer(SpeakerPolicyPacketC2S.accessMode(blockEntityPos,mode))));
         menu.show(uiRuntime().overlays());
     }
     private void playerPolicyDialog(boolean transfer) {
         OverlayHandle[] handle={null}; Signal<String> player=Signals.of(""); Signal<Component> error=Signals.of(Component.empty());
         Card dialog=Ui.card(Ui.column(Ui.heading(accessText(transfer?"change_owner":"add_trusted")),
             Ui.text(accessText(transfer?"transfer_help":"player_help")).wrap(),
-            Ui.textField(player).maxLength(36).placeholder(accessText("player_placeholder").getString()).tooltip(accessText("player_help")).fillWidth().key("access.player"),
+            playerField(player).fillWidth(),
             Ui.text((Supplier<Component>)error::get).wrap(),
             Ui.row(SpeakerButtonWidget.button(Component.translatable("gui.simplyspeakers.cancel"),() -> handle[0].close()).ghost().small(),
                 SpeakerButtonWidget.button(accessText(transfer?"transfer":"add"),() -> {
                     String value=player.get().trim();
                     if(!validPlayerInput(value)){error.set(accessText("invalid_player"));return;}
-                    sendToServer(new SpeakerPolicyPacketC2S(blockEntityPos,transfer?SpeakerPolicyPacketC2S.OP_TRANSFER_OWNER:SpeakerPolicyPacketC2S.OP_TRUST_CHANGE,0,true,value));
                     handle[0].close();
+                    if (transfer) confirmAccess(Component.translatable("gui.simplyspeakers.access.transfer_review",value),
+                        () -> sendToServer(new SpeakerPolicyPacketC2S(blockEntityPos,SpeakerPolicyPacketC2S.OP_TRANSFER_OWNER,0,true,value)));
+                    else sendToServer(new SpeakerPolicyPacketC2S(blockEntityPos,SpeakerPolicyPacketC2S.OP_TRUST_CHANGE,0,true,value));
                 }).primary().small().enabledWhen(() -> accessView.get().canManage()).tooltip(accessText(transfer?"transfer_help":"player_help"))
             ).align(Alignment.CENTER).justify(Justification.CENTER).gap(6)
         ).gap(8)).padding(12);dialog.width(Math.min(320,width-40));handle[0]=Dialog.show(uiRuntime().overlays(),dialog);
@@ -1008,11 +1140,11 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
             if (speaker != null) speaker.setMaxVolumeClient(v.floatValue());
             sendToServer(new UpdateMaxVolumePacketC2S(blockEntityPos, v.floatValue()));
         } }));
-        subs.add(maxRange.subscribe(v -> { if (!applyingRemoteState && accessView.get().canControl()) {
+        subs.add(maxRange.subscribe(v -> { if (!applyingRemoteState && accessView.get().canEdit()) {
             if (speaker != null) speaker.setMaxRangeClient((int) Math.round(v));
             sendToServer(new UpdateMaxRangePacketC2S(blockEntityPos, (int) Math.round(v)));
         } }));
-        subs.add(audioDropoff.subscribe(v -> { if (!applyingRemoteState && accessView.get().canControl()) {
+        subs.add(audioDropoff.subscribe(v -> { if (!applyingRemoteState && accessView.get().canEdit()) {
             if (speaker != null) speaker.setAudioDropoffClient(v.floatValue());
             sendToServer(new UpdateAudioDropoffPacketC2S(blockEntityPos, v.floatValue()));
         } }));

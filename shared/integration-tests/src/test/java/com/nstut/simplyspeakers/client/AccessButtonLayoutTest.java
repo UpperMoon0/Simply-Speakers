@@ -164,7 +164,7 @@ class AccessButtonLayoutTest {
             var screen=new com.nstut.simplyspeakers.client.screens.SpeakerScreen(net.minecraft.core.BlockPos.ZERO);
             var speakerField=screen.getClass().getDeclaredField("speaker");speakerField.setAccessible(true);
             speakerField.set(screen,mock(com.nstut.simplyspeakers.blocks.entities.SpeakerBlockEntity.class));
-            var factory=screen.getClass().getDeclaredMethod("buildSettingsView");factory.setAccessible(true);
+            var factory=screen.getClass().getDeclaredMethod("buildSoundSettings");factory.setAccessible(true);
             var scroll=(com.nstut.openui.controls.ScrollView)factory.invoke(screen);
             var font=mock(Font.class);
             when(font.split(any(net.minecraft.network.chat.FormattedText.class),anyInt()))
