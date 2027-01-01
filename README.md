@@ -6,9 +6,9 @@ See [media and emitter configuration](docs/media-and-emitters.md) for operator-o
 
 Simply Speakers is a Minecraft mod that allows players to play custom audio files in-game using placed and portable speakers.
 
-![A speaker on a stone stand in front of the Summit Lodge wall display](docs/assets/showcase/lodge-speaker.png)
+![A speaker on a deepslate stand in a lantern-lit listening room](docs/assets/showcase/lodge-speaker.png)
 
-*The speaker faces the room. The mountain scene behind it uses Simply Screens.*
+*Point the speaker toward your listening area, then preview its coverage in Settings.*
 
 ## Features
 
@@ -67,7 +67,7 @@ Open **Library** to search your tracks, start playback and adjust the volume.
 
 Choose **Settings → Speaker → Preview audio zone**. The white lines show where the speaker points. The cyan outline marks the maximum range. Walk around the preview to check coverage before placing a proxy.
 
-![A speaker at Summit Lodge with a white directional cone and colored distance rings on the floor](docs/assets/showcase/directional-preview.png)
+![White lines mark the speaker’s cone. The audio zone preview shows 44% spatial volume five blocks away.](docs/assets/showcase/directional-preview.png)
 
 ## Audio Settings
 
@@ -89,12 +89,11 @@ FTB Teams is optional. The speaker follows the selected party UUID and checks me
 
 ![Player and team roles showing the Aurora FTB party with the Editor role](docs/assets/showcase/ftb-editor.png)
 
-Both Simply Speakers and Simply Screens use **Public**, **Trusted players**, **Owner only**,
+Simply Speakers supports **Public**, **Trusted players**, **Owner only**,
 and **Operators only**. Operators retain administrative access in every mode. Owner only
 allows the owner plus that operator override; Operators only excludes non-OP owners from
 playback control. Owners still retain access management and can change the mode back.
-Screens applies these same rules separately to viewing and content control; speaker hearing
-remains range-based and unrestricted by the control mode.
+Anyone in range can listen, regardless of the control mode.
 
 Use **+ Add audio** in Library to upload an MP3, WAV or AAC-LC M4A file or add a **Direct audio URL**. The URL option appears only when remote streams are enabled by the server. Enter a public HTTP(S) MP3/WAV file URL (up to 256 characters) and an optional name, then select **Add to Library**. YouTube and Spotify page links are not supported.
 
@@ -177,7 +176,7 @@ Update the server and all clients together. The access snapshot now carries role
 
 ## A CC:Tweaked sound desk
 
-On supported builds, put a computer next to a main speaker and attach a monitor. With **Public** control, the computer can set the volume and range using `simply_speaker`. The monitor shows 65% volume and a 16-block range, read with `getVolume()` and `getRange()`. A Simply Screens display supplies the network name above them.
+On supported builds, put a computer next to a main speaker and attach a monitor. With **Public** control, the computer can set the volume and range using `simply_speaker`. The monitor shows 65% volume and a 16-block range, read with `getVolume()` and `getRange()`.
 
 ![A CC:Tweaked monitor beside the speaker shows 65% volume and a range of 16 blocks](docs/assets/showcase/cc-monitor.png)
 
