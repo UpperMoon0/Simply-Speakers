@@ -232,6 +232,7 @@ class AudioContextRecoveryIntegrationTest {
             resources().put(building, shop);
             al.when(() -> AL10.alIsSource(17)).thenReturn(true);
             al.when(() -> AL10.alIsSource(18)).thenReturn(true);
+            al.when(() -> AL10.alGetSourcei(18, AL10.AL_SOURCE_STATE)).thenReturn(AL10.AL_PLAYING);
             for (double distance : new double[]{10, 2, 10}) {
                 linkedDistance = distance;
                 al.clearInvocations();
@@ -240,6 +241,15 @@ class AudioContextRecoveryIntegrationTest {
                 al.verify(() -> AL10.alSourcef(17, AL10.AL_GAIN, distance < 8 ? 0f : 1f));
                 al.verify(() -> AL10.alSourcef(18, AL10.AL_GAIN, distance < 8 ? .5f : 0f));
                 assertSame(town, resources().get(KEY));
+                assertSame(shop, resources().get(building));
+            }
+            linkedDistance = 2;
+            for (int state : new int[]{AL10.AL_PLAYING, AL10.AL_STOPPED, AL10.AL_PLAYING}) {
+                al.when(() -> AL10.alGetSourcei(18, AL10.AL_SOURCE_STATE)).thenReturn(state);
+                al.clearInvocations();
+                ClientAudioPlayer.updateSpeakerVolumes();
+                drainTasks();
+                al.verify(() -> AL10.alSourcef(17, AL10.AL_GAIN, state == AL10.AL_PLAYING ? 0f : 1f));
                 assertSame(shop, resources().get(building));
             }
         } finally {

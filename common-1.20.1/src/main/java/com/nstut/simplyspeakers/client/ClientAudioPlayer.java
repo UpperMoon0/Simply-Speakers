@@ -1371,7 +1371,17 @@ public class ClientAudioPlayer {
             if (unresolvedEmitter && !inRange) resource.boundaryFade.reset();
             final boolean allowPhysics = physicsAllowed && inRange;
             final float peak = result.maxGain();
-            mix.offer(priority, inRange && resource.playbackStarted && !resource.rangeStopping, peak, audible -> {
+            boolean active = inRange && resource.playbackStarted && !resource.rangeStopping;
+            // A stream can exhaust its buffers while its decoder waits for more data.
+            // Only a positive priority can suppress another network.
+            if (active && priority > 0 && peak > 0 && !gamePaused) {
+                try {
+                    active = resource.sourceInt(AL10.AL_SOURCE_STATE) == AL10.AL_PLAYING;
+                } catch (AudioContextGate.StaleContextException ignored) {
+                    continue;
+                }
+            }
+            mix.offer(priority, active, peak, audible -> {
                 float spatialGain = resource.playbackStarted
                         ? resource.boundaryFade.gain(audible, peak, frameTime, Config.rangeFadeInMillis, Config.rangeFadeOutMillis)
                         : 0f;

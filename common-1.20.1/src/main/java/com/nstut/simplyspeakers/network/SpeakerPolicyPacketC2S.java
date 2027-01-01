@@ -94,6 +94,8 @@ public class SpeakerPolicyPacketC2S {
                 SpeakerState state = speaker.getSpeakerState();
                 if (state == null || !SpeakerPermissions.canManage(state, player.getUUID(), player.hasPermissions(2))) { speaker.sendPlaylistSync(player); return; }
                 if(pkt.op<OP_NETWORK_NAME || pkt.op>OP_PRIORITY) return;
+                if (pkt.op == OP_PRIORITY && (pkt.intValue < -1 || pkt.intValue > 10
+                        || state.getPlaybackPriority() == pkt.intValue)) return;
                 if(pkt.op==OP_ACCESS_MODE && (pkt.intValue<0 || pkt.intValue>=SpeakerAccess.values().length)) return;
                 java.util.UUID policyPlayer=null;
                 if(pkt.op==OP_TRUST_CHANGE || pkt.op==OP_TRANSFER_OWNER) {

@@ -60,8 +60,9 @@ public class SpeakerState {
     // --- Directional audio (0.8.x) ---
     /** 0 = omnidirectional, 1 = fully directional cone. */
     private float directionality = 0.0f;
-    /** Full horizontal cone angle in degrees inside which audio is unattenuated. */
+    /** Network priority from 0 to 10, or -1 for Always mix. */
     private int playbackPriority;
+    /** Full horizontal cone angle in degrees inside which audio is unattenuated. */
     private int coneAngleDegrees = 90;
     /** How much energy is lost behind the speaker (0-1) when directional. */
     private float rearAttenuation = 0.9f;

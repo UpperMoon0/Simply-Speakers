@@ -55,7 +55,7 @@ compileJava {
 }
 sourcesJar { dependsOn generateLegacySources }
 test { useJUnitPlatform(); javaLauncher=javaToolchains.launcherFor { languageVersion=JavaLanguageVersion.of(8) } }
-processResources { inputs.property 'openui_version', project.openuiPortVersion; duplicatesStrategy=DuplicatesStrategy.EXCLUDE; filesMatching(['fabric.mod.json','META-INF/mods.toml']) { expand version:project.version, openui_version:project.openuiPortVersion } }
+processResources { inputs.property 'version', project.version; inputs.property 'openui_version', project.openuiPortVersion; duplicatesStrategy=DuplicatesStrategy.EXCLUDE; filesMatching(['fabric.mod.json','META-INF/mods.toml']) { expand version:project.version, openui_version:project.openuiPortVersion } }
 tasks.register('verifyPortDependencies') {
     doLast { [portOpenuiJar,portPacketweaveJar].each { if(!it.isFile())throw new GradleException("Missing pinned standalone dependency: ${it}. See docs/requested-generations.md.") } }
 }

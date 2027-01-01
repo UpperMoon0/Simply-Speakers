@@ -42,7 +42,7 @@ public class AudioTransformerTest {
     @Test public void nestmateLoaderWritesDirectlyAndRequiresBothHooks() {
         // ASM 5 understands the instruction shape but cannot parse a Java 11+ class.
         // Simulate the modern class version only when the runtime supports nestmates.
-        try { Opcodes.class.getField("ASM7"); } catch (NoSuchFieldException oldAsm) { return; }
+        try { Opcodes.class.getField("ASM7"); } catch (NoSuchFieldException oldAsm) { org.junit.Assume.assumeNoException(oldAsm); }
         String owner = NAME.replace('.', '/');
         ClassWriter outer = new ClassWriter(0);
         new ClassReader(fixture(true, false)).accept(outer, 0);

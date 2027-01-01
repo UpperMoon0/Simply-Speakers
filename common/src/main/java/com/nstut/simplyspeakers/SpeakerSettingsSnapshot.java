@@ -5,6 +5,11 @@ import java.io.*;
 /** Authoritative settings, including effective controller gain, for client replicas. */
 public record SpeakerSettingsSnapshot(String name, RedstoneMode redstone, float volume,
         float effectiveVolume, int range, float dropoff, float directionality, int cone, float rear, int priority) {
+    public SpeakerSettingsSnapshot(String name, RedstoneMode redstone, float volume, float effectiveVolume,
+            int range, float dropoff, float directionality, int cone, float rear) {
+        this(name, redstone, volume, effectiveVolume, range, dropoff, directionality, cone, rear, 0);
+    }
+
     public static final int MAX_BYTES = 65580;
     public static SpeakerSettingsSnapshot capture(SpeakerState state) {
         return new SpeakerSettingsSnapshot(state.getNetworkName(),state.getRedstoneMode(),

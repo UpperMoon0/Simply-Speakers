@@ -101,6 +101,8 @@ public class SpeakerPolicyPacketC2S implements CustomPacketPayload {
                     speaker.sendPlaylistSync(player); return;
                 }
                 if(packet.op<OP_NETWORK_NAME || packet.op>OP_PRIORITY) return;
+                if (packet.op == OP_PRIORITY && (packet.intValue < -1 || packet.intValue > 10
+                        || state.getPlaybackPriority() == packet.intValue)) return;
                 if(packet.op==OP_ACCESS_MODE && (packet.intValue<0 || packet.intValue>=SpeakerAccess.values().length)) return;
                 java.util.UUID policyPlayer=null;
                 if(packet.op==OP_TRUST_CHANGE || packet.op==OP_TRANSFER_OWNER) {

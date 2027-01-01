@@ -41,6 +41,15 @@ public class SetSpeakerIdPacketC2S {
             // Handle both speaker block entity types
             if (SpeakerPacketSecurity.resolveTarget(player, pkt.blockPos) instanceof SpeakerBlockEntity speaker) {
                 speaker.setSpeakerId(pkt.speakerId);
+                // A relink can change settings without changing the open screen's position.
+                com.nstut.simplyspeakers.SpeakerState state = speaker.getSpeakerState();
+                if (state != null) {
+                    SpeakerStateUpdatePacketS2C update = new SpeakerStateUpdatePacketS2C(
+                            speaker.getBlockPos(), speaker.getSpeakerId(), "update", state.getAudioId(),
+                            state.getAudioFilename(), state.getPlaybackStartTick(), state.isPlaybackLooping(),
+                            speaker.getFullStateKey()).withSettings(state);
+                    PacketRegistries.CHANNEL.sendToPlayer(player, update);
+                }
                 if (com.nstut.simplyspeakers.portable.MountedSpeakers.isMounted(pkt.blockPos))
                     com.nstut.simplyspeakers.portable.MountedSpeakers.open(player, pkt.blockPos);
             } else if (SpeakerPacketSecurity.resolveTarget(player, pkt.blockPos) instanceof ProxySpeakerBlockEntity proxySpeaker) {

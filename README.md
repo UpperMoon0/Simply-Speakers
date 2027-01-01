@@ -139,8 +139,10 @@ Explicit [upload and URL import policies](docs/media-and-emitters.md#restrict-im
 
 - **Architectury API** must match your Minecraft version and loader. The standalone legacy Forge build does not require Architectury.
 - **Fabric API** (for Fabric versions)
-- **OpenUI MC** is a separate mod. Install it on every client. Only the standalone legacy Forge build also requires it on the server. Fabric dedicated servers can run without OpenUI.
-- **PacketWeave**, at the compatible version declared by the selected loader metadata, on **both client and server**
+For 0.11.4, update the server and all clients together before using priority. Older clients cannot decode nonzero priority settings.
+
+- **OpenUI MC 0.0.21 or newer** is a separate mod. Install it on every client. Only the standalone legacy Forge build also requires it on the server. Fabric dedicated servers can run without OpenUI.
+- **PacketWeave 0.1.7 or newer**, on **both client and server**
 - **Patchouli** (optional, matching your Minecraft version and loader; enables the in-game guide and its recipe. Included in development environments for guide verification)
 
 ## Speaker Controllers and Guide
