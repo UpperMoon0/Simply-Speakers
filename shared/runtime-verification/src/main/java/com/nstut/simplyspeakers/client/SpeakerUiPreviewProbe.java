@@ -30,7 +30,7 @@ final class SpeakerUiPreviewProbe {
                 CASES.add(new Case(view,size,light));
             for(var action:com.nstut.simplyspeakers.control.ControllerAction.values()) { CASES.add(new Case("Controller_"+action.id(),size,light)); CASES.add(new Case("Controller_"+action.id()+"Scrolled",size,light)); CASES.add(new Case("Controller_"+action.id()+"Picker",size,light)); }
             for(String name:new String[]{"PlaylistMany","PlaylistLongNames","PlaylistBrowse","PlaylistCreateDialog","PlaylistRenameDialog","PlaylistDuplicateDialog","PlaylistDeleteDialog","PlaylistChooser","PlaylistSearch","PlaylistSearchNone","PlaylistFullLibrary","AddToPlaylistDialog"})CASES.add(new Case(name,size,light));
-            for(String help:new String[]{"directionality","cone_angle","rear_attenuation","network_name","directional_preview","max_range","audio_dropoff","speaker_id","save_network_name","save_speaker_id","owner","change_owner","trusted","access_mode","claim_owner","listening_stereo","listening_fade_in","listening_fade_out","listening_cache"}) CASES.add(new Case("SettingsHelp"+help,size,light));
+            for(String help:new String[]{"priority","directionality","cone_angle","rear_attenuation","network_name","directional_preview","max_range","audio_dropoff","speaker_id","save_network_name","save_speaker_id","owner","change_owner","trusted","access_mode","claim_owner","listening_stereo","listening_fade_in","listening_fade_out","listening_cache"}) CASES.add(new Case("SettingsHelp"+help,size,light));
             CASES.add(new Case("ListeningPreferences",size,light));
             CASES.add(new Case("ProxyVolume",size,light)); CASES.add(new Case("ProxyEnabled",size,light)); CASES.add(new Case("ProxyVolumePicker",size,light)); CASES.add(new Case("ProxyEnabledPicker",size,light));
         }
@@ -93,9 +93,18 @@ final class SpeakerUiPreviewProbe {
                 oldScale=client.options.guiScale().get(); oldWidth=client.getWindow().getScreenWidth(); oldHeight=client.getWindow().getScreenHeight();
                 oldFullscreen=(Boolean)client.getWindow().getClass().getMethod("isFullscreen").invoke(client.getWindow());
                 if(oldFullscreen) client.getWindow().getClass().getMethod("toggleFullScreen").invoke(client.getWindow());
+                // A decorated window can be clamped to the desktop work area on Windows.
+                if ("vectors".equals(System.getProperty("simplyspeakers.uiAuditGroup")))
+                    org.lwjgl.glfw.GLFW.glfwSetWindowAttrib(windowHandle(client), org.lwjgl.glfw.GLFW.GLFW_DECORATED, 0);
             }
             Case c=CASES.get(phase);
             if(!ready) { prepare(client,c); ready=true; ticks=0; return; }
+            if (ticks == 0 && c.size == 4 && (current.width != 640 || current.height != 360)) {
+                // GLFW can publish the new framebuffer size one tick after the resize.
+                client.options.guiScale().set(3);
+                resizeGui(client);
+                if (current.width != 640 || current.height != 360) throw new IllegalStateException("Expected 1920x1080 at scale 3");
+            }
             // Resolve pending reactive layout through the same input path before
             // reading coordinates. A zero wheel delta does not scroll content.
             current.uiRuntime().flushFrameTasks();
@@ -223,6 +232,18 @@ final class SpeakerUiPreviewProbe {
                     if(c.name.equals("PlaylistSearchNone")) {
                         if(!containsText(overlay,Component.translatable("gui.simplyspeakers.player.no_playlists_found").getString()))throw new IllegalStateException("No matches state missing");
                     } else if(!containsText(overlay,"Evening mix - 1 track") || containsText(overlay,"Default - 3 tracks"))throw new IllegalStateException("Playlist search did not filter by name case-insensitively");
+                }
+            }
+            if ("vectors".equals(System.getProperty("simplyspeakers.uiAuditGroup"))) {
+                if (ticks == 3) verifyTransportInput();
+                if (ticks == 4) setPreviewControl(false);
+                if (ticks == 7) {
+                    ButtonWidget disabled = (ButtonWidget) keyed(current.uiRuntime().root(), "player.transport").child(0);
+                    if (disabled.isEnabled()) throw new IllegalStateException("Read-only transport enabled");
+                    click(disabled);
+                    disabled.requestFocus();
+                    if (disabled.isFocused() || shuffleEnabled()) throw new IllegalStateException("Disabled transport accepted input");
+                    setPreviewControl(true);
                 }
             }
             if(ticks==3 && c.name.contains("Scrolled")) current.uiRuntime().mouseScrolled(current.width/2.0,current.height/2.0,-30);
@@ -359,6 +380,30 @@ final class SpeakerUiPreviewProbe {
         if(key.equals(root.key()))return root;
         for(var child:root.children()){var found=keyed(child,key);if(found!=null)return found;}return null;
     }
+    private static void setPreviewControl(boolean allowed) {
+        screen.updateAccessModel(new com.nstut.simplyspeakers.permissions.AccessViewSnapshot(
+                java.util.UUID.fromString("00000000-0000-0000-0000-000000000001"), "Preview owner",
+                com.nstut.simplyspeakers.SpeakerAccess.OWNER_ONLY, java.util.List.of(), allowed, allowed, true));
+    }
+
+    private static boolean shuffleEnabled() throws ReflectiveOperationException {
+        var field = SpeakerScreen.class.getDeclaredField("playlistShuffle");
+        field.setAccessible(true);
+        return Boolean.TRUE.equals(((com.nstut.openui.state.Signal<?>) field.get(screen)).get());
+    }
+
+    private static void verifyTransportInput() throws ReflectiveOperationException {
+        UIComponent controls = keyed(current.uiRuntime().root(), "player.transport");
+        UIComponent shuffle = controls.child(0);
+        if (shuffleEnabled()) throw new IllegalStateException("Unexpected initial shuffle");
+        click(shuffle);
+        if (!shuffleEnabled()) throw new IllegalStateException("Shuffle hit area missed");
+        shuffle.requestFocus();
+        if (!shuffle.isFocused() || !current.uiRuntime().keyPressed(257, 0, 0) || shuffleEnabled())
+            throw new IllegalStateException("Focused shuffle did not handle Enter");
+        shuffle.clearFocus();
+    }
+
     private static void verifyPlayer() {
         UIComponent root=current.uiRuntime().root();
         for(String key:new String[]{"player.transport"}) {
@@ -373,7 +418,7 @@ final class SpeakerUiPreviewProbe {
         for(var child:progress.children()) if(Math.abs(child.getY()+child.getHeight()/2-center)>1)throw new IllegalStateException("Duration baseline not centered");
         verifyIcons(root);
         verifyLibraryRows(root);
-        for (String setting : new String[]{"directionality", "cone_angle", "rear_attenuation"}) {
+        for (String setting : new String[]{"priority", "directionality", "cone_angle", "rear_attenuation"}) {
             UIComponent value=keyed(root,"settings."+setting+".value");
             UIComponent slider=keyed(root,"settings."+setting);
             if(value!=null && slider!=null && value.hasVisibleAreaWithinAncestorClips()

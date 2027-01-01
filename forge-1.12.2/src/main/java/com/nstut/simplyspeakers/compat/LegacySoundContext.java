@@ -30,7 +30,8 @@ public final class LegacySoundContext {
         try {
             if (!loaded || !created.getAsBoolean()) return false;
             Object owned = context.get();
-            return owned != null && owned == current.get();
+            // LWJGLy wraps the same native handle in a fresh ALCcontext on every lookup.
+            return owned != null && owned.equals(current.get());
         } catch (RuntimeException | LinkageError unavailable) {
             // A device/library initialization failure must not reopen the AL gate.
             return false;

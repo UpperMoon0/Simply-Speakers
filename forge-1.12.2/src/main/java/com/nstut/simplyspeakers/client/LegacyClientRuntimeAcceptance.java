@@ -127,7 +127,7 @@ public final class LegacyClientRuntimeAcceptance {
 
     private static boolean nativeContextReady() {
         return ClientAudioPlayer.contextAvailable() && AL.isCreated() && AL.getContext() != null
-                && AL.getContext() == ALC10.alcGetCurrentContext();
+                && AL.getContext().equals(ALC10.alcGetCurrentContext());
     }
     private static boolean silent(ClientAudioPlayer.VerificationSnapshot snapshot) {
         return snapshot.sources() == 0 && snapshot.emitters() == 0;

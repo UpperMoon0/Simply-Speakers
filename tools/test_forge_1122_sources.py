@@ -82,7 +82,7 @@ class Forge1122GenerationTests(unittest.TestCase):
         self.assertIn('LegacySoundContext.ready(ready',client)
         self.assertIn('field_148617_f',transformer)
         self.assertIn('func_148613_b',transformer)
-        self.assertIn('!patched[0]||!patched[1]',transformer)
+        self.assertIn('!patched[0] || (!patched[1]',transformer)
     def test_native_controller_unload_and_identity_guards(self):
         root=port.ROOT/'common-1.20.1/src/main/java/com/nstut/simplyspeakers/blocks/entities'
         tile=port.convert((root/'RedstoneControllerBlockEntity.java').read_text(),'RedstoneControllerBlockEntity.java')
@@ -101,7 +101,7 @@ class Forge1122GenerationTests(unittest.TestCase):
         self.assertIn('AL::isCreated',helper)
         self.assertIn('AL::getContext',helper)
         self.assertIn('ALC10::alcGetCurrentContext',helper)
-        self.assertIn('owned != null && owned == current.get()',helper)
+        self.assertIn('owned != null && owned.equals(current.get())',helper)
         source=port.ROOT/'common-1.20.1/src/main/java/com/nstut/simplyspeakers/client/ClientAudioPlayer.java'
         self.assertIn('LegacySoundContext.newSuspendedGate()',port.convert(source.read_text(),source.name))
     def test_gradle_5_inputs_and_exact_native_module_dependencies(self):

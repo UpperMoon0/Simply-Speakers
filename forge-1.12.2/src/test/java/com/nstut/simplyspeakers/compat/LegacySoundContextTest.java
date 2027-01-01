@@ -21,6 +21,11 @@ public class LegacySoundContextTest {
         assertTrue(LegacySoundContext.available(true, () -> true, () -> context, () -> context));
     }
 
+    @Test public void equivalentNativeHandleWrappersResumeButDifferentHandlesDoNot() {
+        assertTrue(LegacySoundContext.available(true, () -> true, () -> new String("a"), () -> new String("a")));
+        assertFalse(LegacySoundContext.available(true, () -> true, () -> new String("a"), () -> new String("b")));
+    }
+
     @Test public void failedLoadAndNativeFailureNeverProbeOrResumeUnsafely() {
         Supplier<Object> forbidden = () -> { throw new AssertionError("Unexpected native context probe"); };
         assertFalse(LegacySoundContext.available(false, () -> { throw new AssertionError("Unexpected native probe"); }, forbidden, forbidden));
