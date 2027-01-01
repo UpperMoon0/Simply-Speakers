@@ -9,6 +9,7 @@ Audited all fields in Config and every Fabric/Forge/NeoForge config writer.
 | Audio cache budget | Personal; same card, 64-4096 MiB. Enforced at download/cache cleanup; the completed track is protected even when larger than the target. |
 | Theme | Personal; existing header theme toggle. |
 | Volume, range, Distance fade, directionality, cone and rear attenuation | Speaker settings; existing controls and server authority. |
+| [Playback priority](listener_audio.md#overlapping-speakers) | Network managers choose a level or Always mix. Each listener resolves the audible networks locally. |
 | Linking, ownership and trusted players | Network settings; existing management UI and server authority. |
 | speakerRange | Server ceiling for the per-speaker range slider. Administrator configuration. |
 | disableUpload, allowRemoteStreams, maxUploadSize | Server upload/network policy. Administrator configuration. |

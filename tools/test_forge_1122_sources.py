@@ -133,10 +133,10 @@ class Forge1122GenerationTests(unittest.TestCase):
         self.assertIn(pause_guard+'GamePauseClientProbe.tick(mc)',client)
         self.assertLess(client.index('if(previousWorld!=mc.world)'),client.index('ClientAudioPlayer.setGamePaused('))
         self.assertIn(pause_guard+'com.nstut.simplyspeakers.testing.GamePauseServerProbe.tick(server)',server)
-        for task in ('legacyRuntimeClient','legacyRuntimeServer','gamePauseAcceptance'):
+        for task in ('legacyRuntimeClient','legacyRuntimeServer','gamePauseAcceptance','playerUiAudit'):
             block=build.split(task+' {',1)[1].split('\n        }',1)[0]
             self.assertIn('forceExit false',block)
-        self.assertEqual(3,build.count('forceExit false'))
+        self.assertEqual(4,build.count('forceExit false'))
 
     def test_native_server_console_forwarding_is_scoped_and_lazy(self):
         build=(port.ROOT/'forge-1.12.2/build.gradle').read_text()

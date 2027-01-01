@@ -32,7 +32,17 @@ public final class LegacyPlayerUiProbe {
         try {
             if (++ticks == 1) {
                 client.gameSettings.guiScale = client.displayWidth == 1920 ? 3 : 2;
-                screen = new SpeakerScreen(BlockPos.ORIGIN);
+                screen = new SpeakerScreen(BlockPos.ORIGIN) {
+                    @Override protected void fetchDataFromBlockEntity() {
+                        try {
+                            Field field = SpeakerScreen.class.getDeclaredField("speaker");
+                            field.setAccessible(true);
+                            field.set(this, new com.nstut.simplyspeakers.blocks.entities.SpeakerBlockEntity());
+                        } catch (ReflectiveOperationException failure) {
+                            throw new IllegalStateException("Preview speaker unavailable", failure);
+                        }
+                    }
+                };
                 signal("themeMode").set(phase < 4 ? UiThemeMode.DARK : UiThemeMode.LIGHT);
                 client.displayGuiScreen(screen);
                 access(true);
@@ -72,6 +82,8 @@ public final class LegacyPlayerUiProbe {
                 access(true);
             }
             if (ticks < 12) return;
+            if (phase % 4 == 3 && find(screen.uiRuntime().root(),"settings.priority") == null)
+                throw new IllegalStateException("Settings did not mount the playback priority control");
             String id = "audit-" + client.displayWidth + (phase < 4 ? "-dark-" : "-light-") + TABS[phase % 4];
             ScreenShotHelper.saveScreenshot(client.gameDir,id+".png",client.displayWidth,client.displayHeight,client.getFramebuffer());
             System.out.println("SIMPLYSPEAKERS_UI_CASE_PASS " + id + " viewport=" + screen.width + "x" + screen.height);

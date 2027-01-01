@@ -78,6 +78,11 @@ final class SpeakerUiPreviewProbe {
             CASES.removeIf(c -> !c.name.startsWith("SettingsHelplistening_") && !c.name.equals("ListeningPreferences"));
     }
     static {
+        if ("priority".equals(System.getProperty("simplyspeakers.uiAuditGroup"))) {
+            CASES.clear();
+            for (int size : new int[]{1, 3}) for (boolean light : new boolean[]{false, true})
+                CASES.add(new Case("SettingsHelppriority", size, light));
+        }
         if ("vectors".equals(System.getProperty("simplyspeakers.uiAuditGroup"))) {
             CASES.clear();
             for (int size : new int[]{4, 1, 3}) for (boolean light : new boolean[]{false, true})
@@ -154,6 +159,20 @@ final class SpeakerUiPreviewProbe {
                     var scroll=keyed(current.uiRuntime().root(),"settings.content");
                     int center=target.getY()+target.getHeight()/2;
                     if(center<scroll.getY() || center>=scroll.getY()+scroll.getHeight())throw new IllegalStateException("Settings target center clipped: "+key+" center="+center+" viewport="+scroll.getY()+".."+(scroll.getY()+scroll.getHeight()));
+                    if (c.name.equals("SettingsHelppriority")) {
+                        var field = SpeakerScreen.class.getDeclaredField("priority");
+                        field.setAccessible(true);
+                        var priority = (com.nstut.openui.state.Signal<?>)field.get(screen);
+                        click(target);
+                        if (Math.round(((Number)priority.get()).doubleValue()) < 1)
+                            throw new IllegalStateException("Priority slider did not accept input");
+                        double left = target.getX() + 1;
+                        current.uiRuntime().preRender((int)left, center);
+                        current.uiRuntime().mouseClicked(left, center, 0);
+                        current.uiRuntime().mouseReleased(left, center, 0);
+                        if (Math.round(((Number)priority.get()).doubleValue()) != -1)
+                            throw new IllegalStateException("Priority slider could not opt out");
+                    }
                     if(c.name.equals("SettingsHelpCycle"))click(target);
                     moveMouse(client,target.getX()+target.getWidth()/2.0,target.getY()+target.getHeight()/2.0);
                 }
