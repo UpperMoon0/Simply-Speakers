@@ -250,6 +250,7 @@ def prepare_server(module_dir: Path) -> None:
     (server_dir / "eula.txt").write_text("eula=true\n", encoding="utf-8")
     (server_dir / "server.properties").write_text(
         "online-mode=false\n"
+        "server-ip=127.0.0.1\n"
         "server-port=25575\n"
         "level-name=live-join-world\n"
         "difficulty=peaceful\n"
