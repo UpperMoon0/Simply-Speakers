@@ -68,3 +68,15 @@ soundPhysics.maxProcessingDistance=64
 Missing or malformed values use the defaults above. Integers outside the supported ranges are clamped. Sources outside the budget keep normal positional audio. Each linked network uses one slot at its blended playback position. If a disabled speaker type contributes to that mix, the entire network bypasses effects while that type is audible.
 
 To compare, play a looping track, stay within processing distance and put a solid wall between the speaker and the listener. Remove the wall and listen for the high frequencies to return. For portable playback, ask a second player to carry the speaker behind the wall. Sound Physics controls absorption and reflections globally. The apparent source follows the speaker position even when Sound Physics would redirect it. Its moving-sound option can stay at the default.
+
+## Overlapping speakers
+
+Open **Settings → Playback priority** on a main or portable speaker. A manager can set the priority for the whole network, including its proxies. The default is **0**, so existing speakers keep playing together.
+
+For a town, leave the outdoor track at **0** and set the building to **1**. A player entering the building hears the outdoor music fade out. Players outside still hear it. Moving back outside brings the outdoor track back at its current position. The decoder keeps running while the track is suppressed. The listener’s entry and exit fade durations control the transition.
+
+- The highest audible level from **0** to **10** wins. Equal levels play together.
+- Slide left past **0** to **Always mix**. That network plays alongside the winners and never silences another network.
+- Muted, stopped and out-of-range networks cannot win. Linked proxies contribute to one source and never compete with each other.
+
+Update the server and clients together to use priority.

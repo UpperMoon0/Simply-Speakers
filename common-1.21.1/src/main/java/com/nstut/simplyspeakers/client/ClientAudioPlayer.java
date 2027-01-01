@@ -475,6 +475,12 @@ public class ClientAudioPlayer {
      */
     public static void play(BlockPos pos, String speakerId, AudioFileMetadata metadata, float startPositionSeconds, boolean isLooping, int maxRange, float maxVolume, float audioDropoff,
             com.nstut.simplyspeakers.audio.DirectionalAudio.Extras directional, String remoteFullStateKey, int remotePlaybackGeneration) {
+        play(pos, speakerId, metadata, startPositionSeconds, isLooping, maxRange, maxVolume, audioDropoff,
+                directional, remoteFullStateKey, remotePlaybackGeneration, 0);
+    }
+
+    public static void play(BlockPos pos, String speakerId, AudioFileMetadata metadata, float startPositionSeconds, boolean isLooping, int maxRange, float maxVolume, float audioDropoff,
+            com.nstut.simplyspeakers.audio.DirectionalAudio.Extras directional, String remoteFullStateKey, int remotePlaybackGeneration, int priority) {
         String networkKey = (speakerId != null && !speakerId.trim().isEmpty())
                 ? "net_" + speakerId.trim()
                 : "pos_" + pos.asLong();
@@ -493,7 +499,7 @@ public class ClientAudioPlayer {
             }
         }
         String oldKey = membership.getNetworkKey(pos);
-        membership.track(pos, networkKey, new com.nstut.simplyspeakers.SpeakerSettings(maxVolume, Math.min(maxRange, Config.speakerRange), audioDropoff));
+        membership.track(pos, networkKey, new com.nstut.simplyspeakers.SpeakerSettings(maxVolume, Math.min(maxRange, Config.speakerRange), audioDropoff, priority));
         if (directional != null) {
             directionalExtras.put(pos, directional);
         } else {
@@ -1294,6 +1300,8 @@ public class ClientAudioPlayer {
         float masterVolume = mc.options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.MASTER);
         float recordVolume = mc.options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.RECORDS);
 
+        com.nstut.simplyspeakers.audio.PriorityMix mix = new com.nstut.simplyspeakers.audio.PriorityMix();
+        final long frameTime = System.nanoTime();
         SoundPhysicsBridge.Frame physics = PHYSICS.new Frame(listenerPosition.x, listenerPosition.y, listenerPosition.z);
         for (Map.Entry<String, StreamingAudioResource> entry : networkResources.entrySet()) {
             String networkKey = entry.getKey();
@@ -1321,6 +1329,7 @@ public class ClientAudioPlayer {
             float maxGain = 0.0f;
             // Linked speakers share a single OpenAL source. Respect a disabled
             // speaker type whenever it contributes to the audible mix.
+            int priority = 0;
             boolean physicsAllowed = true;
             boolean inRange = false;
             boolean unresolvedEmitter = false;
@@ -1352,6 +1361,7 @@ public class ClientAudioPlayer {
                 }
                 if (distance < emitter.maxRange()) inRange = true;
                 if (gain <= 0.0f) continue;
+                priority = emitter.priority();
                 physicsAllowed &= PHYSICS.settings.allows(ClientPortableSpeakers.isHandheld(speakerPos));
                 weightedX += renderPosition.x * gain;
                 weightedY += renderPosition.y * gain;
@@ -1363,36 +1373,54 @@ public class ClientAudioPlayer {
             // A missing transform is not a range exit. In particular, an out-of-range
             // linked emitter must not keep the unresolved emitter's cached gain audible.
             if (unresolvedEmitter && !inRange) resource.boundaryFade.reset();
-            float spatialGain = resource.playbackStarted
-                    ? resource.boundaryFade.gain(inRange, maxGain, System.nanoTime(), Config.rangeFadeInMillis, Config.rangeFadeOutMillis)
-                    : 0f;
-            float finalGain = AudioGain.applyGameVolume(spatialGain, masterVolume, recordVolume);
-            if (totalWeight > 0.0f) {
-                physics.offer(resource.acoustics, resource.stereo, physicsAllowed && inRange, finalGain,
-                        weightedX / totalWeight, weightedY / totalWeight, weightedZ / totalWeight);
-            } else {
-                physics.exclude(resource.acoustics);
-            }
-            try {
-                if (resource.isSource()) {
-                    if (totalWeight > 0.0f) {
-                        resource.position(
-                                (float) (weightedX / totalWeight),
-                                (float) (weightedY / totalWeight),
-                                (float) (weightedZ / totalWeight));
-                    } else if (firstResolvedPosition != null) {
-                        resource.position(
-                                (float) firstResolvedPosition.x,
-                                (float) firstResolvedPosition.y,
-                                (float) firstResolvedPosition.z);
-                    }
-                    resource.gain(finalGain);
+            final float weight = totalWeight;
+            final Vec3 fallback = firstResolvedPosition;
+            final double x = weightedX, y = weightedY, z = weightedZ;
+            final boolean allowPhysics = physicsAllowed && inRange;
+            final float peak = maxGain;
+            boolean active = inRange && resource.playbackStarted && !resource.rangeStopping;
+            // A stream can exhaust its buffers while its decoder waits for more data.
+            // Only a positive priority can suppress another network.
+            if (active && priority > 0 && peak > 0 && !gamePaused) {
+                try {
+                    active = resource.sourceInt(AL10.AL_SOURCE_STATE) == AL10.AL_PLAYING;
+                } catch (AudioContextGate.StaleContextException ignored) {
+                    continue;
                 }
-            } catch (AudioContextGate.StaleContextException ignored) {
-            } catch (Exception e) {
-                SimplySpeakers.LOGGER.error("Error setting spatial audio for source {}", resource.sourceID, e);
             }
+            mix.offer(priority, active, peak, audible -> {
+                float spatialGain = resource.playbackStarted
+                        ? resource.boundaryFade.gain(audible, peak, frameTime, Config.rangeFadeInMillis, Config.rangeFadeOutMillis)
+                        : 0f;
+                float finalGain = AudioGain.applyGameVolume(spatialGain, masterVolume, recordVolume);
+                if (weight > 0.0f) {
+                    physics.offer(resource.acoustics, resource.stereo, allowPhysics, finalGain,
+                            x / weight, y / weight, z / weight);
+                } else {
+                    physics.exclude(resource.acoustics);
+                }
+                try {
+                    if (resource.isSource()) {
+                        if (weight > 0.0f) {
+                            resource.position(
+                                    (float) (x / weight),
+                                    (float) (y / weight),
+                                    (float) (z / weight));
+                        } else if (fallback != null) {
+                            resource.position(
+                                    (float) fallback.x,
+                                    (float) fallback.y,
+                                    (float) fallback.z);
+                        }
+                        resource.gain(finalGain);
+                    }
+                } catch (AudioContextGate.StaleContextException ignored) {
+                } catch (Exception e) {
+                    SimplySpeakers.LOGGER.error("Error setting spatial audio for source {}", resource.sourceID, e);
+                }
+            });
         }
+        mix.apply();
         if (!physics.empty()) physics.apply(System.nanoTime());
     }
 

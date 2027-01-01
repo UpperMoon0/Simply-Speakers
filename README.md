@@ -17,6 +17,7 @@ Simply Speakers is a Minecraft mod that allows players to play custom audio file
 * **Per-Speaker Audio Settings**: Fine-tune max volume (0-100%), max range (1-512 blocks), and audio dropoff (0-100%) per speaker.
 * **Speaker Controllers**: Link dedicated controllers by Speaker ID for buttons, announcements, lever playback, and analog volume. Each controller has one job and accepts input from any side.
 * **In-Game Guide**: An optional Patchouli book in the Simply Speakers creative tab documents setup, playback, automation, permissions, and integrations.
+* **Playback priority**: Fade town music out inside a building, or choose **Always mix** to keep a sound audible alongside other networks. See [overlapping speakers](docs/listener_audio.md#overlapping-speakers).
 * **Distance fade (%)**: The existing per-speaker setting lowers volume as you move farther away.
 * **Timed entry/exit fades (ms)**: New local listener settings control how long volume takes to ramp up when entering audible range and down when leaving. They work independently of Distance fade (%). See [listener audio preferences](docs/listener_audio.md).
 * **Sound Physics Remastered**: Mono and stereo playback support wall muffling and reflections on [compatible Minecraft versions and loaders](docs/media-and-emitters.md#client-acoustics). Pack makers can [set processing limits](docs/listener_audio.md#modpack-configuration).
@@ -136,10 +137,12 @@ Explicit [upload and URL import policies](docs/media-and-emitters.md#restrict-im
 
 ## Dependencies
 
+Update the server and all clients together before using priority. Older clients cannot decode nonzero priority settings.
+
 - **Architectury API** must match your Minecraft version and loader. The standalone legacy Forge build does not require Architectury.
 - **Fabric API** (for Fabric versions)
 - **OpenUI MC** is a separate mod. Install it on every client. Only the standalone legacy Forge build also requires it on the server. Fabric dedicated servers can run without OpenUI.
-- **PacketWeave**, at the compatible version declared by the selected loader metadata, on **both client and server**
+- **PacketWeave**, at the minimum version specified in the [release notes](changelog) or newer, on **both client and server**
 - **Patchouli** (optional, matching your Minecraft version and loader; enables the in-game guide and its recipe. Included in development environments for guide verification)
 
 ## Speaker Controllers and Guide
@@ -258,3 +261,7 @@ order, rather than relying on pinned numbers in this overview.
 ### Sable compatibility policy
 
 Sable is an **optional** integration. Loader metadata declares a minimum required Sable version, not a major-version ceiling. The adapter uses the pinned Sable Companion API; loader acceptance alone does not certify future Sable API or gameplay behavior. Test plot/sublevel transforms against newer Sable releases before claiming runtime support.
+
+## License
+
+Simply Speakers, including its code and assets, is licensed under the [GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only). Third-party components retain their own licenses, including the [JAAD decoder](gradle/JAAD-LICENSE.txt).

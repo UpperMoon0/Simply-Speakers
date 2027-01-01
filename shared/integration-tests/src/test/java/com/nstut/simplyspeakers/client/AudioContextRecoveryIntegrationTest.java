@@ -50,6 +50,7 @@ class AudioContextRecoveryIntegrationTest {
     private MockedStatic<Minecraft> minecraft;
     private MockedStatic<ClientAudioPlayer> audio;
     private MockedStatic<AL10> al;
+    private boolean priorityScene;
     private boolean unresolvedFirst;
     private double linkedDistance = 1000;
     private Class<?> intentType;
@@ -76,6 +77,8 @@ class AudioContextRecoveryIntegrationTest {
         // Keep all lifecycle/transport code real. Intercept the two network boundaries,
         // including their first invocation, rather than executing I/O while stubbing.
         audio = mockStatic(ClientAudioPlayer.class, call -> {
+            if (priorityScene && call.getMethod().getName().equals("resolveEmitterPosition"))
+                return new net.minecraft.world.phys.Vec3(first.equals(call.getArgument(1)) ? 1 : linkedDistance, 0, 0);
             if (unresolvedFirst && call.getMethod().getName().equals("resolveEmitterPosition")) {
                 return first.equals(call.getArgument(1)) ? null : new net.minecraft.world.phys.Vec3(linkedDistance, 0, 0);
             }
@@ -208,6 +211,51 @@ class AudioContextRecoveryIntegrationTest {
         al.verify(() -> AL10.alSourcef(17, AL10.AL_GAIN, expected));
         assertSame(current, resources().get(KEY));
         assertEquals(java.util.Set.of(second), membership().getPositions(KEY));
+    }
+
+    @Test void listenerEntersAndLeavesBuildingWithoutRestartingEitherSource() throws Exception {
+        configureSpatialWorld();
+        priorityScene = true;
+        int fadeIn = com.nstut.simplyspeakers.Config.rangeFadeInMillis;
+        int fadeOut = com.nstut.simplyspeakers.Config.rangeFadeOutMillis;
+        try {
+            com.nstut.simplyspeakers.Config.rangeFadeInMillis = 0;
+            com.nstut.simplyspeakers.Config.rangeFadeOutMillis = 0;
+            String building = "net_building";
+            membership().track(first, KEY, new SpeakerSettings(1f, 16, 0f, 0));
+            membership().track(second, building, new SpeakerSettings(.5f, 8, 0f, 2));
+            Object town = resource(KEY, 17, new int[]{1,2,3});
+            Object shop = resource(building, 18, new int[]{4,5,6});
+            field(resourceType, "playbackStarted").setBoolean(town, true);
+            field(resourceType, "playbackStarted").setBoolean(shop, true);
+            resources().put(KEY, town);
+            resources().put(building, shop);
+            al.when(() -> AL10.alIsSource(17)).thenReturn(true);
+            al.when(() -> AL10.alIsSource(18)).thenReturn(true);
+            al.when(() -> AL10.alGetSourcei(18, AL10.AL_SOURCE_STATE)).thenReturn(AL10.AL_PLAYING);
+            for (double distance : new double[]{10, 2, 10}) {
+                linkedDistance = distance;
+                al.clearInvocations();
+                ClientAudioPlayer.updateSpeakerVolumes();
+                drainTasks();
+                al.verify(() -> AL10.alSourcef(17, AL10.AL_GAIN, distance < 8 ? 0f : 1f));
+                al.verify(() -> AL10.alSourcef(18, AL10.AL_GAIN, distance < 8 ? .5f : 0f));
+                assertSame(town, resources().get(KEY));
+                assertSame(shop, resources().get(building));
+            }
+            linkedDistance = 2;
+            for (int state : new int[]{AL10.AL_PLAYING, AL10.AL_STOPPED, AL10.AL_PLAYING}) {
+                al.when(() -> AL10.alGetSourcei(18, AL10.AL_SOURCE_STATE)).thenReturn(state);
+                al.clearInvocations();
+                ClientAudioPlayer.updateSpeakerVolumes();
+                drainTasks();
+                al.verify(() -> AL10.alSourcef(17, AL10.AL_GAIN, state == AL10.AL_PLAYING ? 0f : 1f));
+                assertSame(shop, resources().get(building));
+            }
+        } finally {
+            com.nstut.simplyspeakers.Config.rangeFadeInMillis = fadeIn;
+            com.nstut.simplyspeakers.Config.rangeFadeOutMillis = fadeOut;
+        }
     }
 
     private void configureSpatialWorld() throws Exception {

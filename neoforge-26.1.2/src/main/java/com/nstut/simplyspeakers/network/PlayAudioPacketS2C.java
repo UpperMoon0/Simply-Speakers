@@ -43,6 +43,9 @@ public class PlayAudioPacketS2C implements CustomPacketPayload {
      */
     private String fullStateKey;
     private int playbackGeneration;
+    private int priority;
+    public int getPriority() { return priority; }
+    public PlayAudioPacketS2C withPriority(int value) { priority = value; return this; }
     private BlockPos origin;
     public BlockPos getOrigin() { return origin; }
     public PlayAudioPacketS2C withOrigin(BlockPos value) { origin = value; return this; }
@@ -96,6 +99,7 @@ public class PlayAudioPacketS2C implements CustomPacketPayload {
         buffer.writeBoolean(packet.portableEmitter != null);
         if (packet.portableEmitter != null) PortableEmitterCodec.write(buffer, packet.portableEmitter);
         if (packet.origin != null) buffer.writeBlockPos(packet.origin);
+        if (packet.priority != 0) buffer.writeByte(packet.priority);
     }
 
     public static PlayAudioPacketS2C decode(RegistryFriendlyByteBuf buffer) {
@@ -119,7 +123,9 @@ public class PlayAudioPacketS2C implements CustomPacketPayload {
             packet.playbackGeneration = buffer.readVarInt();
         }
         if (buffer.readableBytes() >= 1 && buffer.readBoolean()) packet.portableEmitter = PortableEmitterCodec.read(buffer);
-        if (buffer.readableBytes() > 0) packet.origin = buffer.readBlockPos();
+        // Older packets end here or carry an eight-byte origin. Priority adds one signed byte.
+        if (buffer.readableBytes() >= 8) packet.origin = buffer.readBlockPos();
+        if (buffer.readableBytes() == 1) packet.priority = buffer.readByte();
         return packet;
     }
 
@@ -152,7 +158,7 @@ public class PlayAudioPacketS2C implements CustomPacketPayload {
         ClientAudioPlayer.setOrigin(packet.pos, packet.origin);
         AudioFileMetadata metadata = new AudioFileMetadata(packet.audioId, packet.audioFilename);
         ClientAudioPlayer.play(packet.pos, packet.speakerId, metadata, packet.playbackPositionSeconds, packet.isLooping, packet.maxRange, packet.maxVolume, packet.audioDropoff, packet.getExtras(),
-                packet.getFullStateKey(), packet.getPlaybackGeneration());
+                packet.getFullStateKey(), packet.getPlaybackGeneration(), packet.priority);
     }
 
     public static void processPendingPlays() {

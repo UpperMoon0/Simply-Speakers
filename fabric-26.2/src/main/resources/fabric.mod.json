@@ -7,7 +7,7 @@
   "authors": [
     "NsTut"
   ],
-  "license": "All Rights Reserved",
+  "license": "GPL-3.0-only",
   "environment": "*",
   "entrypoints": {
     "main": [
@@ -32,7 +32,7 @@
     "packetweave": ">=0.1.7"
   },
   "suggests": {
-    "openui_mc": ">=0.0.20",
+    "openui_mc": ">=${openui_version}",
     "patchouli": "*"
   }
 }

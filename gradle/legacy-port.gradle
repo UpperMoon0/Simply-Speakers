@@ -5,7 +5,7 @@ def generatorPython = System.getProperty('os.name').startsWith('Windows') ? 'pyt
 def shared=new Properties(); file('../gradle.properties').withInputStream { shared.load(it) }
 group=shared.getProperty('maven_group'); version=shared.getProperty('mod_version')
 base { archivesName="simplyspeakers-${project.name}" }
-ext.openuiPortVersion='0.0.20'
+ext.openuiPortVersion=shared.getProperty('openui_version')
 apply from: file('../gradle/packetweave.gradle')
 ext.portOpenuiJar=file(providers.gradleProperty('openuiJar').getOrElse("../../OpenUI-MC/${project.name}/build/libs/openui-mc-${project.name}-${openuiPortVersion}.jar"))
 ext.portPacketweaveJar = packetweaveNative(project.name)
@@ -55,7 +55,7 @@ compileJava {
 }
 sourcesJar { dependsOn generateLegacySources }
 test { useJUnitPlatform(); javaLauncher=javaToolchains.launcherFor { languageVersion=JavaLanguageVersion.of(8) } }
-processResources { duplicatesStrategy=DuplicatesStrategy.EXCLUDE; filesMatching(['fabric.mod.json','META-INF/mods.toml']) { expand version:project.version } }
+processResources { inputs.property 'version', project.version; inputs.property 'openui_version', project.openuiPortVersion; duplicatesStrategy=DuplicatesStrategy.EXCLUDE; filesMatching(['fabric.mod.json','META-INF/mods.toml']) { expand version:project.version, openui_version:project.openuiPortVersion } }
 tasks.register('verifyPortDependencies') {
     doLast { [portOpenuiJar,portPacketweaveJar].each { if(!it.isFile())throw new GradleException("Missing pinned standalone dependency: ${it}. See docs/requested-generations.md.") } }
 }

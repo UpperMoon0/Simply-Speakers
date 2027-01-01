@@ -1,6 +1,6 @@
 modLoader="javafml"
 loaderVersion="[36,)"
-license="All Rights Reserved"
+license="GPL-3.0-only"
 [[mods]]
 modId="simplyspeakers"
 version="${version}"
@@ -34,6 +34,6 @@ side="BOTH"
 [[dependencies.simplyspeakers]]
 modId="openui_mc"
 mandatory=true
-versionRange="[0.0.20,)"
+versionRange="[${openui_version},)"
 ordering="AFTER"
 side="CLIENT"

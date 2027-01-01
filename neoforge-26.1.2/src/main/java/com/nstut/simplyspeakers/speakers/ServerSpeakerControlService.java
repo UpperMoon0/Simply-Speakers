@@ -358,7 +358,7 @@ public final class ServerSpeakerControlService {
         if (fullStateKey == null) return false;
         SpeakerState state = stateInLevel(level, fullStateKey);
         if (state == null) return false;
-        boolean directional = false;
+        boolean refreshPlayback = false;
         switch (op) {
             case SpeakerPolicyPacketC2S.OP_CLAIM_OWNER -> { if (state.getOwnerUuid() == null && playerUuid != null) state.claimOwnershipIfAbsent(playerUuid); }
             case SpeakerPolicyPacketC2S.OP_TRANSFER_OWNER -> { if(playerUuid==null)return false;state.setOwnerUuid(playerUuid); }
@@ -369,12 +369,13 @@ public final class ServerSpeakerControlService {
             }
             case SpeakerPolicyPacketC2S.OP_TRUST_CHANGE -> { if (playerUuid != null) { if (intValue > 0) state.trustPlayer(playerUuid); else state.distrustPlayer(playerUuid); } }
             case SpeakerPolicyPacketC2S.OP_REDSTONE_MODE -> { return false; } // Legacy packets cannot enable native redstone.
-            case SpeakerPolicyPacketC2S.OP_DIRECTIONALITY -> { state.setDirectionality(Math.max(0.0f, Math.min(1.0f, floatValue))); directional = true; }
-            case SpeakerPolicyPacketC2S.OP_CONE_ANGLE -> { state.setConeAngleDegrees(Math.max(5, Math.min(350, intValue))); directional = true; }
-            case SpeakerPolicyPacketC2S.OP_REAR_ATTENUATION -> { state.setRearAttenuation(Math.max(0.0f, Math.min(1.0f, floatValue))); directional = true; }
+            case SpeakerPolicyPacketC2S.OP_DIRECTIONALITY -> { state.setDirectionality(Math.max(0.0f, Math.min(1.0f, floatValue))); refreshPlayback = true; }
+            case SpeakerPolicyPacketC2S.OP_PRIORITY -> { state.setPlaybackPriority(intValue); refreshPlayback = true; }
+            case SpeakerPolicyPacketC2S.OP_CONE_ANGLE -> { state.setConeAngleDegrees(Math.max(5, Math.min(350, intValue))); refreshPlayback = true; }
+            case SpeakerPolicyPacketC2S.OP_REAR_ATTENUATION -> { state.setRearAttenuation(Math.max(0.0f, Math.min(1.0f, floatValue))); refreshPlayback = true; }
         }
         broadcastStateUpdate(level, fullStateKey, state, "update");
-        if (directional) ServerPlaybackManager.refreshSettings(server, level, fullStateKey);
+        if (refreshPlayback) ServerPlaybackManager.refreshSettings(server, level, fullStateKey);
         ServerSpeakerRegistry.markDirty();
         return true;
     }

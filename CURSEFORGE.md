@@ -12,6 +12,7 @@ Simply Speakers adds configurable speaker blocks that play your own MP3, AAC-LC 
 - **Ownership and access:** Restrict playback control to trusted players, owners or operators. Hearing remains range-based.
 - **Directional audio and listening preferences:** Adjust the sound cone, personal stereo playback, entry/exit fades and local cache budget. See the [listener settings guide](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/listener_audio.md).
 - **Sound Physics Remastered** adds optional muffling and reflections to mono and stereo playback on compatible loaders. Pack makers can [configure client processing limits](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/listener_audio.md#modpack-configuration).
+- **Playback priority** lets building music replace town music for listeners inside. Equal priorities mix. Choose Always mix for sounds that should play alongside both. Update the server and all clients together.
 - **Proxy speakers:** Link multiple locations with the same Speaker ID and keep playback synchronized.
 - **MP3, AAC-LC M4A and WAV support:** Upload local audio files directly through the speaker interface or install them manually in the world save.
 - **Per-speaker controls:** Configure volume, audible range, distance dropoff, and looping.

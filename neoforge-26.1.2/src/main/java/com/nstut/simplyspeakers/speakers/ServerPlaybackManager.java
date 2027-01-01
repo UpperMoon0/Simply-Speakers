@@ -544,6 +544,7 @@ public final class ServerPlaybackManager {
                 (int) effectiveRange,
                 maxVolume,
                 dropoff);
+        packet.withPriority(state.getPlaybackPriority());
         if (state.getDirectionality() > 0.001f) {
             byte facing = emitter.directionalExtras() != null
                     ? emitter.directionalExtras().facingOrdinal()

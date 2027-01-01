@@ -48,6 +48,15 @@ public class SetSpeakerIdPacketC2S implements CustomPacketPayload {
             // Handle both speaker block entity types
             if (SpeakerPacketSecurity.resolveTarget(player, packet.blockPos) instanceof SpeakerBlockEntity speaker) {
                 speaker.setSpeakerId(packet.speakerId);
+                // A relink can change settings without changing the open screen's position.
+                com.nstut.simplyspeakers.SpeakerState state = speaker.getSpeakerState();
+                if (state != null) {
+                    SpeakerStateUpdatePacketS2C update = new SpeakerStateUpdatePacketS2C(
+                            speaker.getBlockPos(), speaker.getSpeakerId(), "update", state.getAudioId(),
+                            state.getAudioFilename(), state.getPlaybackStartTick(), state.isPlaybackLooping(),
+                            speaker.getFullStateKey()).withSettings(state);
+                    NetworkManager.sendToPlayer(player, update);
+                }
             } else if (SpeakerPacketSecurity.resolveTarget(player, packet.blockPos) instanceof ProxySpeakerBlockEntity proxySpeaker) {
                 proxySpeaker.setSpeakerId(packet.speakerId);
             }

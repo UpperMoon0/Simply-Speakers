@@ -17,6 +17,8 @@ import org.lwjgl.openal.AL11;
 public final class GamePauseClientProbe {
     private static final String KEY="net_"+GamePauseServerProbe.ID;
     private static int phase, menuTicks;
+    private static long reloadEpoch;
+    private static int reloadGeneration;
     private static long start=System.nanoTime(), pauseStart;
     private static Snapshot frozen;
     private static Object original;
@@ -42,9 +44,28 @@ public final class GamePauseClientProbe {
             if(mc.world==null||mc.player==null||mc.getIntegratedServer()==null)return;
             Snapshot s=GamePauseServerProbe.sample;if(s==null)return;
             ClientAudioPlayer.VerificationSnapshot snapshot=ClientAudioPlayer.verificationSnapshot(KEY);
+            if (phase == 6) {
+                require(s.generation == reloadGeneration && s.firstId.equals(s.audioId), "reload restarted track");
+                if (!ClientAudioPlayer.contextAvailable() || ClientAudioPlayer.contextEpoch() <= reloadEpoch
+                        || !snapshot.playing() || snapshot.decodedBytes() == 0 || resource() == original) return;
+                require(snapshot.sources() == 1, "duplicate OpenAL source after reload");
+                System.out.println("SS_SOUND_RELOAD_PASS epoch=" + reloadEpoch + "->" + ClientAudioPlayer.contextEpoch()
+                        + " generation=" + s.generation + " decodedBytes=" + snapshot.decodedBytes());
+                phase = 5;
+                mc.shutdown();
+                return;
+            }
             if(phase==1){
                 if(!snapshot.playing()||snapshot.decodedBytes()==0||snapshot.emitters()<2||!s.firstId.equals(s.audioId))return;
                 original=resource();source=(int)field(original,"sourceID");require(s.elapsed<9,"too little first-track time remaining");
+                if (Boolean.getBoolean("simplyspeakers.soundReloadAcceptance")) {
+                    reloadEpoch = ClientAudioPlayer.contextEpoch();
+                    reloadGeneration = s.generation;
+                    System.out.println("SS_SOUND_BEFORE_RELOAD epoch=" + reloadEpoch + " decodedBytes=" + snapshot.decodedBytes());
+                    phase = 6;
+                    mc.getSoundHandler().onResourceManagerReload(mc.getResourceManager());
+                    return;
+                }
                 mc.displayGuiScreen(new GuiIngameMenu());phase=2;return;
             }
             if(phase==2){

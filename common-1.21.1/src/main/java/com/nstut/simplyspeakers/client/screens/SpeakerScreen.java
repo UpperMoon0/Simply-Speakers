@@ -167,6 +167,7 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
             if(policy!=null) {
                 directionality.set((double)policy.getDirectionality());
                 coneAngle.set((double)policy.getConeAngleDegrees());
+                priority.set((double)policy.getPlaybackPriority());
                 rearAttenuation.set((double)policy.getRearAttenuation());
             }
         }
@@ -363,6 +364,8 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
                         audioDropoff, 0.0, 1.0,
                         Component.translatable("gui.simplyspeakers.audio_dropoff.tooltip")
                 ),
+                Ui.divider(),
+                directionalSliderRow(Component.translatable("gui.simplyspeakers.priority"), priority, -1, 10, "priority"),
                 Ui.divider(),
                 buildAccessGroup(),
                 Ui.divider(),
@@ -919,35 +922,39 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
                         com.nstut.simplyspeakers.client.DirectionalPreview.show(blockEntityPos,maxRange.get(),audioDropoff.get(),directionality.get(),coneAngle.get(),rearAttenuation.get());
                         onClose();
                     }).small().tooltip(Component.translatable("gui.simplyspeakers.directional.preview.tooltip")).key("settings.directional_preview")).gap(6),
-                directionalSliderRow(Component.translatable("gui.simplyspeakers.directionality"), directionality, 0.0, 1.0,
-                        () -> sendToServer(SpeakerPolicyPacketC2S.directionality(blockEntityPos, directionality.get().floatValue())), "directionality"),
-                directionalSliderRow(Component.translatable("gui.simplyspeakers.cone_angle"), coneAngle, 5.0, 350.0,
-                        () -> sendToServer(SpeakerPolicyPacketC2S.coneAngle(blockEntityPos, (int) Math.round(coneAngle.get()))), "cone_angle"),
-                directionalSliderRow(Component.translatable("gui.simplyspeakers.rear_attenuation"), rearAttenuation, 0.0, 1.0,
-                        () -> sendToServer(SpeakerPolicyPacketC2S.rearAttenuation(blockEntityPos, rearAttenuation.get().floatValue())), "rear_attenuation")
+                directionalSliderRow(Component.translatable("gui.simplyspeakers.directionality"), directionality, 0.0, 1.0, "directionality"),
+                directionalSliderRow(Component.translatable("gui.simplyspeakers.cone_angle"), coneAngle, 5.0, 350.0, "cone_angle"),
+                directionalSliderRow(Component.translatable("gui.simplyspeakers.rear_attenuation"), rearAttenuation, 0.0, 1.0, "rear_attenuation")
         ).gap(8);
     }
 
     private final Signal<Double> directionality = Signals.of(0.0);
+    private final Signal<Double> priority = Signals.of(0.0);
     private final Signal<Double> coneAngle = Signals.of(90.0);
     private final Signal<Double> rearAttenuation = Signals.of(0.9);
 
     private final java.util.List<Subscription> guiSubs = new java.util.ArrayList<>();
 
     private UIComponent directionalSliderRow(Component label, Signal<Double> signal,
-                                             double min, double max, Runnable commit, String setting) {
+                                             double min, double max, String setting) {
         Component help = Component.translatable("gui.simplyspeakers." + setting + ".tooltip");
         Slider slider = Ui.slider(signal, min, max);
         slider.fillWidth(); slider.tooltip(help); slider.key("settings." + setting);
         UIComponent column = Ui.column(
                 Ui.row(Ui.text(label).nowrap().marquee().tooltip(help),
-                        Ui.text(() -> Component.literal(max - min > 1.5 ? Math.round(signal.get()) + "°" : Math.round(signal.get()*100) + "%"))
+                        Ui.text(() -> signal == priority
+                                ? (Math.round(signal.get()) < 0 ? Component.translatable("gui.simplyspeakers.priority.mix")
+                                        : Component.literal(Long.toString(Math.round(signal.get()))))
+                                : Component.literal(max - min > 1.5 ? Math.round(signal.get()) + "°" : Math.round(signal.get()*100) + "%"))
                                 .nowrap().tooltip(help).key("settings." + setting + ".value")).justify(Justification.SPACE_BETWEEN).align(Alignment.CENTER).gap(6).fillWidth(), Ui.switcher(Signals.computed(() -> accessView.get().canManage())).when(true,() -> slider).when(false,() -> Ui.spacer().height(0))).gap(4).tooltip(help);
-        guiSubs.add(signal.subscribe(v -> {
+        return column;
+    }
+
+    private void subscribePolicy(Signal<Double> signal, Runnable commit) {
+        subs.add(signal.subscribe(v -> {
             if (!guiReady || applyingRemoteState || !accessView.get().canManage()) return;
             commit.run();
         }));
-        return column;
     }
 
     /** Called by {@link PlaylistSyncPacketS2C} handlers on every authoritative change. */
@@ -981,7 +988,21 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
         } finally { applyingRemoteState = false; }
     }
 
+    private int lastPriority;
+
     private void wireControlSubscriptions() {
+        lastPriority = (int) Math.round(priority.get());
+        subs.add(priority.subscribe(value -> {
+            int next = (int) Math.round(value);
+            if (next == lastPriority) return;
+            lastPriority = next;
+            if (guiReady && !applyingRemoteState && accessView.get().canManage()) {
+                sendToServer(new SpeakerPolicyPacketC2S(blockEntityPos, SpeakerPolicyPacketC2S.OP_PRIORITY, next, false, ""));
+            }
+        }));
+        subscribePolicy(directionality, () -> sendToServer(SpeakerPolicyPacketC2S.directionality(blockEntityPos, directionality.get().floatValue())));
+        subscribePolicy(coneAngle, () -> sendToServer(SpeakerPolicyPacketC2S.coneAngle(blockEntityPos, (int) Math.round(coneAngle.get()))));
+        subscribePolicy(rearAttenuation, () -> sendToServer(SpeakerPolicyPacketC2S.rearAttenuation(blockEntityPos, rearAttenuation.get().floatValue())));
         subs.add(maxVolume.subscribe(v -> { if (!applyingRemoteState && accessView.get().canControl()) {
             if (speaker != null) speaker.setMaxVolumeClient(v.floatValue());
             sendToServer(new UpdateMaxVolumePacketC2S(blockEntityPos, v.floatValue()));
@@ -1063,6 +1084,7 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
     public void refreshFromState(SpeakerStateUpdatePacketS2C packet) {
         applyingRemoteState = true;
         try {
+            if (packet.getSettings() != null) priority.set((double) packet.getSettings().priority());
             if (portableSpeaker != null) portableSpeaker.setSpeakerIdClient(packet.getSpeakerId());
             String audioId = packet.getAudioId();
             playingAudioId.set(audioId);
@@ -1108,6 +1130,7 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
             if (state != null) {
                 directionality.set((double) state.getDirectionality());
                 coneAngle.set((double) state.getConeAngleDegrees());
+                priority.set((double) state.getPlaybackPriority());
                 rearAttenuation.set((double) state.getRearAttenuation());
             }
         } finally { applyingRemoteState = false; }

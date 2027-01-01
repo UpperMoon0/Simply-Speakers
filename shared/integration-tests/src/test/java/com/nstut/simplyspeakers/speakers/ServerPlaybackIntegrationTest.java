@@ -739,6 +739,8 @@ class ServerPlaybackIntegrationTest {
             assertTrue(ServerSpeakerControlService.setControllerVolume(server, level, KEY, i / 20f));
             assertTrue(ServerSpeakerControlService.policyControl(server, level, KEY,
                     com.nstut.simplyspeakers.network.SpeakerPolicyPacketC2S.OP_DIRECTIONALITY, "", 0, i / 20f, null));
+            assertTrue(ServerSpeakerControlService.policyControl(server, level, KEY,
+                    com.nstut.simplyspeakers.network.SpeakerPolicyPacketC2S.OP_PRIORITY, "", i % 10, 0, null));
             assertTrue(ServerSpeakerControlService.setRange(server, level, KEY, 20 + i));
             assertEquals(generation, state().getPlaybackSessionGeneration());
             assertEquals(start, state().getPlaybackStartTick());
@@ -748,6 +750,7 @@ class ServerPlaybackIntegrationTest {
         assertTrue(packets.stream().noneMatch(StopAudioPacketS2C.class::isInstance));
         var updated = packets.stream().filter(PlayAudioPacketS2C.class::isInstance)
                 .map(PlayAudioPacketS2C.class::cast).reduce((a,b) -> b).orElseThrow();
+        assertEquals(9, updated.getPriority());
         assertEquals(.95f, updated.getMaxVolume(), .001);
         assertEquals(.95f, updated.getExtras().directionality(), .001);
     }

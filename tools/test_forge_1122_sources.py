@@ -82,7 +82,7 @@ class Forge1122GenerationTests(unittest.TestCase):
         self.assertIn('LegacySoundContext.ready(ready',client)
         self.assertIn('field_148617_f',transformer)
         self.assertIn('func_148613_b',transformer)
-        self.assertIn('!patched[0]||!patched[1]',transformer)
+        self.assertIn('!patched[0] || (!patched[1]',transformer)
     def test_native_controller_unload_and_identity_guards(self):
         root=port.ROOT/'common-1.20.1/src/main/java/com/nstut/simplyspeakers/blocks/entities'
         tile=port.convert((root/'RedstoneControllerBlockEntity.java').read_text(),'RedstoneControllerBlockEntity.java')
@@ -101,7 +101,7 @@ class Forge1122GenerationTests(unittest.TestCase):
         self.assertIn('AL::isCreated',helper)
         self.assertIn('AL::getContext',helper)
         self.assertIn('ALC10::alcGetCurrentContext',helper)
-        self.assertIn('owned != null && owned == current.get()',helper)
+        self.assertIn('owned != null && owned.equals(current.get())',helper)
         source=port.ROOT/'common-1.20.1/src/main/java/com/nstut/simplyspeakers/client/ClientAudioPlayer.java'
         self.assertIn('LegacySoundContext.newSuspendedGate()',port.convert(source.read_text(),source.name))
     def test_gradle_5_inputs_and_exact_native_module_dependencies(self):
@@ -133,10 +133,10 @@ class Forge1122GenerationTests(unittest.TestCase):
         self.assertIn(pause_guard+'GamePauseClientProbe.tick(mc)',client)
         self.assertLess(client.index('if(previousWorld!=mc.world)'),client.index('ClientAudioPlayer.setGamePaused('))
         self.assertIn(pause_guard+'com.nstut.simplyspeakers.testing.GamePauseServerProbe.tick(server)',server)
-        for task in ('legacyRuntimeClient','legacyRuntimeServer','gamePauseAcceptance'):
+        for task in ('legacyRuntimeClient','legacyRuntimeServer','gamePauseAcceptance','playerUiAudit'):
             block=build.split(task+' {',1)[1].split('\n        }',1)[0]
             self.assertIn('forceExit false',block)
-        self.assertEqual(3,build.count('forceExit false'))
+        self.assertEqual(4,build.count('forceExit false'))
 
     def test_native_server_console_forwarding_is_scoped_and_lazy(self):
         build=(port.ROOT/'forge-1.12.2/build.gradle').read_text()

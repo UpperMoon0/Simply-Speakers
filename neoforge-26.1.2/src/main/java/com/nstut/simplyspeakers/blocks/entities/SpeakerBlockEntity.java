@@ -391,6 +391,17 @@ public class SpeakerBlockEntity extends BlockEntity {
         }
     }
 
+    public void setPlaybackPriority(int priority) {
+        if (level instanceof ServerLevel serverLevel) {
+            ServerSpeakerControlService.policyControl(serverLevel.getServer(), serverLevel, getFullStateKey(),
+                    com.nstut.simplyspeakers.network.SpeakerPolicyPacketC2S.OP_PRIORITY,
+                    "", priority, 0.0f, null);
+            setChanged();
+            if (isPhysicalSpeaker()) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            updateEmitterSnapshot();
+        }
+    }
+
     public void setConeAngleDegrees(int coneAngleDegrees) {
         if (level instanceof ServerLevel serverLevel) {
             ServerSpeakerControlService.policyControl(serverLevel.getServer(), serverLevel, getFullStateKey(),

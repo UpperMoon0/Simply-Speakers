@@ -41,6 +41,11 @@
     },
     {
       "type": "patchouli:text",
+      "title": "Playback priority",
+      "text": "In Settings, leave town music at 0 and set a building to 1. Only listeners inside hear the switch. Equal levels mix. Slide left of 0 to Always mix for ambience that should keep playing. Linked speakers share one priority."
+    },
+    {
+      "type": "patchouli:text",
       "title": "Local cache",
       "text": "Audio cache size sets your local disk budget, 64-4096 MiB.$(br2)Old cached downloads are removed as downloads finish; server originals are kept."
     }

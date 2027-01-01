@@ -9,5 +9,6 @@ tasks.named('processResources') {
     from({ zipTree(configurations.aacDecoder.singleFile) }) {
         include 'net/sourceforge/jaad/aac/**', 'net/sourceforge/jaad/util/**'
     }
+    from(file('../LICENSE')) { into 'META-INF' }
     from(file('../gradle/JAAD-LICENSE.txt')) { into 'META-INF' }
 }

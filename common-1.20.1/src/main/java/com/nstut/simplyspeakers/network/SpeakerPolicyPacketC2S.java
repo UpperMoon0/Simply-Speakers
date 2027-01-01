@@ -24,6 +24,7 @@ public class SpeakerPolicyPacketC2S {
     public static final byte OP_REAR_ATTENUATION = 6;
     public static final byte OP_CLAIM_OWNER = 7;
     public static final byte OP_TRANSFER_OWNER = 8;
+    public static final byte OP_PRIORITY = 9;
 
     private final BlockPos pos;
     private final byte op;
@@ -92,7 +93,9 @@ public class SpeakerPolicyPacketC2S {
             if (SpeakerPacketSecurity.resolveTarget(player, pkt.pos) instanceof SpeakerBlockEntity speaker) {
                 SpeakerState state = speaker.getSpeakerState();
                 if (state == null || !SpeakerPermissions.canManage(state, player.getUUID(), player.hasPermissions(2))) { speaker.sendPlaylistSync(player); return; }
-                if(pkt.op<OP_NETWORK_NAME || pkt.op>OP_TRANSFER_OWNER) return;
+                if(pkt.op<OP_NETWORK_NAME || pkt.op>OP_PRIORITY) return;
+                if (pkt.op == OP_PRIORITY && (pkt.intValue < -1 || pkt.intValue > 10
+                        || state.getPlaybackPriority() == pkt.intValue)) return;
                 if(pkt.op==OP_ACCESS_MODE && (pkt.intValue<0 || pkt.intValue>=SpeakerAccess.values().length)) return;
                 java.util.UUID policyPlayer=null;
                 if(pkt.op==OP_TRUST_CHANGE || pkt.op==OP_TRANSFER_OWNER) {
@@ -108,7 +111,7 @@ public class SpeakerPolicyPacketC2S {
                     }
                 }
                 if (state.getOwnerUuid() == null && pkt.op != OP_DIRECTIONALITY
-                        && pkt.op != OP_CONE_ANGLE && pkt.op != OP_REAR_ATTENUATION) {
+                        && pkt.op != OP_CONE_ANGLE && pkt.op != OP_REAR_ATTENUATION && pkt.op != OP_PRIORITY) {
                     speaker.claimOwnership(player.getUUID());
                 }
                 switch (pkt.op) {
@@ -120,6 +123,7 @@ public class SpeakerPolicyPacketC2S {
                         player.level().getServer(),player.serverLevel(),speaker.getFullStateKey(),OP_TRANSFER_OWNER,"",0,0,policyPlayer);
                     case OP_CLAIM_OWNER -> {}
                     case OP_DIRECTIONALITY -> speaker.setDirectionality(Float.intBitsToFloat(pkt.intValue));
+                    case OP_PRIORITY -> speaker.setPlaybackPriority(pkt.intValue);
                     case OP_CONE_ANGLE -> speaker.setConeAngleDegrees(pkt.intValue);
                     case OP_REAR_ATTENUATION -> speaker.setRearAttenuation(Float.intBitsToFloat(pkt.intValue));
                     default -> {

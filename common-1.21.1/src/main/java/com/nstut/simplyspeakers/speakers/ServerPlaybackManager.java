@@ -634,6 +634,7 @@ public final class ServerPlaybackManager {
                 (int) effectiveRange,
                 maxVolume,
                 dropoff);
+        packet.withPriority(state.getPlaybackPriority());
         // Directionality parameters always come from the live shared state so policy
         // changes reach existing listeners on resync; only the physical facing is
         // per-emitter snapshot data. This also prevents stale emitter snapshots from

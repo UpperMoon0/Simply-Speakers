@@ -50,7 +50,8 @@ def reject_failure(prefix, line):
 def dependency_arguments(root,target):
     checkout=root/'.port-deps'
     openui=checkout/'OpenUI-MC' if checkout.is_dir() else root.parent/'OpenUI-MC'
-    return [f'-PopenuiJar={openui/target/"build/libs"/f"openui-mc-{target}-0.0.20.jar"}']
+    version = json.loads((ROOT/'docs/requested-port-dependencies.json').read_text(encoding='utf-8'))['openui']['version']
+    return [f'-PopenuiJar={openui/target/"build/libs"/f"openui-mc-{target}-{version}.jar"}']
 
 
 def command(root,task,*additional_tasks):
@@ -70,8 +71,6 @@ def command(root,task,*additional_tasks):
 
 def prepare_server(module):
     ORIGINAL_PREPARE_SERVER(module)
-    properties=module/'run/live-join/server/server.properties'
-    properties.write_text(properties.read_text()+'server-ip=127.0.0.1\n',encoding='utf-8')
     if module.name.endswith('1.16.5'):
         path=module/'run/live-join/server/server.properties'
         path.write_text(path.read_text().replace('level-type=minecraft:flat','level-type=flat'),encoding='utf-8')

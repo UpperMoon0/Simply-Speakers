@@ -20,9 +20,9 @@ public class AudioTransformerTest {
         }
         writer.visitEnd(); return writer.toByteArray();
     }
-    private static void assertGuards(byte[] transformed) {
+    private static void assertGuards(byte[]... classes) {
         final int[] hooks = {0,0};
-        new ClassReader(transformed).accept(new ClassVisitor(Opcodes.ASM5) {
+        for (byte[] transformed : classes) new ClassReader(transformed).accept(new ClassVisitor(Opcodes.ASM5) {
             public MethodVisitor visitMethod(int access, String name, String desc, String signature, String[] exceptions) {
                 return new MethodVisitor(Opcodes.ASM5) {
                     boolean loadedWritten;
@@ -38,6 +38,34 @@ public class AudioTransformerTest {
             }
         }, 0);
         assertArrayEquals(new int[]{1,1}, hooks);
+    }
+    @Test public void nestmateLoaderWritesDirectlyAndRequiresBothHooks() {
+        // ASM 5 understands the instruction shape but cannot parse a Java 11+ class.
+        // Simulate the modern class version only when the runtime supports nestmates.
+        try { Opcodes.class.getField("ASM7"); } catch (NoSuchFieldException oldAsm) { org.junit.Assume.assumeNoException(oldAsm); }
+        String owner = NAME.replace('.', '/');
+        ClassWriter outer = new ClassWriter(0);
+        new ClassReader(fixture(true, false)).accept(outer, 0);
+        outer.visitInnerClass(owner + "$1", null, null, 0);
+        byte[] manager = outer.toByteArray();
+        manager[7] = 55;
+        AudioTransformer transformer = new AudioTransformer();
+        byte[] guarded = transformer.transform(NAME, NAME, manager);
+        ClassWriter inner = new ClassWriter(0);
+        inner.visit(55, Opcodes.ACC_PUBLIC, owner + "$1", null, "java/lang/Object", null);
+        MethodVisitor run = inner.visitMethod(Opcodes.ACC_PUBLIC, "run", "()V", null, null);
+        run.visitCode();
+        run.visitInsn(Opcodes.ACONST_NULL);
+        run.visitInsn(Opcodes.ICONST_1);
+        run.visitFieldInsn(Opcodes.PUTFIELD, owner, "field_148617_f", "Z");
+        run.visitInsn(Opcodes.RETURN);
+        run.visitMaxs(2, 1);
+        run.visitEnd();
+        inner.visitEnd();
+        byte[] ready = transformer.transform(NAME + "$1", NAME + "$1", inner.toByteArray());
+        assertGuards(guarded, ready);
+        try { transformer.transform(NAME + "$1", NAME + "$1", manager); fail(); }
+        catch (IllegalStateException expected) { assertTrue(expected.getMessage().contains("readiness")); }
     }
     @Test public void patchesMappedAndSrgNames() {
         for (boolean srg : new boolean[]{false,true}) assertGuards(new AudioTransformer().transform(NAME,NAME,fixture(srg,true)));
