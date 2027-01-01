@@ -2,9 +2,9 @@
 
 Simply Speakers adds configurable speaker blocks that play your own MP3, AAC-LC M4A and WAV audio in Minecraft. Upload files in game, build synchronized speaker networks across large areas, and control playback with redstone.
 
-![A speaker on a stone stand in front of the Summit Lodge wall display](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/4413c6f70d53bcc67efbb2f77b42955da6bc5a5a/docs/assets/showcase/lodge-speaker.png)
+![A speaker on a deepslate stand in a lantern-lit listening room](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/d6719ae3c908325253b2b256b0ecc58e07b1074c/docs/assets/showcase/lodge-speaker.png)
 
-*The speaker faces the room. The mountain scene behind it uses Simply Screens.*
+*Point the speaker toward your listening area, then preview its coverage in Settings.*
 
 ## Features
 
@@ -36,19 +36,19 @@ Simply Speakers adds configurable speaker blocks that play your own MP3, AAC-LC 
 
 Open **Library** to search your tracks, start playback and adjust the volume.
 
-![The Library with track search, playback controls and volume](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/4413c6f70d53bcc67efbb2f77b42955da6bc5a5a/docs/assets/ui-audit/library-dark.png)
+![The Library with track search, playback controls and volume](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/d6719ae3c908325253b2b256b0ecc58e07b1074c/docs/assets/ui-audit/library-dark.png)
 
 ### Preview the listening area
 
 Choose **Settings → Speaker → Preview audio zone**. The white lines show where the speaker points. The cyan outline marks the maximum range. Walk around the preview to check coverage before placing a proxy.
 
-![A speaker at Summit Lodge with a white directional cone and colored distance rings on the floor](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/4413c6f70d53bcc67efbb2f77b42955da6bc5a5a/docs/assets/showcase/directional-preview.png)
+![White lines mark the speaker’s cone. The audio zone preview shows 44% spatial volume five blocks away.](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/d6719ae3c908325253b2b256b0ecc58e07b1074c/docs/assets/showcase/directional-preview.png)
 
 ### Give an FTB party control
 
 In **Settings → Access**, set control to **Trusted players**. Open **Player and team roles** and select your FTB party. **Controller** grants playback and volume control. **Editor** also lets members change range and falloff. Leaving the party removes that grant.
 
-![Player and team roles showing the Aurora FTB party with the Editor role](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/4413c6f70d53bcc67efbb2f77b42955da6bc5a5a/docs/assets/showcase/ftb-editor.png)
+![Player and team roles showing the Aurora FTB party with the Editor role](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/d6719ae3c908325253b2b256b0ecc58e07b1074c/docs/assets/showcase/ftb-editor.png)
 
 ## Optional In-Game Guide
 
@@ -56,9 +56,9 @@ Install **Patchouli** for your Minecraft version and loader to enable the Simply
 
 ## A CC:Tweaked sound desk
 
-On supported builds, put a computer next to a main speaker and attach a monitor. With **Public** control, the computer can set the volume and range using `simply_speaker`. The monitor shows 65% volume and a 16-block range, read with `getVolume()` and `getRange()`. A Simply Screens display supplies the network name above them.
+On supported builds, put a computer next to a main speaker and attach a monitor. With **Public** control, the computer can set the volume and range using `simply_speaker`. The monitor shows 65% volume and a 16-block range, read with `getVolume()` and `getRange()`.
 
-![A CC:Tweaked monitor beside the speaker shows 65% volume and a range of 16 blocks](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/4413c6f70d53bcc67efbb2f77b42955da6bc5a5a/docs/assets/showcase/cc-monitor.png)
+![A CC:Tweaked monitor beside the speaker shows 65% volume and a range of 16 blocks](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/d6719ae3c908325253b2b256b0ecc58e07b1074c/docs/assets/showcase/cc-monitor.png)
 
 ## Trains and ships
 
