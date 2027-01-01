@@ -111,6 +111,8 @@ only on compatible builds. See the [native target guide](https://github.com/Uppe
 
 ## Configuration
 
+For selected uploaders only, set `uploadPolicy=ALLOWLIST` with comma-separated `uploadAllowedUuids`. Exclusions in `uploadDeniedUuids` take priority. Use `remoteStreamAllowedUuids` and `remoteStreamDeniedUuids` for stream links. Admins can run `/ss imports reload` after editing and `/ss imports check <player>` to check an online player.
+
 Explicit [upload and URL import policies](https://github.com/UpperMoon0/Simply-Speakers/blob/main/docs/media-and-emitters.md#restrict-imports) in `config/simplyspeakers-media.properties` override `disableUpload` and `allowRemoteStreams`.
 
 - `speakerRange`: Server ceiling for per-speaker range, from 1 to 512 blocks (default: 64)

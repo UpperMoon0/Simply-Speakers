@@ -294,7 +294,7 @@ public class AudioFileManager {
         if (stopped) return;
         LOGGER.debug("Handling upload request for transaction ID: {}", transactionId);
 
-        if (!com.nstut.simplyspeakers.MediaPolicy.SERVER.uploads(com.nstut.simplyspeakers.network.SpeakerPacketSecurity.isOperator(player))) {
+        if (!com.nstut.simplyspeakers.MediaPolicy.SERVER.uploads(player.getUUID(), com.nstut.simplyspeakers.network.SpeakerPacketSecurity.isOperator(player))) {
             NetworkManager.sendToPlayer(player, new RespondUploadAudioPacketS2C(transactionId, false, 0, Component.literal("Audio uploads are disabled on this server.")));
             return;
         }
@@ -362,7 +362,7 @@ public class AudioFileManager {
     public void handleUploadData(ServerPlayer player, UUID transactionId, int index, byte[] data) {
         UploadSession session = activeUploads.get(transactionId);
         if (session == null || !session.ownerUUID.equals(player.getUUID().toString())) return;
-        if (stopped || !com.nstut.simplyspeakers.MediaPolicy.SERVER.uploads(com.nstut.simplyspeakers.network.SpeakerPacketSecurity.isOperator(player))
+        if (stopped || !com.nstut.simplyspeakers.MediaPolicy.SERVER.uploads(player.getUUID(), com.nstut.simplyspeakers.network.SpeakerPacketSecurity.isOperator(player))
                 || session.declaredFileSize > Config.maxUploadSize ||
                 !uploadReceiver.accept(session.key, index, data)) {
             if (!cancelUpload(session)) return;
@@ -375,7 +375,7 @@ public class AudioFileManager {
         AudioFileMetadata metadata = publishUpload(session, () -> {
             java.util.concurrent.CompletableFuture<Boolean> check = new java.util.concurrent.CompletableFuture<>();
             server.execute(() -> check.complete(server.getPlayerList().getPlayer(player.getUUID()) == player
-                    && com.nstut.simplyspeakers.MediaPolicy.SERVER.uploads(
+                    && com.nstut.simplyspeakers.MediaPolicy.SERVER.uploads(player.getUUID(),
                             com.nstut.simplyspeakers.network.SpeakerPacketSecurity.isOperator(player))));
             try {
                 return check.get(5, java.util.concurrent.TimeUnit.SECONDS);

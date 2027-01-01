@@ -182,7 +182,7 @@ public final class SpeakerPacketSecurity {
             return null;
         }
         if (StreamTracks.isHttpAudioUrl(audioId)) {
-            if (!com.nstut.simplyspeakers.MediaPolicy.SERVER.links(isOperator(player))
+            if (!com.nstut.simplyspeakers.MediaPolicy.SERVER.links(player.getUUID(), isOperator(player))
                     || !StreamTracks.hasSupportedExtension(audioId)
                     || !StreamTracks.isRemoteStreamUrlAllowed(audioId, false)) {
                 return null;

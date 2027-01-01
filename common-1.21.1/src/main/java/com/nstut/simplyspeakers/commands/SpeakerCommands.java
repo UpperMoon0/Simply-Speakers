@@ -1,4 +1,5 @@
 package com.nstut.simplyspeakers.commands;
+import com.nstut.simplyspeakers.MediaPolicy;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.FloatArgumentType;
@@ -24,9 +25,37 @@ public final class SpeakerCommands {
     private SpeakerCommands() {
     }
 
+    private static int imports(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx,
+                               boolean reload, net.minecraft.server.level.ServerPlayer player) {
+        if (reload) {
+            MediaPolicy.reload();
+            var server = ctx.getSource().getServer();
+            SimplySpeakers.broadcastConfig(server);
+            var manager = SimplySpeakers.getAudioFileManager();
+            if (manager != null) for (var online : server.getPlayerList().getPlayers()) {
+                manager.sendAudioList(online, online.blockPosition());
+            }
+        }
+        var policy = MediaPolicy.SERVER;
+        String line = policy.summary();
+        if (player != null) {
+            boolean op = com.nstut.simplyspeakers.network.SpeakerPacketSecurity.isOperator(player);
+            line += " | " + player.getScoreboardName() + " files=" + policy.uploads(player.getUUID(), op)
+                    + " streams=" + policy.links(player.getUUID(), op);
+        }
+        String message = line;
+        ctx.getSource().sendSuccess(() -> Component.literal(message), false);
+        return 1;
+    }
+
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(net.minecraft.commands.Commands.literal("simplyspeakers")
                 .requires(source -> source.hasPermission(2))
+                .then(net.minecraft.commands.Commands.literal("imports")
+                    .executes(ctx -> imports(ctx, false, null))
+                    .then(net.minecraft.commands.Commands.literal("reload").executes(ctx -> imports(ctx, true, null)))
+                    .then(net.minecraft.commands.Commands.literal("check").then(net.minecraft.commands.Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
+                            .executes(ctx -> imports(ctx, false, net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player"))))))
                 .then(net.minecraft.commands.Commands.literal("networks")
                         .executes(SpeakerCommands::listNetworks))
                 .then(net.minecraft.commands.Commands.literal("network")

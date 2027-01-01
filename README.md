@@ -148,6 +148,23 @@ Explicit [upload and URL import policies](docs/media-and-emitters.md#restrict-im
 - `maxUploadSize`: Maximum file size for uploads in bytes
 - `debugLogging`: Enable verbose logging for troubleshooting
 
+### Per-player import permissions
+
+To let selected players upload files without giving them operator privileges, put these settings in `config/simplyspeakers-media.properties` on the server. Replace the example UUID with a player UUID from your server.
+
+```properties
+uploadPolicy=ALLOWLIST
+uploadAllowedUuids=12345678-1234-4234-8234-123456789abc
+uploadDeniedUuids=
+remoteStreamPolicy=DISABLED
+remoteStreamAllowedUuids=
+remoteStreamDeniedUuids=
+```
+
+The first three keys govern files. The last three govern stream links. Use comma-separated full UUIDs. **EVERYONE** keeps access open except for denied players. **OPERATORS** includes operators and listed players. **ALLOWLIST** requires an entry for each uploader, even operators. **DISABLED** blocks everyone. Denials override grants, even for operators. An invalid UUID list disables that operation. Omitting the policy uses the legacy setting. Use authenticated player UUIDs for these lists. A list alone does not enable a disabled feature.
+
+Admins can run `/ss imports` for policy names and list counts, `/ss imports check <player>` for an online player, and `/ss imports reload` after saving the file. A missing or unreadable file on manual reload disables both operations. Startup defaults remain unchanged. Import rights are separate from media ownership and playback permissions.
+
 ## Dependencies
 
 Update the server and all clients together. The access snapshot now carries roles and effective rights. Older clients also cannot decode nonzero priority settings.
