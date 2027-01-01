@@ -134,7 +134,7 @@ public class SpeakerPolicyPacketC2S implements CustomPacketPayload {
                     }
                     if(policyPlayer==null) {player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("gui.simplyspeakers.access.invalid_player"));return;}
                     if (packet.op == OP_TRANSFER_OWNER && policyPlayer.equals(state.getOwnerUuid())) {
-                        player.displayClientMessage(net.minecraft.network.chat.Component.translatable("gui.simplyspeakers.access.same_owner"),true);
+                        player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("gui.simplyspeakers.access.same_owner"));
                         return;
                     }
                     if (packet.op == OP_TRUST_CHANGE && packet.boolValue && state.roles().containsKey(policyPlayer.toString())) {
