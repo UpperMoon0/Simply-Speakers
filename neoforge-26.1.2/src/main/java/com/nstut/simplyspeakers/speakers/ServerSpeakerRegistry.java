@@ -66,6 +66,7 @@ public final class ServerSpeakerRegistry {
     public static synchronized void resetForWorld() {
         com.nstut.simplyspeakers.portable.PortableSpeakerManager.resetForWorld();
         com.nstut.simplyspeakers.playlist.PlayerPlaylistStore.reset();
+        com.nstut.simplyspeakers.permissions.SpeakerTeams.update(java.util.Map.of());
         speakerPositions.clear();
         proxySpeakerPositions.clear();
         poweredSpeakerPositions.clear();

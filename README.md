@@ -6,7 +6,9 @@ See [media and emitter configuration](docs/media-and-emitters.md) for operator-o
 
 Simply Speakers is a Minecraft mod that allows players to play custom audio files in-game using placed and portable speakers.
 
-![Simply Speakers Library in dark mode with track search, volume and playback controls](docs/assets/ui-audit/library-dark.png)
+![A speaker on a stone stand in front of the Summit Lodge wall display](docs/assets/showcase/lodge-speaker.png)
+
+*The speaker faces the room. The mountain scene behind it uses Simply Screens.*
 
 ## Features
 
@@ -34,8 +36,6 @@ Simply Speakers is a Minecraft mod that allows players to play custom audio file
 * **Directional Audio**: Focus sound into a cone in front of the speaker with adjustable directionality, angle, and rear attenuation.
 * **Internet Streams**: Play direct `http(s)` MP3/WAV stream URLs live.
 
-![Simply Speakers Playlists in light mode showing three tracks with repeat and shuffle controls](docs/assets/ui-audit/playlists-light.png)
-
 ## Supported Platforms
 
 Simply Speakers provides ten configured builds for **Fabric, Forge and NeoForge**, including standalone legacy and modern ports. See the [native target guide](docs/requested-generations.md) for target-specific support and verification. Choose a
@@ -59,6 +59,16 @@ Sable is optional on the compatible Fabric and NeoForge targets; accepting a new
 
 Opening Minecraft's actual singleplayer pause menu pauses custom audio and the playback clock together, then resumes the same track. Menus that do not pause the world, including the speaker interface and ordinary multiplayer menus, leave playback running.
 
+Open **Library** to search your tracks, start playback and adjust the volume.
+
+![The Library with track search, playback controls and volume](docs/assets/ui-audit/library-dark.png)
+
+### Preview the listening area
+
+Choose **Settings → Speaker → Preview audio zone**. The white lines show where the speaker points. The cyan outline marks the maximum range. Walk around the preview to check coverage before placing a proxy.
+
+![A speaker at Summit Lodge with a white directional cone and colored distance rings on the floor](docs/assets/showcase/directional-preview.png)
+
 ## Audio Settings
 
 Each speaker network and individual proxy has its own settings:
@@ -71,10 +81,13 @@ Each speaker network and individual proxy has its own settings:
 
 ## Access and streams
 
-Settings groups ownership, control access and trusted players together. Owners and operators
-can claim or transfer ownership, choose Public/Trusted/Owner/Operators access, and manage
-trusted players by online name or UUID. These restrictions affect control, not hearing.
-Trusted playback access does not grant permission to change ownership, access or linking.
+Open **Settings → Access** to see your rights and change the control policy. Nearby listeners can hear the speaker under every policy. Public control is the default. Trusted players can use playback and sound settings in Trusted mode. Owners and operators can assign roles or transfer ownership. Transfer clears all trust and roles.
+
+In **Player and team roles**, type an online name or UUID, or choose a Minecraft team or FTB party you belong to. Choose **Controller** for playback and volume, **Editor** to include range and falloff, or **Manager** to also manage policies, trust and links. Control and editing roles apply in Trusted mode. Management rights remain available under every policy. A direct role replaces individual trust. When multiple grants apply, the highest role wins.
+
+FTB Teams is optional. The speaker follows the selected party UUID and checks membership on the server. Leaving the party removes that grant. An unavailable party grants nothing. Minecraft teams follow the scoreboard name and online membership. Revoke the role to stop following the team. Personal playlists remain private.
+
+![Player and team roles showing the Aurora FTB party with the Editor role](docs/assets/showcase/ftb-editor.png)
 
 Both Simply Speakers and Simply Screens use **Public**, **Trusted players**, **Owner only**,
 and **Operators only**. Operators retain administrative access in every mode. Owner only
@@ -135,15 +148,38 @@ Explicit [upload and URL import policies](docs/media-and-emitters.md#restrict-im
 - `maxUploadSize`: Maximum file size for uploads in bytes
 - `debugLogging`: Enable verbose logging for troubleshooting
 
+### Per-player import permissions
+
+To let selected players upload files without giving them operator privileges, put these settings in `config/simplyspeakers-media.properties` on the server. Replace the example UUID with a player UUID from your server.
+
+```properties
+uploadPolicy=ALLOWLIST
+uploadAllowedUuids=12345678-1234-4234-8234-123456789abc
+uploadDeniedUuids=
+remoteStreamPolicy=DISABLED
+remoteStreamAllowedUuids=
+remoteStreamDeniedUuids=
+```
+
+The first three keys govern files. The last three govern stream links. Use comma-separated full UUIDs. **EVERYONE** keeps access open except for denied players. **OPERATORS** includes operators and listed players. **ALLOWLIST** requires an entry for each uploader, even operators. **DISABLED** blocks everyone. Denials override grants, even for operators. An invalid UUID list disables that operation. Omitting the policy uses the legacy setting. Use authenticated player UUIDs for these lists. A list alone does not enable a disabled feature.
+
+Admins can run `/ss imports` for policy names and list counts, `/ss imports check <player>` for an online player, and `/ss imports reload` after saving the file. A missing or unreadable file on manual reload disables both operations. Startup defaults remain unchanged. Import rights are separate from media ownership and playback permissions.
+
 ## Dependencies
 
-Update the server and all clients together before using priority. Older clients cannot decode nonzero priority settings.
+Update the server and all clients together. The access snapshot now carries roles and effective rights. Older clients also cannot decode nonzero priority settings.
 
 - **Architectury API** must match your Minecraft version and loader. The standalone legacy Forge build does not require Architectury.
 - **Fabric API** (for Fabric versions)
 - **OpenUI MC** is a separate mod. Install it on every client. Only the standalone legacy Forge build also requires it on the server. Fabric dedicated servers can run without OpenUI.
 - **PacketWeave**, at the minimum version specified in the [release notes](changelog) or newer, on **both client and server**
 - **Patchouli** (optional, matching your Minecraft version and loader; enables the in-game guide and its recipe. Included in development environments for guide verification)
+
+## A CC:Tweaked sound desk
+
+On supported builds, put a computer next to a main speaker and attach a monitor. With **Public** control, the computer can set the volume and range using `simply_speaker`. The monitor shows 65% volume and a 16-block range, read with `getVolume()` and `getRange()`. A Simply Screens display supplies the network name above them.
+
+![A CC:Tweaked monitor beside the speaker shows 65% volume and a range of 16 blocks](docs/assets/showcase/cc-monitor.png)
 
 ## Speaker Controllers and Guide
 

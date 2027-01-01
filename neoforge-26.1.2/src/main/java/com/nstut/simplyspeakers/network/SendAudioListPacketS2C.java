@@ -25,12 +25,12 @@ public class SendAudioListPacketS2C implements CustomPacketPayload {
     private final int importFlags;
 
     public SendAudioListPacketS2C(List<AudioFileMetadata> audioList, net.minecraft.server.level.ServerPlayer player) {
-        this(audioList, capabilities(SpeakerPacketSecurity.isOperator(player)));
+        this(audioList, capabilities(player.getUUID(), SpeakerPacketSecurity.isOperator(player)));
     }
 
-    static int capabilities(boolean operator) {
+    static int capabilities(java.util.UUID player, boolean operator) {
         var policy = com.nstut.simplyspeakers.MediaPolicy.SERVER;
-        return (policy.uploads(operator) ? 1 : 0) | (policy.links(operator) ? 2 : 0);
+        return (policy.uploads(player, operator) ? 1 : 0) | (policy.links(player, operator) ? 2 : 0);
     }
 
     SendAudioListPacketS2C(List<AudioFileMetadata> audioList, int flags) {

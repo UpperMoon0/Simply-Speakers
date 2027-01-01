@@ -106,6 +106,12 @@ public final class SpeakerPacketSecurity {
      * An unlinked proxy speaker has no shared state to protect and only requires
      * physical access.
      */
+    public static boolean canEditSpeaker(ServerPlayer player, BlockPos pos) {
+        if (!canControlSpeaker(player, pos)) return false;
+        SpeakerState state = resolveSpeakerState(resolveTarget(player, pos));
+        return state == null || SpeakerPermissions.canEdit(state, player.getUUID(), isOperator(player));
+    }
+
     public static boolean canControlSpeaker(ServerPlayer player, BlockPos pos) {
         if (!canModify(player, pos)) {
             return false;
@@ -176,7 +182,7 @@ public final class SpeakerPacketSecurity {
             return null;
         }
         if (StreamTracks.isHttpAudioUrl(audioId)) {
-            if (!com.nstut.simplyspeakers.MediaPolicy.SERVER.links(isOperator(player))
+            if (!com.nstut.simplyspeakers.MediaPolicy.SERVER.links(player.getUUID(), isOperator(player))
                     || !StreamTracks.hasSupportedExtension(audioId)
                     || !StreamTracks.isRemoteStreamUrlAllowed(audioId, false)) {
                 return null;

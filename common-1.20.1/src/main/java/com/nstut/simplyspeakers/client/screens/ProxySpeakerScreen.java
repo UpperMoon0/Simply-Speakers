@@ -37,6 +37,21 @@ public class ProxySpeakerScreen extends SimplySpeakersUiScreen {
     private static final int PANEL_WIDTH = 320;
 
     private final BlockPos blockEntityPos;
+    private final Signal<com.nstut.simplyspeakers.permissions.AccessViewSnapshot> rights =
+            Signals.of(com.nstut.simplyspeakers.permissions.AccessViewSnapshot.EMPTY);
+    private int refreshTicks;
+
+    public void updateProxyRights(BlockPos pos, com.nstut.simplyspeakers.permissions.AccessViewSnapshot value) {
+        if (blockEntityPos.equals(pos)) rights.set(value);
+    }
+
+    @Override public void tick() {
+        super.tick();
+        if (refreshTicks-- <= 0 && speaker != null) {
+            refreshTicks = 39;
+            sendToServer(new com.nstut.simplyspeakers.network.RequestPlaylistPacketC2S(blockEntityPos));
+        }
+    }
     private ProxySpeakerBlockEntity speaker;
 
     private final Signal<String> speakerId = Signals.of("");
@@ -96,6 +111,7 @@ public class ProxySpeakerScreen extends SimplySpeakersUiScreen {
 
     private UIComponent buildSettingsView() {
         return Ui.scroll(Ui.column(
+                Ui.text(Component.translatable("gui.simplyspeakers.access.proxy_help")).wrap(),
                 buildSpeakerIdRow(),
                 Ui.divider(),
                 sliderRow(
@@ -120,6 +136,13 @@ public class ProxySpeakerScreen extends SimplySpeakersUiScreen {
     }
 
     private UIComponent buildSpeakerIdRow() {
+        return Ui.switcher(Signals.computed(() -> rights.get().canManage()))
+                .when(false, () -> Ui.text(() -> Component.translatable("gui.simplyspeakers.access.id_value",
+                        speakerId.get().isEmpty() ? Component.translatable("gui.simplyspeakers.access.unset") : Component.literal(speakerId.get()))).wrap())
+                .when(true, this::buildSpeakerIdRowEditable);
+    }
+
+    private UIComponent buildSpeakerIdRowEditable() {
         return Ui.row(
                 Ui.textField(speakerId)
                         .placeholder(Component.translatable("gui.simplyspeakers.speaker_id.placeholder").getString()).key("settings.speaker_id")
@@ -131,7 +154,7 @@ public class ProxySpeakerScreen extends SimplySpeakersUiScreen {
                         speaker.setSpeakerIdClient(newId);
                         sendToServer(new SetSpeakerIdPacketC2S(blockEntityPos, newId));
                     }
-                }).primary().tooltip(Component.translatable("gui.simplyspeakers.proxy_speaker_id.save.tooltip")).key("settings.save_speaker_id")
+                }).primary().enabledWhen(() -> rights.get().canManage()).tooltip(Component.translatable("gui.simplyspeakers.proxy_speaker_id.save.tooltip")).key("settings.save_speaker_id")
         ).gap(6);
     }
 
@@ -141,7 +164,8 @@ public class ProxySpeakerScreen extends SimplySpeakersUiScreen {
         slider.fillWidth();
         UIComponent row = Ui.column(
                 Ui.row(Ui.text(label).nowrap().marquee().flex().tooltip(tooltip), Ui.text(valueSupplier).nowrap().tooltip(tooltip)).align(com.nstut.openui.layout.Alignment.CENTER).justify(Justification.SPACE_BETWEEN),
-                slider
+                Ui.switcher(Signals.computed(() -> signal == maxVolume ? rights.get().canControl() : rights.get().canEdit()))
+                        .when(true, () -> slider).when(false, Ui::column)
         ).gap(4);
         if (tooltip != null) { row.tooltip(tooltip); slider.tooltip(tooltip); }
         return row;
@@ -163,18 +187,21 @@ public class ProxySpeakerScreen extends SimplySpeakersUiScreen {
     }
 
     private void sendProxyVolume(double v) {
+        if (!rights.get().canControl()) return;
         float f = (float) v;
         if (speaker != null) speaker.setMaxVolumeClient(f);
         sendToServer(new UpdateProxyMaxVolumePacketC2S(blockEntityPos, f));
     }
 
     private void sendProxyRange(double v) {
+        if (!rights.get().canEdit()) return;
         int i = (int) Math.round(v);
         if (speaker != null) speaker.setMaxRangeClient(i);
         sendToServer(new UpdateProxyMaxRangePacketC2S(blockEntityPos, i));
     }
 
     private void sendProxyDropoff(double v) {
+        if (!rights.get().canEdit()) return;
         float f = (float) v;
         if (speaker != null) speaker.setAudioDropoffClient(f);
         sendToServer(new UpdateProxyAudioDropoffPacketC2S(blockEntityPos, f));

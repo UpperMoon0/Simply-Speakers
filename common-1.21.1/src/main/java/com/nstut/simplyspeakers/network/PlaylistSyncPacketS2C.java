@@ -51,6 +51,20 @@ public class PlaylistSyncPacketS2C implements CustomPacketPayload {
         personal.library=new com.nstut.simplyspeakers.playlist.PlaylistLibrarySnapshot("",java.util.List.of());personal.hasLibrary=false;
         return java.util.List.of(catalog,personal);
     }
+    static void sendProxyRights(net.minecraft.server.level.ServerPlayer player, BlockPos pos,
+                                 com.nstut.simplyspeakers.SpeakerState state) {
+        var packet = new PlaylistSyncPacketS2C(pos, "proxy-rights", java.util.List.of(), java.util.List.of(), -1, false, 0, -1, false);
+        boolean op = SpeakerPacketSecurity.isOperator(player);
+        var id = player.getUUID();
+        packet.accessView = new com.nstut.simplyspeakers.permissions.AccessViewSnapshot(null, "",
+                state == null ? com.nstut.simplyspeakers.SpeakerAccess.PUBLIC : state.getAccessMode(),
+                java.util.List.of(), state == null || com.nstut.simplyspeakers.SpeakerPermissions.canManage(state,id,op),
+                state == null || com.nstut.simplyspeakers.SpeakerPermissions.canControl(state,id,op), false,
+                state == null || com.nstut.simplyspeakers.SpeakerPermissions.canEdit(state,id,op),
+                false, java.util.List.of(), java.util.List.of());
+        NetworkManager.sendToPlayer(player, packet);
+    }
+
     public static void sendToPlayer(net.minecraft.server.level.ServerPlayer player,PlaylistSyncPacketS2C packet) {
         var state=com.nstut.simplyspeakers.speakers.ServerSpeakerRegistry.getSpeakerStateByFullKey(packet.fullStateKey);
         var policy=com.nstut.simplyspeakers.permissions.AccessViewSnapshot.capture(state,player.getUUID(),player.hasPermissions(2),
@@ -58,6 +72,13 @@ public class PlaylistSyncPacketS2C implements CustomPacketPayload {
                 var online=player.level().getServer().getPlayerList().getPlayer(id);
                 return online==null?id.toString():online.getName().getString();
             });
+        if (!policy.canControl() && !policy.canManage()) {
+            var summary = new PlaylistSyncPacketS2C(packet.pos, packet.fullStateKey, java.util.List.of(),
+                    java.util.List.of(), -1, false, 0, -1, false);
+            summary.accessView = policy;
+            NetworkManager.sendToPlayer(player, summary);
+            return;
+        }
         for(var part:packet.splitForPlayer(player.getUUID())) {part.accessView=policy;NetworkManager.sendToPlayer(player,part);}
     }
     public PlaylistSyncPacketS2C forPlayer(java.util.UUID player) {
@@ -146,6 +167,11 @@ public class PlaylistSyncPacketS2C implements CustomPacketPayload {
     public static void handle(PlaylistSyncPacketS2C packet, NetworkManager.PacketContext context) {
         context.queue(() -> {
             var client=Minecraft.getInstance();
+            if ("proxy-rights".equals(packet.fullStateKey)) {
+                if (client.screen instanceof com.nstut.simplyspeakers.client.screens.ProxySpeakerScreen proxy)
+                    proxy.updateProxyRights(packet.pos, packet.accessView);
+                return;
+            }
             if(!packet.catalogOnly && client.level!=null) {
                 String prefix=client.level.dimension().location().toString()+"/";
                 String stateKey=packet.fullStateKey.startsWith(prefix)?packet.fullStateKey.substring(prefix.length()):"";

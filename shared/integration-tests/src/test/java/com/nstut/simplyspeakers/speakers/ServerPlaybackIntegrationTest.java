@@ -30,6 +30,15 @@ import static org.mockito.Mockito.*;
  * Only loader I/O, world/player objects and physics coordinate lookup are substituted.
  * No Minecraft JVM boot or second implementation of playback orchestration is used. */
 class ServerPlaybackIntegrationTest {
+    @Test
+    void scoreboardGrantsDoNotSurviveWorldReset() {
+        UUID player = UUID.randomUUID();
+        com.nstut.simplyspeakers.permissions.SpeakerTeams.update(java.util.Map.of(player, "Builders"));
+        assertTrue(com.nstut.simplyspeakers.permissions.SpeakerTeams.includes("Minecraft/Builders", player));
+        ServerSpeakerRegistry.resetForWorld();
+        assertFalse(com.nstut.simplyspeakers.permissions.SpeakerTeams.includes("Minecraft/Builders", player));
+    }
+
     private static final String URL = "https://example.invalid/one.wav";
     private static final String KEY = "minecraft:overworld/net_test";
     private final SpeakerLocation location = new SpeakerLocation("minecraft:overworld", 0, 64, 0);

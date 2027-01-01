@@ -1,6 +1,6 @@
 # Media and emitter configuration
 
-These features require matching Simply Speakers builds on both sides. The Library response adds permission flags and the play packet can include a world origin. Restart the game or dedicated server after editing the files below.
+These features require matching Simply Speakers builds on both sides. The Library response adds permission flags and the play packet can include a world origin. Use `/ss imports reload` for media permissions. Restart the game or dedicated server for other file changes.
 
 ## Restrict imports
 
@@ -11,7 +11,9 @@ uploadPolicy=OPERATORS
 remoteStreamPolicy=DISABLED
 ```
 
-Each setting accepts `EVERYONE`, `OPERATORS` or `DISABLED`. Omitted values inherit `disableUpload` and `allowRemoteStreams` respectively. Explicit values override those switches. Invalid values disable the corresponding feature. Enabling a remote policy allows clients to connect to remote hosts for playback. The existing URL checks still apply.
+Each setting accepts `EVERYONE`, `OPERATORS`, `ALLOWLIST` or `DISABLED`. Omitted values inherit `disableUpload` and `allowRemoteStreams` respectively. Explicit values override those switches. Invalid values disable the corresponding feature. Enabling a remote policy allows clients to connect to remote hosts for playback. The existing URL checks still apply.
+
+See [per-player rules and live reload](../README.md#per-player-import-permissions) for the UUID keys and command examples.
 
 Operators use the same native check as speaker administration. Ownership, speaker controls and size limits still apply. In operators-only mode, automation cannot introduce a new URL. Existing selections still use their normal access rules. Reopen the Library after an operator change to refresh the buttons. The server checks upload access at request, chunk and publication time.
 

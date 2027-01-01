@@ -16,6 +16,7 @@
   "net.minecraft.commands.CommandSource": "net.minecraft.command.ICommandSource",
   "net.minecraft.commands.CommandSourceStack": "net.minecraft.command.CommandSource",
   "net.minecraft.commands.Commands": "net.minecraft.command.Commands",
+  "net.minecraft.commands.arguments.EntityArgument": "net.minecraft.command.arguments.EntityArgument",
   "net.minecraft.commands.arguments.coordinates.BlockPosArgument": "net.minecraft.command.arguments.BlockPosArgument",
   "net.minecraft.core.BlockPos": "net.minecraft.util.math.BlockPos",
   "net.minecraft.core.Direction": "net.minecraft.util.Direction",

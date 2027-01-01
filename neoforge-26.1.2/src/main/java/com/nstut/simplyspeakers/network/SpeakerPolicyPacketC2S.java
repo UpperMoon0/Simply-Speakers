@@ -27,6 +27,7 @@ public class SpeakerPolicyPacketC2S implements CustomPacketPayload {
     public static final byte OP_CLAIM_OWNER = 7;
     public static final byte OP_TRANSFER_OWNER = 8;
     public static final byte OP_PRIORITY = 9;
+    public static final byte OP_ROLE = 10;
 
     public static final CustomPacketPayload.Type<SpeakerPolicyPacketC2S> TYPE =
         new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(SimplySpeakers.MOD_ID, "speaker_policy"));
@@ -101,6 +102,25 @@ public class SpeakerPolicyPacketC2S implements CustomPacketPayload {
                 if (state == null || !SpeakerPermissions.canManage(state, player.getUUID(), isOp)) {
                     speaker.sendPlaylistSync(player); return;
                 }
+                boolean principal = SpeakerPermissions.principal(state, player.getUUID(), isOp);
+                if (packet.op == OP_TRANSFER_OWNER && !principal) { speaker.sendPlaylistSync(player); return; }
+                if (packet.op == OP_ROLE) {
+                    String subject = packet.stringValue.trim();
+                    boolean remove = packet.intValue == 0;
+                    boolean valid = principal && packet.intValue >= 0 && packet.intValue <= SpeakerState.Role.values().length;
+                    if (subject.contains("/")) {
+                        valid &= remove || com.nstut.simplyspeakers.permissions.SpeakerTeams.choices(player.getUUID()).contains(subject);
+                    } else {
+                        var online = player.level().getServer().getPlayerList().getPlayerByName(subject);
+                        if (online != null) subject = online.getUUID().toString();
+                    }
+                    if (!valid || !com.nstut.simplyspeakers.speakers.ServerSpeakerControlService.policyControl(
+                            player.level().getServer(),player.level(),speaker.getFullStateKey(),OP_ROLE,subject,packet.intValue,0,null)) {
+                        player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("gui.simplyspeakers.access.role_failed"));
+                    }
+                    speaker.sendPlaylistSync(player);
+                    return;
+                }
                 if(packet.op<OP_NETWORK_NAME || packet.op>OP_PRIORITY) return;
                 if (packet.op == OP_PRIORITY && (packet.intValue < -1 || packet.intValue > 10
                         || state.getPlaybackPriority() == packet.intValue)) return;
@@ -113,6 +133,14 @@ public class SpeakerPolicyPacketC2S implements CustomPacketPayload {
                         if(online!=null)policyPlayer=online.getUUID();
                     }
                     if(policyPlayer==null) {player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("gui.simplyspeakers.access.invalid_player"));return;}
+                    if (packet.op == OP_TRANSFER_OWNER && policyPlayer.equals(state.getOwnerUuid())) {
+                        player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("gui.simplyspeakers.access.same_owner"));
+                        return;
+                    }
+                    if (packet.op == OP_TRUST_CHANGE && packet.boolValue && state.roles().containsKey(policyPlayer.toString())) {
+                        player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("gui.simplyspeakers.access.already_role"));
+                        return;
+                    }
                     if(packet.op==OP_TRUST_CHANGE && packet.boolValue && !state.getTrustedPlayers().contains(policyPlayer)
                             && state.getTrustedPlayers().size()>=com.nstut.simplyspeakers.permissions.AccessViewSnapshot.MAX_TRUSTED) {
                         player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("gui.simplyspeakers.access.trust_limit"));return;

@@ -373,6 +373,10 @@ public final class ServerSpeakerControlService {
         boolean refreshPlayback = false;
         switch (op) {
             case SpeakerPolicyPacketC2S.OP_CLAIM_OWNER -> { if (state.getOwnerUuid() == null && playerUuid != null) state.claimOwnershipIfAbsent(playerUuid); }
+            case SpeakerPolicyPacketC2S.OP_ROLE -> {
+                if (intValue < 0 || intValue > SpeakerState.Role.values().length ||
+                        !state.assignRole(strValue, intValue == 0 ? null : SpeakerState.Role.values()[intValue - 1])) return false;
+            }
             case SpeakerPolicyPacketC2S.OP_TRANSFER_OWNER -> { if(playerUuid==null)return false;state.setOwnerUuid(playerUuid); }
             case SpeakerPolicyPacketC2S.OP_NETWORK_NAME -> state.setNetworkName(strValue != null ? strValue.trim() : "");
             case SpeakerPolicyPacketC2S.OP_ACCESS_MODE -> {

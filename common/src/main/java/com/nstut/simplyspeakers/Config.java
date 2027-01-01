@@ -70,6 +70,7 @@ public class Config {
 
     // Local configuration cache for client restoration after disconnecting from a server
     private static int localSpeakerRange = 64;
+    private static boolean legacyDisableUpload, legacyAllowRemote;
     private static boolean localDisableUpload = false;
     private static boolean localAllowRemoteStreams = false;
     private static int localMaxUploadSize = 5 * 1024 * 1024;
@@ -80,7 +81,7 @@ public class Config {
      * and initializes active values if not connected to a remote server.
      */
     public static void setLocalConfig(int range, boolean disableUp, int maxUpSize) {
-        setLocalConfig(range, disableUp, maxUpSize, localAllowRemoteStreams);
+        setLocalConfig(range, disableUp, maxUpSize, legacyAllowRemote);
     }
 
     /**
@@ -89,6 +90,8 @@ public class Config {
      */
     public static void setLocalConfig(int range, boolean disableUp, int maxUpSize, boolean allowRemote) {
         localSpeakerRange = Math.max(MIN_RANGE, Math.min(MAX_RANGE, range));
+        legacyDisableUpload = disableUp;
+        legacyAllowRemote = allowRemote;
         localDisableUpload = MediaPolicy.SERVER.uploadDisabled(disableUp);
         localAllowRemoteStreams = MediaPolicy.SERVER.streamingEnabled(allowRemote);
         localMaxUploadSize = Math.max(MIN_UPLOAD_SIZE, Math.min(MAX_UPLOAD_SIZE, maxUpSize));
@@ -137,6 +140,13 @@ public class Config {
     /** Static policy query for packet/service code deciding whether URL tracks are permitted. */
     public static boolean isRemoteStreamingAllowed() {
         return allowRemoteStreams;
+    }
+
+    static void reapplyMediaPolicy() {
+        setLocalConfig(localSpeakerRange, legacyDisableUpload, localMaxUploadSize, legacyAllowRemote);
+        // Integrated servers share these fields with the connected client.
+        disableUpload = localDisableUpload;
+        allowRemoteStreams = localAllowRemoteStreams;
     }
 
     public static int getLocalSpeakerRange() {

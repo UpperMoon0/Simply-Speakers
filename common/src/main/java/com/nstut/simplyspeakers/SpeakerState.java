@@ -56,6 +56,39 @@ public class SpeakerState {
     private UUID ownerUuid;
     private SpeakerAccess accessMode;
     private Set<UUID> trustedPlayers;
+    public enum Role { CONTROLLER, EDITOR, MANAGER }
+    private java.util.Map<String,Role> roles;
+
+    public java.util.Map<String,Role> roles() {
+        return roles == null ? java.util.Map.of() : java.util.Collections.unmodifiableMap(roles);
+    }
+
+    public boolean assignRole(String key, Role role) {
+        if (key == null || key.isEmpty() || key.length() > 80) return false;
+        if (roles == null) roles = new java.util.HashMap<>();
+        UUID id = null;
+        if (!key.startsWith("FTB/") && !key.startsWith("Minecraft/")) {
+            try { id = UUID.fromString(key); } catch (IllegalArgumentException invalid) { return false; }
+            if (id.equals(ownerUuid) || !id.toString().equalsIgnoreCase(key)) return false;
+            key = id.toString();
+        }
+        if (role == null) return roles.remove(key) != null;
+        if (roles.size() >= 32 && !roles.containsKey(key)) return false;
+        if (id != null) distrustPlayer(id);
+        roles.put(key, role);
+        return true;
+    }
+
+    public Role roleFor(UUID player) {
+        if (player == null || roles == null) return null;
+        Role result = roles.get(player.toString());
+        for (var grant : roles.entrySet()) {
+            if ((result == null || grant.getValue().ordinal() > result.ordinal())
+                    && com.nstut.simplyspeakers.permissions.SpeakerTeams.includes(grant.getKey(), player))
+                result = grant.getValue();
+        }
+        return result;
+    }
 
     // --- Directional audio (0.8.x) ---
     /** 0 = omnidirectional, 1 = fully directional cone. */
@@ -178,6 +211,7 @@ public class SpeakerState {
         copy.redstoneMode = redstoneMode != null ? redstoneMode : RedstoneMode.DEFAULT;
         copy.ownerUuid = ownerUuid;
         copy.accessMode = accessMode != null ? accessMode : SpeakerAccess.DEFAULT;
+        copy.roles = roles == null ? null : new java.util.HashMap<>(roles);
         copy.trustedPlayers = trustedPlayers != null ? new HashSet<>(trustedPlayers) : null;
         copy.directionality = directionality;
         copy.playbackPriority = getPlaybackPriority();
@@ -454,6 +488,10 @@ public class SpeakerState {
     }
 
     public void setOwnerUuid(UUID ownerUuid) {
+        if (this.ownerUuid != null && !this.ownerUuid.equals(ownerUuid)) {
+            trustedPlayers = null;
+            roles = null;
+        }
         this.ownerUuid = ownerUuid;
     }
 
@@ -485,7 +523,7 @@ public class SpeakerState {
     }
 
     public void trustPlayer(UUID playerUuid) {
-        if (playerUuid != null) getTrustedPlayers().add(playerUuid);
+        if (playerUuid != null && !roles().containsKey(playerUuid.toString())) getTrustedPlayers().add(playerUuid);
     }
 
     public void distrustPlayer(UUID playerUuid) {

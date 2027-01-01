@@ -6,13 +6,23 @@
   "pages": [
     {
       "type": "patchouli:text",
+      "title": "Player and team roles",
+      "text": "Settings > Access shows your rights. Under Trusted players, assign Controller for playback, Editor for range and falloff, or Manager for policies and links. Managers keep management rights under every policy."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Teams",
+      "text": "Choose a Minecraft team or optional FTB party in Player and team roles. Access follows membership. Revoke a role to stop following the team. Ownership transfer clears roles and trust."
+    },
+    {
+      "type": "patchouli:text",
       "title": "Control and hearing",
-      "text": "Public, Trusted, Owner and Operators access restrict control, not who can hear audio.$(br2)Trusted access uses player UUIDs."
+      "text": "Choose Public, Trusted players, Owner only or Operators only for control. Nearby players can still hear the speaker."
     },
     {
       "type": "patchouli:text",
       "title": "Ownership and trust",
-      "text": "Access settings show the owner and trusted players.$(br2)Use online names or UUIDs to add players or transfer ownership.$(br2)Only the owner or an operator can manage these settings."
+      "text": "Access settings show the owner and trusted players.$(br2)Use online names or UUIDs to add players or transfer ownership.$(br2)Only the owner or an operator can transfer or assign roles."
     },
     {
       "type": "patchouli:text",
