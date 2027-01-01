@@ -2,7 +2,9 @@
 
 Simply Speakers adds configurable speaker blocks that play your own MP3, AAC-LC M4A and WAV audio in Minecraft. Upload files in game, build synchronized speaker networks across large areas, and control playback with redstone.
 
-![Simply Speakers Library in dark mode with track search, volume and playback controls](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/a87aba436f742d10257f79e45c0ccc6e8d5e4a34/docs/assets/ui-audit/library-dark.png)
+![A speaker on a stone stand in front of the Summit Lodge wall display](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/4413c6f70d53bcc67efbb2f77b42955da6bc5a5a/docs/assets/showcase/lodge-speaker.png)
+
+*The speaker faces the room. The mountain scene behind it uses Simply Screens.*
 
 ## Features
 
@@ -23,8 +25,6 @@ Simply Speakers adds configurable speaker blocks that play your own MP3, AAC-LC 
 - **Moving-body audio (compatible builds):** When Sable is installed, speakers mounted on physics bodies follow their actual moving and rotating positions.
 - **Internet streams:** When server policy allows remote streams, direct `http(s)` MP3/WAV URLs can be selected as tracks and are streamed live by clients without caching. Private/internal network addresses are always rejected.
 
-![Simply Speakers Playlists in light mode showing three tracks with repeat and shuffle controls](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/a87aba436f742d10257f79e45c0ccc6e8d5e4a34/docs/assets/ui-audit/playlists-light.png)
-
 ## Getting Started
 
 1. Craft and place a **Speaker**.
@@ -34,9 +34,31 @@ Simply Speakers adds configurable speaker blocks that play your own MP3, AAC-LC 
 5. Add **Proxy Speakers** with the same Speaker ID wherever you want synchronized playback.
 6. Use the interface, or link a dedicated Speaker Controller and configure its redstone mode, to control playback.
 
+Open **Library** to search your tracks, start playback and adjust the volume.
+
+![The Library with track search, playback controls and volume](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/4413c6f70d53bcc67efbb2f77b42955da6bc5a5a/docs/assets/ui-audit/library-dark.png)
+
+### Preview the listening area
+
+Choose **Settings → Speaker → Preview audio zone**. The white lines show where the speaker points. The cyan outline marks the maximum range. Walk around the preview to check coverage before placing a proxy.
+
+![A speaker at Summit Lodge with a white directional cone and colored distance rings on the floor](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/4413c6f70d53bcc67efbb2f77b42955da6bc5a5a/docs/assets/showcase/directional-preview.png)
+
+### Give an FTB party control
+
+In **Settings → Access**, set control to **Trusted players**. Open **Player and team roles** and select your FTB party. **Controller** grants playback and volume control. **Editor** also lets members change range and falloff. Leaving the party removes that grant.
+
+![Player and team roles showing the Aurora FTB party with the Editor role](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/4413c6f70d53bcc67efbb2f77b42955da6bc5a5a/docs/assets/showcase/ftb-editor.png)
+
 ## Optional In-Game Guide
 
 Install **Patchouli** for your Minecraft version and loader to enable the Simply Speakers guide and its crafting recipe. Patchouli is optional on clients and servers; audio features work without it.
+
+## A CC:Tweaked sound desk
+
+On supported builds, put a computer next to a main speaker and attach a monitor. With **Public** control, the computer can set the volume and range using `simply_speaker`. The monitor shows 65% volume and a 16-block range, read with `getVolume()` and `getRange()`. A Simply Screens display supplies the network name above them.
+
+![A CC:Tweaked monitor beside the speaker shows 65% volume and a range of 16 blocks](https://raw.githubusercontent.com/UpperMoon0/Simply-Speakers/4413c6f70d53bcc67efbb2f77b42955da6bc5a5a/docs/assets/showcase/cc-monitor.png)
 
 ## Trains and ships
 
