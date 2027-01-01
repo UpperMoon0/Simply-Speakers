@@ -10,7 +10,7 @@
   "contact": {
     "homepage": "https://www.youtube.com/channel/UCsNCpkYlcZ5ahUwU4Hp8mDQ"
   },
-  "license": "All Rights Reserved",
+  "license": "GPL-3.0-only",
   "icon": "assets/simplyspeakers/icon.png",
   "environment": "*",
   "entrypoints": {

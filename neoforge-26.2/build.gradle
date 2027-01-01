@@ -15,7 +15,7 @@ dependencies {
 }
 test { systemProperty 'simplyspeakers.testPayloadVerificationOnly', 'true' }
 def generateModMetadata=tasks.register('generateModMetadata', ProcessResources) {
-    def values=[mod_id:'simplyspeakers', mod_name:'Simply Speakers', mod_license:'All Rights Reserved',
+    def values=[mod_id:'simplyspeakers', mod_name:'Simply Speakers', mod_license:'GPL-3.0-only',
         mod_authors:'NsTut', mod_description:'Custom, synchronized speaker networks with portable audio and redstone control.',
         mod_version:project.version, neo_version:'26.2.0.93', minecraft_version:'26.2', minecraft_version_range:'[26.2]',
         architectury_version:'21.1.12', openui_version:openuiPortVersion]

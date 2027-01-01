@@ -258,3 +258,7 @@ order, rather than relying on pinned numbers in this overview.
 ### Sable compatibility policy
 
 Sable is an **optional** integration. Loader metadata declares a minimum required Sable version, not a major-version ceiling. The adapter uses the pinned Sable Companion API; loader acceptance alone does not certify future Sable API or gameplay behavior. Test plot/sublevel transforms against newer Sable releases before claiming runtime support.
+
+## License
+
+Simply Speakers is licensed under the [GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only). Third-party components retain their own licenses, including the [JAAD decoder](gradle/JAAD-LICENSE.txt).

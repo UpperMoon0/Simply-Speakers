@@ -1,6 +1,6 @@
 modLoader="javafml"
 loaderVersion="[36,)"
-license="All Rights Reserved"
+license="GPL-3.0-only"
 [[mods]]
 modId="simplyspeakers"
 version="${version}"
