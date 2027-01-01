@@ -388,6 +388,7 @@ public final class ServerPlaybackManager {
      * depend on speaker chunks ticking.
      */
     public static void serverTick(MinecraftServer server) {
+        if (server == null) return;
         if (server.getTickCount() % 20 == 0 && server.getPlayerList() != null) {
             var teams = new java.util.HashMap<java.util.UUID,String>();
             for (var online : server.getPlayerList().getPlayers()) {
@@ -395,7 +396,6 @@ public final class ServerPlaybackManager {
             }
             com.nstut.simplyspeakers.permissions.SpeakerTeams.update(teams);
         }
-        if (server == null) return;
         if (!server.isDedicatedServer()) {
             for (String key : pendingRemoteEof.keySet().toArray(new String[0])) reevaluateRemoteEofQuorum(server, key, true);
         }

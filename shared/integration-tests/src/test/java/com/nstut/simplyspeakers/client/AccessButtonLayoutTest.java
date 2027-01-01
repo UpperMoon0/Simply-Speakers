@@ -81,6 +81,8 @@ class AccessButtonLayoutTest {
         }
         screen.width=400;screen.height=300;
         screen.updatePlaylistCatalog(com.nstut.simplyspeakers.playlist.PlaylistLibrarySnapshot.single(java.util.List.of(),java.util.List.of()));
+        screen.updateAccessModel(new com.nstut.simplyspeakers.permissions.AccessViewSnapshot(null,"",
+                com.nstut.simplyspeakers.SpeakerAccess.PUBLIC,java.util.List.of(),false,true,false));
         var factory=screen.getClass().getDeclaredMethod("buildPlaylistView");factory.setAccessible(true);
         var body=(UIComponent)factory.invoke(screen);
         var font=mock(Font.class);
@@ -136,6 +138,8 @@ class AccessButtonLayoutTest {
             prefs.when(com.nstut.simplyspeakers.client.ui.SimplySpeakersUiPreferences::getThemeMode)
                     .thenReturn(com.nstut.simplyspeakers.client.ui.UiThemeMode.DARK);
             var screen=new com.nstut.simplyspeakers.client.screens.SpeakerScreen(net.minecraft.core.BlockPos.ZERO);
+            screen.updateAccessModel(new com.nstut.simplyspeakers.permissions.AccessViewSnapshot(null,"",
+                com.nstut.simplyspeakers.SpeakerAccess.PUBLIC,java.util.List.of(),false,true,false));
             var factory=screen.getClass().getDeclaredMethod("buildQueueView");factory.setAccessible(true);
             var body=(UIComponent)factory.invoke(screen);
             var queueField=screen.getClass().getDeclaredField("queueIds");queueField.setAccessible(true);
@@ -149,6 +153,13 @@ class AccessButtonLayoutTest {
                 assertEquals(0,buttonCount(body),"An empty queue has no Clear action");
                 queue.set(java.util.List.of("clip"));runtime.flushFrameTasks();
                 assertEquals(1,buttonCount(body),"Clear must appear after sync");
+                screen.updateAccessModel(com.nstut.simplyspeakers.permissions.AccessViewSnapshot.EMPTY);
+                runtime.flushFrameTasks();
+                assertEquals(0,buttonCount(body),"Revocation hides queue actions while the queue is open");
+                screen.updateAccessModel(new com.nstut.simplyspeakers.permissions.AccessViewSnapshot(null,"",
+                        com.nstut.simplyspeakers.SpeakerAccess.PUBLIC,java.util.List.of(),false,true,false));
+                runtime.flushFrameTasks();
+                assertEquals(1,buttonCount(body),"Restoring playback restores queue actions");
                 queue.set(java.util.List.of());runtime.flushFrameTasks();
                 assertEquals(0,buttonCount(body),"Clearing the last request removes its obsolete action");
             } finally {runtime.close();}

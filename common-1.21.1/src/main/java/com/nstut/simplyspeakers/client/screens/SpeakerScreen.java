@@ -280,7 +280,7 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
         title.key("library.title");
         title.flex().tooltip(Component.literal(audio.effectiveDisplayName()));
         return Ui.row(
-                new SpeakerIconButton(Icon.PLAY, tr("play_now"), () -> playAudio(audio)),
+                new SpeakerIconButton(Icon.PLAY, tr("play_now"), () -> playAudio(audio)).enabledWhen(() -> accessView.get().canControl()),
                 title,
                 Ui.text(Component.literal(audio.getDurationSeconds() > 0
                         ? formatDuration(audio.getDurationSeconds()) : "—")).nowrap().centered().width(40).key("library.duration"),
@@ -300,11 +300,13 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
     }
 
     private void openAudioMenu(AudioFileMetadata audio) {
-        trackMenu().item(tr("play_now"), () -> playAudio(audio))
+        var menu = trackMenu();
+        if (accessView.get().canControl()) menu.item(tr("play_now"), () -> playAudio(audio))
                 .item(tr("play_next"), () -> sendPlaylistOp(PlaylistControlPacketC2S.OP_QUEUE_NEXT, -1, false, audio.getUuid(), ""))
                 .item(tr("add_queue"), () -> sendPlaylistOp(PlaylistControlPacketC2S.OP_QUEUE_LAST, -1, false, audio.getUuid(), ""))
                 .item(tr("add_playlist"), () -> chooseSavedPlaylist(audio))
-                .separator().item(audio.isRemote()?libraryText("remove"):tr("delete_server"), () -> confirmDelete(audio)).show(uiRuntime().overlays());
+                .separator();
+        menu.item(audio.isRemote()?libraryText("remove"):tr("delete_server"), () -> confirmDelete(audio)).show(uiRuntime().overlays());
     }
 
     private static Component listeningText(String key) {
@@ -460,6 +462,10 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
     private boolean guiReady;
 
     private void sendToServer(net.minecraft.network.protocol.common.custom.CustomPacketPayload packet) {
+        if (packet instanceof PlaylistControlPacketC2S && !accessView.get().canControl()) {
+            status.set(accessText("no_control"));
+            return;
+        }
         if (Minecraft.getInstance().getConnection() == null) return;
         NetworkManager.sendToServer(packet);
     }
@@ -618,6 +624,12 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
         return savedPlaylists.get().stream().filter(p -> p.id().equals(selectedPlaylistId.get())).map(p -> p.name()).findFirst().orElse(tr("no_playlists").getString());
     }
     private UIComponent buildPlaylistView() {
+        return Ui.switcher(Signals.computed(() -> accessView.get().canControl()))
+                .when(false, () -> wrappedEmptyState(accessText("no_control")))
+                .when(true, this::buildPlaylistViewControls).flex();
+    }
+
+    private UIComponent buildPlaylistViewControls() {
         ButtonWidget selector=new SpeakerMarqueeButton(() -> Component.literal(savedPlaylists.get().isEmpty()?tr("no_playlists").getString():playlistLabel(selectedPlaylistName(),playlistIds.get().size())),24) {
             @Override public void render(net.minecraft.client.gui.GuiGraphics g,net.minecraft.client.gui.Font font,int mx,int my,float pt) {
                 super.render(g,font,mx,my,pt);
@@ -723,6 +735,12 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
     private final Computed<Boolean> hasQueueRequests = Signals.computed(() -> !queueIds.get().isEmpty());
 
     private UIComponent buildQueueView() {
+        return Ui.switcher(Signals.computed(() -> accessView.get().canControl()))
+                .when(false, () -> wrappedEmptyState(accessText("no_control")))
+                .when(true, this::buildQueueViewControls).flex();
+    }
+
+    private UIComponent buildQueueViewControls() {
         return Ui.column(Ui.switcher(hasQueueRequests).when(true, () -> Ui.row(Ui.spacer().flex(),
                 SpeakerButtonWidget.button(tr("clear_queue"), () -> sendPlaylistOp(PlaylistControlPacketC2S.OP_CLEAR_QUEUE, -1, false, "", ""))
                         .enabledWhen(() -> accessView.get().canControl()).ghost().small().key("queue.clear")).align(Alignment.CENTER))
