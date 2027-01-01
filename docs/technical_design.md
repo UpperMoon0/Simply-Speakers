@@ -305,6 +305,6 @@ Main-speaker emitter eligibility is independent of network transport state, so r
 
 ## Per-listener playback priority
 
-As of 0.11.4, managers set a network's playback priority with the OP_PRIORITY policy operation (9). Levels 0 through 10 compete after spatial blending. Each client keeps all audible networks at the highest level plus every Always mix network (-1). A stopped or muted source cannot suppress other sources. Lower levels fade out without rewinding. Linked emitters share a source and priority.
+Network managers set a network's playback priority with the OP_PRIORITY policy operation (9). Levels 0 through 10 compete after spatial blending. Each client keeps all audible networks at the highest level plus every Always mix network (-1). A stopped or muted source cannot suppress other sources. Lower levels fade out without rewinding. Linked emitters share a source and priority.
 
 The settings snapshot and play payload carry a signed trailing priority byte when nonzero. Missing priority decodes to 0. Update both sides together because old clients do not understand the extra byte. See [listener settings](listener_audio.md#overlapping-speakers).
