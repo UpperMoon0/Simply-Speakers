@@ -17,6 +17,7 @@ Simply Speakers is a Minecraft mod that allows players to play custom audio file
 * **Per-Speaker Audio Settings**: Fine-tune max volume (0-100%), max range (1-512 blocks), and audio dropoff (0-100%) per speaker.
 * **Speaker Controllers**: Link dedicated controllers by Speaker ID for buttons, announcements, lever playback, and analog volume. Each controller has one job and accepts input from any side.
 * **In-Game Guide**: An optional Patchouli book in the Simply Speakers creative tab documents setup, playback, automation, permissions, and integrations.
+* **Playback priority**: Fade town music out inside a building, or choose **Always mix** to keep a sound audible alongside other networks. See [overlapping speakers](docs/listener_audio.md#overlapping-speakers).
 * **Distance fade (%)**: The existing per-speaker setting lowers volume as you move farther away.
 * **Timed entry/exit fades (ms)**: New local listener settings control how long volume takes to ramp up when entering audible range and down when leaving. They work independently of Distance fade (%). See [listener audio preferences](docs/listener_audio.md).
 * **Sound Physics Remastered**: Mono and stereo playback support wall muffling and reflections on [compatible Minecraft versions and loaders](docs/media-and-emitters.md#client-acoustics). Pack makers can [set processing limits](docs/listener_audio.md#modpack-configuration).
@@ -261,4 +262,4 @@ Sable is an **optional** integration. Loader metadata declares a minimum require
 
 ## License
 
-Simply Speakers is licensed under the [GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only). Third-party components retain their own licenses, including the [JAAD decoder](gradle/JAAD-LICENSE.txt).
+Simply Speakers, including its code and assets, is licensed under the [GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only). Third-party components retain their own licenses, including the [JAAD decoder](gradle/JAAD-LICENSE.txt).

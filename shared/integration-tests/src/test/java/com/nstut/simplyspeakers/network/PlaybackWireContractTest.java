@@ -152,7 +152,7 @@ class PlaybackWireContractTest {
         var pos = new BlockPos(-123, 64, 567);
         var packet = new PlayAudioPacketS2C(pos, "station", "https://example.invalid/a.wav", "a.wav",
                 12.25f, false, 32, 0.75f, 0.3f)
-                .withOrigin(new BlockPos(44, -10, 77))
+                .withOrigin(new BlockPos(44, -10, 77)).withPriority(8)
                 .withRemoteIdentity("minecraft:the_nether/net_station", 17)
                 .withExtras(new DirectionalAudio.Extras(0.8f, 120, 0.5f, (byte) 5));
         var decoded = roundTrip(packet);
@@ -162,6 +162,7 @@ class PlaybackWireContractTest {
         assertEquals(0.3f, decoded.getAudioDropoff()); assertEquals(packet.getExtras(), decoded.getExtras());
         assertEquals("minecraft:the_nether/net_station", decoded.getFullStateKey());
         assertEquals(17, decoded.getPlaybackGeneration());
+        assertEquals(8, decoded.getPriority());
         assertEquals(new BlockPos(44, -10, 77), decoded.getOrigin());
     }
 
@@ -170,8 +171,9 @@ class PlaybackWireContractTest {
         var snapshot = new com.nstut.simplyspeakers.portable.PortableEmitterSnapshot(
                 java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), "minecraft:overworld", 3.25, 68.75, -42.125, 137.5f);
         var packet = new PlayAudioPacketS2C(token, "station", "clip", "clip.wav", 1.5f, true, 32, .7f, .4f)
-                .withPortableEmitter(snapshot);
+                .withPortableEmitter(snapshot).withPriority(-1);
         var decoded = roundTrip(packet);
+        assertEquals(-1, decoded.getPriority());
         assertEquals(token, decoded.getPos());
         assertEquals(snapshot, decoded.getPortableEmitter());
         assertEquals(1.5f, decoded.getPlaybackPositionSeconds());

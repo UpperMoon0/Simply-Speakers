@@ -35,6 +35,9 @@ public class PlayAudioPacketS2C {
      */
     private String fullStateKey;
     private int playbackGeneration;
+    private int priority;
+    public int getPriority() { return priority; }
+    public PlayAudioPacketS2C withPriority(int value) { priority = value; return this; }
     private BlockPos origin;
     public BlockPos getOrigin() { return origin; }
     public PlayAudioPacketS2C withOrigin(BlockPos value) { origin = value; return this; }
@@ -82,7 +85,9 @@ public class PlayAudioPacketS2C {
             this.playbackGeneration = buf.readVarInt();
         }
         if (buf.readableBytes() >= 1 && buf.readBoolean()) portableEmitter = PortableEmitterCodec.read(buf);
-        if (buf.readableBytes() > 0) origin = buf.readBlockPos();
+        // Older packets end here or carry an eight-byte origin. Priority adds one signed byte.
+        if (buf.readableBytes() >= 8) origin = buf.readBlockPos();
+        if (buf.readableBytes() == 1) priority = buf.readByte();
     }
 
     public static void encode(PlayAudioPacketS2C pkt, FriendlyByteBuf buf) {
@@ -112,6 +117,7 @@ public class PlayAudioPacketS2C {
         buf.writeBoolean(pkt.portableEmitter != null);
         if (pkt.portableEmitter != null) PortableEmitterCodec.write(buf, pkt.portableEmitter);
         if (pkt.origin != null) buf.writeBlockPos(pkt.origin);
+        if (pkt.priority != 0) buf.writeByte(pkt.priority);
     }
 
     public static void handle(PlayAudioPacketS2C pkt, Supplier<NetworkManager.PacketContext> ctxSupplier) {
@@ -144,7 +150,7 @@ public class PlayAudioPacketS2C {
         ClientAudioPlayer.setOrigin(packet.pos, packet.origin);
         AudioFileMetadata metadata = new AudioFileMetadata(packet.audioId, packet.audioFilename);
         ClientAudioPlayer.play(packet.pos, packet.speakerId, metadata, packet.playbackPositionSeconds, packet.isLooping, packet.maxRange, packet.maxVolume, packet.audioDropoff, packet.getExtras(),
-                packet.getFullStateKey(), packet.getPlaybackGeneration());
+                packet.getFullStateKey(), packet.getPlaybackGeneration(), packet.priority);
     }
 
     public static void processPendingPlays() {

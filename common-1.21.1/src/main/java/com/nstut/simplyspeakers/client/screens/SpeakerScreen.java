@@ -167,6 +167,7 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
             if(policy!=null) {
                 directionality.set((double)policy.getDirectionality());
                 coneAngle.set((double)policy.getConeAngleDegrees());
+                priority.set((double)policy.getPlaybackPriority());
                 rearAttenuation.set((double)policy.getRearAttenuation());
             }
         }
@@ -363,6 +364,10 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
                         audioDropoff, 0.0, 1.0,
                         Component.translatable("gui.simplyspeakers.audio_dropoff.tooltip")
                 ),
+                Ui.divider(),
+                directionalSliderRow(Component.translatable("gui.simplyspeakers.priority"), priority, -1, 10,
+                        () -> sendToServer(new SpeakerPolicyPacketC2S(blockEntityPos, SpeakerPolicyPacketC2S.OP_PRIORITY,
+                                (int) Math.round(priority.get()), false, "")), "priority"),
                 Ui.divider(),
                 buildAccessGroup(),
                 Ui.divider(),
@@ -929,6 +934,7 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
     }
 
     private final Signal<Double> directionality = Signals.of(0.0);
+    private final Signal<Double> priority = Signals.of(0.0);
     private final Signal<Double> coneAngle = Signals.of(90.0);
     private final Signal<Double> rearAttenuation = Signals.of(0.9);
 
@@ -941,7 +947,10 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
         slider.fillWidth(); slider.tooltip(help); slider.key("settings." + setting);
         UIComponent column = Ui.column(
                 Ui.row(Ui.text(label).nowrap().marquee().tooltip(help),
-                        Ui.text(() -> Component.literal(max - min > 1.5 ? Math.round(signal.get()) + "°" : Math.round(signal.get()*100) + "%"))
+                        Ui.text(() -> signal == priority
+                                ? (Math.round(signal.get()) < 0 ? Component.translatable("gui.simplyspeakers.priority.mix")
+                                        : Component.literal(Long.toString(Math.round(signal.get()))))
+                                : Component.literal(max - min > 1.5 ? Math.round(signal.get()) + "°" : Math.round(signal.get()*100) + "%"))
                                 .nowrap().tooltip(help).key("settings." + setting + ".value")).justify(Justification.SPACE_BETWEEN).align(Alignment.CENTER).gap(6).fillWidth(), Ui.switcher(Signals.computed(() -> accessView.get().canManage())).when(true,() -> slider).when(false,() -> Ui.spacer().height(0))).gap(4).tooltip(help);
         guiSubs.add(signal.subscribe(v -> {
             if (!guiReady || applyingRemoteState || !accessView.get().canManage()) return;
@@ -1063,6 +1072,7 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
     public void refreshFromState(SpeakerStateUpdatePacketS2C packet) {
         applyingRemoteState = true;
         try {
+            if (packet.getSettings() != null) priority.set((double) packet.getSettings().priority());
             if (portableSpeaker != null) portableSpeaker.setSpeakerIdClient(packet.getSpeakerId());
             String audioId = packet.getAudioId();
             playingAudioId.set(audioId);
@@ -1108,6 +1118,7 @@ public class SpeakerScreen extends SimplySpeakersUiScreen {
             if (state != null) {
                 directionality.set((double) state.getDirectionality());
                 coneAngle.set((double) state.getConeAngleDegrees());
+                priority.set((double) state.getPlaybackPriority());
                 rearAttenuation.set((double) state.getRearAttenuation());
             }
         } finally { applyingRemoteState = false; }

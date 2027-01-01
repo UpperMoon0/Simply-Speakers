@@ -61,6 +61,7 @@ public class SpeakerState {
     /** 0 = omnidirectional, 1 = fully directional cone. */
     private float directionality = 0.0f;
     /** Full horizontal cone angle in degrees inside which audio is unattenuated. */
+    private int playbackPriority;
     private int coneAngleDegrees = 90;
     /** How much energy is lost behind the speaker (0-1) when directional. */
     private float rearAttenuation = 0.9f;
@@ -178,6 +179,7 @@ public class SpeakerState {
         copy.accessMode = accessMode != null ? accessMode : SpeakerAccess.DEFAULT;
         copy.trustedPlayers = trustedPlayers != null ? new HashSet<>(trustedPlayers) : null;
         copy.directionality = directionality;
+        copy.playbackPriority = getPlaybackPriority();
         copy.coneAngleDegrees = coneAngleDegrees;
         copy.rearAttenuation = rearAttenuation;
         return copy;
@@ -532,6 +534,14 @@ public class SpeakerState {
 
     public void setDirectionality(float directionality) {
         this.directionality = AudioMath.sanitizeFloat(directionality, 0.0f, 1.0f, 0.0f);
+    }
+
+    public int getPlaybackPriority() {
+        return Math.max(-1, Math.min(10, playbackPriority));
+    }
+
+    public void setPlaybackPriority(int priority) {
+        playbackPriority = Math.max(-1, Math.min(10, priority));
     }
 
     public int getConeAngleDegrees() {

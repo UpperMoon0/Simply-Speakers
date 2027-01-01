@@ -634,6 +634,7 @@ public final class ServerPlaybackManager {
                 (int) effectiveRange,
                 maxVolume,
                 dropoff);
+        packet.withPriority(state.getPlaybackPriority());
         if (state.getDirectionality() > 0.001f) {
             // Directionality parameters always come from the live shared state so policy
             // changes reach existing listeners on resync; only the physical facing is
