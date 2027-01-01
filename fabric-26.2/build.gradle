@@ -9,7 +9,7 @@ dependencies {
     runtimeOnly files(portPacketweaveJar)
     include 'javazoom:jlayer:1.0.1'
 }
-processResources { filesMatching('fabric.mod.json') { expand version:project.version } }
+processResources { inputs.property 'openui_version', project.openuiPortVersion; filesMatching('fabric.mod.json') { expand version:project.version, openui_version:project.openuiPortVersion } }
 
 // Opt-in native acceptance uses isolated worlds, real packet traffic and OpenAL.
 loom.runs {

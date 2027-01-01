@@ -34,6 +34,6 @@ side="BOTH"
 [[dependencies.simplyspeakers]]
 modId="openui_mc"
 mandatory=true
-versionRange="[0.0.20,)"
+versionRange="[${openui_version},)"
 ordering="AFTER"
 side="CLIENT"

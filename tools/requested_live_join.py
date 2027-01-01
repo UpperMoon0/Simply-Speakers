@@ -50,7 +50,8 @@ def reject_failure(prefix, line):
 def dependency_arguments(root,target):
     checkout=root/'.port-deps'
     openui=checkout/'OpenUI-MC' if checkout.is_dir() else root.parent/'OpenUI-MC'
-    return [f'-PopenuiJar={openui/target/"build/libs"/f"openui-mc-{target}-0.0.20.jar"}']
+    version = json.loads((ROOT/'docs/requested-port-dependencies.json').read_text(encoding='utf-8'))['openui']['version']
+    return [f'-PopenuiJar={openui/target/"build/libs"/f"openui-mc-{target}-{version}.jar"}']
 
 
 def command(root,task,*additional_tasks):

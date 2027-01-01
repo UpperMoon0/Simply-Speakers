@@ -13,7 +13,7 @@ Java 17 in `JAVA17_HOME` for compilation, the real `xrandr` executable
 
 ```sh
 python3 tools/requested_1122_runtime.py \
-  --openui-jar "$HOME/.m2/repository/com/nstut/openui-mc-forge-1.12.2/0.0.20/openui-mc-forge-1.12.2-0.0.20.jar" \
+  --openui-jar "$HOME/.m2/repository/com/nstut/openui-mc-forge-1.12.2/0.0.21/openui-mc-forge-1.12.2-0.0.21.jar" \
   --packetweave-jar "$HOME/.packetweave-maven/com/nstut/packetweave-forge-1.12.2/0.1.7/packetweave-forge-1.12.2-0.1.7.jar"
 ```
 
